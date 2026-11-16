@@ -1,0 +1,209 @@
+"""Capa de IA generativa con controles: redacta y responde, pero no calcula ni decide.
+
+Diseño (lo que el reto llama "explicación generada con controles"):
+  1. Los números los calcula el pipeline. El modelo solo recibe FICHAS de hechos (JSON) ya verificados.
+  2. Instrucciones cerradas: no inventar cifras ni causas; las causas son hipótesis a revisar.
+  3. Validación posterior: toda cifra del texto generado debe existir en las fichas. Si no, se descarta
+     la respuesta y se devuelve la versión determinista (plantillas de explain.py).
+  4. Sin clave o sin red, todo funciona igual en modo plantilla: la IA es una mejora, no una dependencia.
+
+Proveedor configurable (genai.proveedor o VIGIA_LLM_PROVIDER): none | anthropic | openai (API compatible:
+OpenAI, Azure OpenAI o cualquier servidor compatible mediante OPENAI_BASE_URL). Modelo: VIGIA_LLM_MODEL.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import unicodedata
+from typing import Callable
+
+import pandas as pd
+
+from . import explain
+from .config import Cfg
+
+SISTEMA = """Eres el copiloto de Vigía, una herramienta de Restaurant Brands Europe que avisa de anomalías y cambios de tendencia en ventas de restaurantes. Hablas con equipos de Operaciones y BI, no con técnicos.
+
+Reglas que no puedes romper:
+1. Usa únicamente los hechos de las FICHAS que recibes. No añadas cifras, fechas, restaurantes ni comparaciones que no estén ahí.
+2. No afirmes causas. Lo que explica una alerta no se conoce: propón qué revisar, como hipótesis.
+3. Lenguaje de negocio, en español, frases cortas. Prohibido: z-score, CUSUM, outlier, baseline, residuo, desviación típica, modelo. Di "lo habitual", "nivel anterior", "restaurantes comparables".
+4. Si la pregunta no se puede responder con las fichas, dilo y sugiere qué filtro usar.
+5. Copia las cifras tal cual aparecen (mismo redondeo). No hagas cálculos nuevos.
+6. Sé breve: máximo 120 palabras salvo que te pidan detalle."""
+
+LLM = Callable[[str, str], str]   # (sistema, usuario) -> texto
+
+
+def crear_llm(cfg: Cfg) -> LLM | None:
+    """Devuelve una función (sistema, usuario) -> texto, o None si no hay proveedor configurado."""
+    proveedor = (os.environ.get("VIGIA_LLM_PROVIDER") or cfg.genai.proveedor or "none").lower()
+    modelo = os.environ.get("VIGIA_LLM_MODEL") or cfg.genai.modelo
+    temperatura = float(cfg.genai.temperatura)
+    if proveedor == "none" or not modelo:
+        return None
+    if proveedor == "anthropic":
+        import anthropic
+        cliente = anthropic.Anthropic()                      # usa ANTHROPIC_API_KEY
+
+        def llamar(sistema: str, usuario: str) -> str:
+            r = cliente.messages.create(model=modelo, max_tokens=700, temperature=temperatura, system=sistema,
+                                        messages=[{"role": "user", "content": usuario}])
+            return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        return llamar
+    if proveedor == "openai":
+        from openai import OpenAI
+        cliente = OpenAI()                                   # usa OPENAI_API_KEY y, si existe, OPENAI_BASE_URL
+
+        def llamar(sistema: str, usuario: str) -> str:
+            r = cliente.chat.completions.create(model=modelo, temperature=temperatura, max_tokens=700,
+                                                messages=[{"role": "system", "content": sistema},
+                                                          {"role": "user", "content": usuario}])
+            return r.choices[0].message.content or ""
+        return llamar
+    raise ValueError(f"Proveedor de IA no soportado: {proveedor}")
+
+
+# ---------------------------------------------------------------- control de cifras
+_NUM = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _canon(tok: str) -> str | None:
+    """Forma canónica de una cifra escrita en español: sin separador de miles, punto decimal, sin ceros finales."""
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+", tok):              # 31.865 -> miles
+        tok = tok.replace(".", "")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+,\d+", tok):        # 1.234,5
+        tok = tok.replace(".", "").replace(",", ".")
+    else:
+        tok = tok.replace(",", ".")
+    try:
+        v = float(tok)
+    except ValueError:
+        return None
+    return f"{v:.1f}".rstrip("0").rstrip(".") if abs(v - round(v)) > 1e-9 else f"{round(v):d}"
+
+
+def _cifras(texto: str) -> set[str]:
+    """Cifras de una fuente: valor exacto y también redondeado a entero (se permite redondear, no inventar)."""
+    out = set()
+    for tok in _NUM.findall(texto):
+        c = _canon(tok)
+        if c is not None:
+            out |= {c, f"{round(float(c)):d}"}
+    return out
+
+
+def cifras_no_respaldadas(texto: str, fuentes: list[str]) -> set[str]:
+    """Cifras del texto generado que no aparecen en ninguna fuente (fichas + textos deterministas)."""
+    permitidas: set[str] = {str(i) for i in range(0, 11)} | {"100", "12", "28"}
+    for f in fuentes:
+        permitidas |= _cifras(f)
+    propias = {_canon(tok) for tok in _NUM.findall(texto)} - {None}
+    return {c for c in propias if c not in permitidas}
+
+
+def _fuentes(regs: list[dict]) -> list[str]:
+    out = []
+    for r in regs:
+        out.append(json.dumps(explain.ficha(r), ensure_ascii=False))
+        out.extend([str(r.get("titulo", "")), str(r.get("explicacion", "")), str(r.get("recomendacion", ""))])
+    return out
+
+
+# ---------------------------------------------------------------- redacción de una alerta
+def redactar_alerta(alerta: dict, llm: LLM | None) -> dict:
+    """Explicación de una alerta. Con IA si está disponible y pasa el control; si no, plantilla."""
+    base = {"texto": f"{alerta['explicacion']}\n\nQué revisar: {alerta['recomendacion']}", "origen": "plantilla"}
+    if llm is None:
+        return base
+    usuario = ("Redacta en 3-4 frases la explicación de esta alerta para un responsable de zona y termina con "
+               "'Qué revisar:' y una o dos acciones.\n\nFICHA:\n" + json.dumps(explain.ficha(alerta), ensure_ascii=False, indent=1)
+               + "\n\nTEXTO BASE (puedes reformularlo, no ampliarlo):\n" + base["texto"])
+    try:
+        texto = llm(SISTEMA, usuario).strip()
+    except Exception as e:  # red, cuota, clave...
+        return {**base, "aviso": f"IA no disponible ({type(e).__name__}); se muestra la explicación estándar."}
+    malas = cifras_no_respaldadas(texto, _fuentes([alerta]))
+    if malas or not texto:
+        return {**base, "aviso": f"La respuesta de la IA incluía cifras no verificadas ({', '.join(sorted(malas))}); se descarta."}
+    return {"texto": texto, "origen": "ia"}
+
+
+# ---------------------------------------------------------------- preguntas sobre la tabla de alertas
+def _norm(s: str) -> str:
+    return unicodedata.normalize("NFKD", str(s).lower()).encode("ascii", "ignore").decode()
+
+
+def seleccionar(pregunta: str, alertas: pd.DataFrame, n: int = 12) -> pd.DataFrame:
+    """Recupera las alertas relevantes para una pregunta (filtros por lo que se menciona + prioridad)."""
+    q = _norm(pregunta)
+    al = alertas[alertas.agrupada_en == ""] if "agrupada_en" in alertas else alertas
+    m = re.search(r"\ba\d{5}\b", q)
+    if m:
+        return alertas[alertas.alerta_id.str.lower() == m.group(0)]
+    filtros = 0
+    for col in ("restaurante", "restaurante_id", "provincia", "marca", "zona"):
+        vals = [v for v in al[col].dropna().unique() if len(str(v)) >= 3 and _norm(v) in q]
+        if vals:
+            al, filtros = al[al[col].isin(vals)], filtros + 1
+    if "burger" in q or re.search(r"\bbk\b", q):
+        al = al[al.marca == "Burger King"]
+    canales = [c for c in al.canal.unique() if _norm(c) in q and c != "Todos los canales"]
+    if canales:
+        al = al[al.canal.isin(canales)]
+    for pais, claves in {"ES": ["espana"], "PT": ["portugal"], "IT": ["italia"]}.items():
+        if any(k in q for k in claves):
+            al = al[al.pais == pais]
+    if any(k in q for k in ("abiert", "ahora", "activa", "sigue", "en curso")):
+        al = al[al.estado == "abierta"] if (al.estado == "abierta").any() else al
+    if any(k in q for k in ("caida", "caen", "cae ", "baja", "pierd", "peor")):
+        al = al[al.direccion == "caída"]
+    elif any(k in q for k in ("subida", "suben", "sube ", "crec", "mejor")):
+        al = al[al.direccion == "subida"]
+    if "tendencia" in q or "gradual" in q:
+        al = al[al.tipo_alerta == "cambio_tendencia"]
+    elif "nivel" in q or "sostenid" in q:
+        al = al[al.tipo_alerta.isin(["cambio_nivel", "cambio_tendencia"])]
+    elif "mercado" in q or "general" in q:
+        al = al[al.tipo_alerta == "mercado"]
+    elif "puntual" in q or "dia atipico" in q:
+        al = al[al.tipo_alerta == "puntual"]
+    m = re.search(r"ultim[oa]s? (\d+) dias", q)
+    if m or "semana" in q or "reciente" in q:
+        dias = int(m.group(1)) if m else 14
+        al = al[al.fecha_fin >= alertas.fecha_fin.max() - pd.Timedelta(days=dias)]
+    return al.sort_values("score", ascending=False).head(n)
+
+
+def _respuesta_plantilla(sel: pd.DataFrame) -> str:
+    if sel.empty:
+        return "No hay alertas que encajen con esa pregunta. Prueba a nombrar un restaurante, un canal, un país o un tipo de alerta."
+    total = sel.impacto_eur.sum()
+    lin = [f"Encuentro {len(sel)} alertas relevantes (impacto conjunto {explain.eur(total)}). Por prioridad:"]
+    for r in sel.head(5).itertuples():
+        lin.append(f"• [{r.alerta_id} · {r.prioridad}] {r.titulo} ({explain.eur(r.impacto_eur)}). Qué revisar: {r.recomendacion}")
+    if len(sel) > 5:
+        lin.append(f"…y {len(sel) - 5} más en la tabla.")
+    return "\n".join(lin)
+
+
+def responder(pregunta: str, alertas: pd.DataFrame, llm: LLM | None, n: int = 12) -> dict:
+    """Responde una pregunta de negocio usando solo la tabla de alertas."""
+    sel = seleccionar(pregunta, alertas, n)
+    base = {"texto": _respuesta_plantilla(sel), "origen": "plantilla", "alertas": sel.alerta_id.tolist()}
+    if llm is None or sel.empty:
+        return base
+    regs = sel.to_dict("records")
+    fichas = [explain.ficha(r) | {"titulo": r["titulo"], "que_revisar": r["recomendacion"]} for r in regs]
+    usuario = (f"PREGUNTA: {pregunta}\n\nFICHAS ({len(fichas)} alertas, ordenadas por prioridad):\n"
+               + json.dumps(fichas, ensure_ascii=False, indent=1)
+               + "\n\nResponde a la pregunta citando el identificador de cada alerta que menciones.")
+    try:
+        texto = llm(SISTEMA, usuario).strip()
+    except Exception as e:
+        return {**base, "aviso": f"IA no disponible ({type(e).__name__}); respuesta estándar."}
+    malas = cifras_no_respaldadas(texto, _fuentes(regs) + [pregunta, base["texto"]])
+    if malas or not texto:
+        return {**base, "aviso": f"La respuesta de la IA incluía cifras no verificadas ({', '.join(sorted(malas))}); se descarta."}
+    return {"texto": texto, "origen": "ia", "alertas": sel.alerta_id.tolist()}

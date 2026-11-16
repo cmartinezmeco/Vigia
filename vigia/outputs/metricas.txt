@@ -1,0 +1,14 @@
+Eventos etiquetados: 535 · Alertas principales: 463 (aciertos 368, falsos positivos 64, neutras 31)
+GLOBAL (evento)   precision 0.852 · recall 0.680 · F1 0.757
+  puntual   precision 0.884 · recall 0.655 · F1 0.752
+  cambios   precision 0.697 · recall 0.902 · F1 0.786
+  mercado   precision 0.786 · recall 0.733 · F1 0.759
+  cambio_nivel      30/32 detectados (recall 0.938) · aviso a los 8 días (mediana), p90 30 · tipo bien clasificado 100%
+  cambio_tendencia  16/19 detectados (recall 0.842) · aviso a los 29 días (mediana), p90 42 · tipo bien clasificado 81%
+  mercado           11/15 detectados (recall 0.733)
+  puntual           307/469 detectados (recall 0.655)
+  top-10   precision@K 1.000 · recall@K 0.019
+  top-25   precision@K 1.000 · recall@K 0.047
+  top-50   precision@K 0.940 · recall@K 0.088
+  top-100  precision@K 0.940 · recall@K 0.176
+Celda restaurante·día (puntuales): precision 0.919 · recall 0.621 · F1 0.741

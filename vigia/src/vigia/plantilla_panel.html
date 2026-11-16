@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vigía, radar de ventas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Idea de layout: resumen arriba, filtros en una fila, y debajo lista priorizada (izq.) + detalle con gráfico (dcha.) */
+:root{
+  --fondo:#f4f3f0; --panel:#fcfcfb; --borde:#dddbd5; --tinta:#16150f; --tinta-2:#52514e; --tinta-3:#85837c;
+  --acento:#1c5cab; --acento-suave:#e3edf9;
+  --serie:#2a78d6; --esperado:#6f6d66; --banda:#e9e7e1;
+  --critico:#d03b3b; --serio:#c9591f; --aviso:#9a6a00; --bien:#0b7a0b; --neutro:#85837c;
+  --critico-f:#fbe9e7; --serio-f:#fbeee4; --aviso-f:#fbf2d9; --bien-f:#e3f3e2; --neutro-f:#ecebe7;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif; --cuerpo:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){ color-scheme:dark;
+  --fondo:#121211; --panel:#1a1a19; --borde:#34342f; --tinta:#f0efec; --tinta-2:#c3c2b7; --tinta-3:#8f8e85;
+  --acento:#86b6ef; --acento-suave:#1b2c44; --serie:#3987e5; --esperado:#a3a299; --banda:#2a2a27;
+  --critico:#e66767; --serio:#ec835a; --aviso:#fab219; --bien:#0ca30c; --neutro:#8f8e85;
+  --critico-f:#3a1f1e; --serio-f:#3a2619; --aviso-f:#362c12; --bien-f:#16301a; --neutro-f:#262623; } }
+:root[data-theme="dark"]{ color-scheme:dark;
+  --fondo:#121211; --panel:#1a1a19; --borde:#34342f; --tinta:#f0efec; --tinta-2:#c3c2b7; --tinta-3:#8f8e85;
+  --acento:#86b6ef; --acento-suave:#1b2c44; --serie:#3987e5; --esperado:#a3a299; --banda:#2a2a27;
+  --critico:#e66767; --serio:#ec835a; --aviso:#fab219; --bien:#0ca30c; --neutro:#8f8e85;
+  --critico-f:#3a1f1e; --serio-f:#3a2619; --aviso-f:#362c12; --bien-f:#16301a; --neutro-f:#262623; }
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--fondo);color:var(--tinta);font:15px/1.5 var(--cuerpo);-webkit-font-smoothing:antialiased}
+.pagina{max-width:1320px;margin:0 auto;padding:22px 20px 40px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 26px/1.1 var(--display);margin:0;letter-spacing:-.01em}
+h1 span{color:var(--acento)}
+.sub{color:var(--tinta-2);font-size:14px}
+.sello{margin-left:auto;font-size:12.5px;color:var(--aviso);background:var(--aviso-f);border-radius:4px;padding:3px 9px;font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--borde);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font:600 26px/1.15 var(--display);font-variant-numeric:tabular-nums}
+.kpi small{color:var(--tinta-2);font-size:13px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.filtros label{font-size:12.5px;color:var(--tinta-2);display:flex;flex-direction:column;gap:3px}
+select,input[type=search]{font:14px var(--cuerpo);color:var(--tinta);background:var(--panel);border:1px solid var(--borde);border-radius:6px;padding:6px 8px;min-width:118px}
+input[type=search]{min-width:200px}
+select:focus-visible,input:focus-visible,button:focus-visible,.fila:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+.cuerpo{display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);gap:16px;align-items:start}
+.lista{background:var(--panel);border:1px solid var(--borde);border-radius:8px;overflow:hidden}
+.lista-cab{padding:9px 14px;border-bottom:1px solid var(--borde);font-size:13px;color:var(--tinta-2);display:flex;justify-content:space-between}
+.filas{max-height:860px;overflow-y:auto}
+.fila{display:grid;grid-template-columns:4px 1fr auto;gap:0 11px;padding:10px 14px 10px 0;border:0;border-bottom:1px solid var(--borde);background:none;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.fila:hover{background:var(--fondo)}
+.fila[aria-current=true]{background:var(--acento-suave)}
+.franja{grid-row:1/3;border-radius:0 3px 3px 0}
+.p-Alta .franja{background:var(--critico)} .p-Media .franja{background:var(--serio)} .p-Baja .franja{background:var(--neutro)}
+.fila .tit{font-weight:500;font-size:14.5px;line-height:1.3}
+.fila .imp{font:600 14.5px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.fila .meta{grid-column:2/4;display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.chip{font-size:12px;line-height:1;padding:4px 7px;border-radius:4px;background:var(--neutro-f);color:var(--tinta-2);white-space:nowrap}
+.chip.Alta{background:var(--critico-f);color:var(--critico)} .chip.Media{background:var(--serio-f);color:var(--serio)}
+.chip.abierta{background:var(--aviso-f);color:var(--aviso)}
+.neg{color:var(--critico)} .pos{color:var(--bien)}
+.detalle{background:var(--panel);border:1px solid var(--borde);border-radius:8px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.detalle h2{font:600 21px/1.25 var(--display);margin:0;text-wrap:balance}
+.detalle .meta{display:flex;flex-wrap:wrap;gap:6px}
+.texto{max-width:72ch;margin:0}
+.revisar{border-left:3px solid var(--acento);background:var(--acento-suave);padding:10px 14px;border-radius:0 6px 6px 0;max-width:76ch}
+.revisar b{display:block;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--acento);margin-bottom:2px}
+.hechos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.hecho{border:1px solid var(--borde);border-radius:6px;padding:8px 11px}
+.hecho small{display:block;color:var(--tinta-2);font-size:12.5px}
+.hecho b{font:600 17px var(--display);font-variant-numeric:tabular-nums}
+.hecho span{display:block;color:var(--tinta-3);font-size:12.5px}
+.graf{position:relative}
+.graf h3,.bloque h3{font:600 14px var(--display);margin:0 0 2px}
+.graf svg{display:block;width:100%;height:auto;overflow:visible}
+.leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--tinta-2);margin-top:4px}
+.leyenda i{display:inline-block;width:18px;height:0;border-top:2px solid var(--serie);vertical-align:middle;margin-right:5px}
+.leyenda i.e{border-top:2px dashed var(--esperado)} .leyenda i.b{height:10px;border:0;background:var(--banda)} .leyenda i.a{height:10px;border:0;background:var(--critico);opacity:.22}
+.tip{position:absolute;pointer-events:none;background:var(--tinta);color:var(--panel);font-size:12.5px;line-height:1.4;padding:6px 9px;border-radius:5px;white-space:nowrap;display:none;font-variant-numeric:tabular-nums;z-index:2}
+.barras{display:grid;grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;font-size:13px;max-width:460px}
+.barras .pista{height:8px;background:var(--neutro-f);border-radius:4px;overflow:hidden}
+.barras .pista i{display:block;height:100%;background:var(--acento);border-radius:4px}
+details{font-size:13.5px;color:var(--tinta-2)}
+summary{cursor:pointer;color:var(--acento);font-weight:500}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:3px 12px 3px 0;text-align:right;border-bottom:1px solid var(--borde)} th:first-child,td:first-child{text-align:left}
+.tabla-scroll{overflow-x:auto;max-height:260px;overflow-y:auto}
+.pie{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.bloque{background:var(--panel);border:1px solid var(--borde);border-radius:8px;padding:14px 16px;font-size:13.5px;color:var(--tinta-2)}
+.bloque dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
+.bloque dt{color:var(--tinta);font-weight:500} .bloque dd{margin:0}
+.vacio{padding:30px 16px;color:var(--tinta-2);text-align:center}
+@media (max-width:900px){ .cuerpo{grid-template-columns:1fr} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .filas{max-height:380px} .sello{margin-left:0} }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <h1><span>Vigía</span> · radar de ventas</h1>
+    <span class="sub" id="ambito"></span>
+    <span class="sello" id="sello" hidden>Datos sintéticos de demostración</span>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="Resumen"></section>
+
+  <section class="filtros" aria-label="Filtros">
+    <label>Periodo<select id="f-periodo"><option value="30">Últimos 30 días</option><option value="90" selected>Últimos 90 días</option><option value="0">Todo el histórico</option></select></label>
+    <label>Prioridad<select id="f-prioridad"><option value="">Todas</option><option>Alta</option><option>Media</option><option>Baja</option></select></label>
+    <label>Tipo de alerta<select id="f-tipo"><option value="">Todos</option></select></label>
+    <label>Sentido<select id="f-dir"><option value="">Caídas y subidas</option><option value="caída">Solo caídas</option><option value="subida">Solo subidas</option></select></label>
+    <label>Marca<select id="f-marca"><option value="">Todas</option></select></label>
+    <label>País<select id="f-pais"><option value="">Todos</option></select></label>
+    <label>Canal<select id="f-canal"><option value="">Todos</option></select></label>
+    <label>Buscar<input type="search" id="f-q" placeholder="Restaurante o provincia"></label>
+  </section>
+
+  <section class="cuerpo">
+    <div class="lista">
+      <div class="lista-cab"><span id="cuenta"></span><span>Ordenadas por prioridad</span></div>
+      <div class="filas" id="filas"></div>
+    </div>
+    <article class="detalle" id="detalle"></article>
+  </section>
+
+  <section class="pie">
+    <div class="bloque">
+      <h3>Cómo leer este panel</h3>
+      <dl>
+        <dt>Lo habitual</dt><dd>Lo que ese restaurante y canal suele vender ese día de la semana, ajustado por festivos, campañas y lo que hacen los restaurantes comparables.</dd>
+        <dt>Día atípico</dt><dd>Uno o pocos días muy lejos de lo habitual.</dd>
+        <dt>Cambio de nivel</dt><dd>Las ventas saltan a otro nivel y se quedan ahí.</dd>
+        <dt>Cambio de tendencia</dt><dd>Las ventas se alejan poco a poco, semana tras semana.</dd>
+        <dt>Mercado</dt><dd>Todos los restaurantes del país se mueven a la vez: una sola alerta, no una por local.</dd>
+        <dt>Prioridad</dt><dd>Combina euros en juego, cuánto se sale de lo normal y cuántos días dura.</dd>
+      </dl>
+    </div>
+    <div class="bloque" id="calidad"></div>
+  </section>
+</div>
+
+<script>
+const D = /*__DATOS__*/null;
+const $ = s => document.querySelector(s);
+const nf = new Intl.NumberFormat('es-ES', {maximumFractionDigits: 0});
+const eur = v => v == null ? 'n/d' : (v < 0 ? '−' : '') + nf.format(Math.abs(v)) + ' €';
+const eurS = v => v == null ? 'n/d' : (v < 0 ? '−' : '+') + nf.format(Math.abs(v)) + ' €';
+const pct = v => v == null ? 'n/d' : (v < 0 ? '−' : '+') + Math.abs(v).toFixed(1).replace('.', ',') + ' %';
+const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const fch = s => { const d = new Date(s + 'T00:00:00Z'); return d.getUTCDate() + ' ' + MES[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+const fchCorta = d => d.getUTCDate() + ' ' + MES[d.getUTCMonth()];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PAIS = {ES: 'España', PT: 'Portugal', IT: 'Italia'};
+let actual = null;
+
+function opciones(id, campo, etiqueta) {
+  const vals = [...new Set(D.alertas.map(a => a[campo]).filter(Boolean))].sort();
+  $(id).insertAdjacentHTML('beforeend', vals.map(v => `<option value="${esc(v)}">${esc(etiqueta ? etiqueta(v) : v)}</option>`).join(''));
+}
+
+function filtradas() {
+  const dias = +$('#f-periodo').value, hasta = new Date(D.hasta + 'T00:00:00Z');
+  const q = $('#f-q').value.trim().toLowerCase();
+  const f = {prioridad: $('#f-prioridad').value, tipo_negocio: $('#f-tipo').value, direccion: $('#f-dir').value,
+             marca: $('#f-marca').value, pais: $('#f-pais').value, canal: $('#f-canal').value};
+  return D.alertas.filter(a => {
+    if (dias && (hasta - new Date(a.fecha_fin + 'T00:00:00Z')) / 864e5 > dias) return false;
+    for (const k in f) if (f[k] && a[k] !== f[k]) return false;
+    if (q && !(a.restaurante + ' ' + a.provincia + ' ' + a.alerta_id).toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+function pintar() {
+  const xs = filtradas();
+  const caidas = xs.filter(a => a.direccion === 'caída');
+  const k = [
+    [xs.length, 'alertas que revisar'],
+    [xs.filter(a => a.prioridad === 'Alta').length, 'de prioridad alta'],
+    [eur(caidas.reduce((s, a) => s + a.impacto_eur, 0)), 'ventas por debajo de lo habitual'],
+    [xs.filter(a => a.estado === 'abierta').length, 'siguen abiertas hoy'],
+  ];
+  $('#kpis').innerHTML = k.map(([v, t]) => `<div class="kpi"><b>${v}</b><small>${t}</small></div>`).join('');
+  $('#cuenta').textContent = xs.length + (xs.length === 1 ? ' alerta' : ' alertas');
+  $('#filas').innerHTML = xs.length ? xs.map(a => `
+    <button class="fila p-${a.prioridad}" data-id="${a.alerta_id}" aria-current="${actual === a.alerta_id}">
+      <span class="franja"></span>
+      <span class="tit">${esc(a.titulo)}</span>
+      <span class="imp ${a.impacto_eur < 0 ? 'neg' : 'pos'}">${eurS(a.impacto_eur)}</span>
+      <span class="meta"><span class="chip ${a.prioridad}">Prioridad ${a.prioridad.toLowerCase()} · ${Math.round(a.score)}</span>
+        <span class="chip">${esc(a.tipo_negocio)}</span>${a.estado === 'abierta' ? '<span class="chip abierta">Abierta</span>' : ''}
+        <span class="chip">${a.dias} ${a.dias === 1 ? 'día' : 'días'}</span></span>
+    </button>`).join('') : '<div class="vacio">Ninguna alerta con estos filtros. Amplía el periodo o quita algún filtro.</div>';
+  if (!xs.some(a => a.alerta_id === actual)) actual = xs.length ? xs[0].alerta_id : null;
+  marcar(); detalle();
+}
+
+function marcar() { document.querySelectorAll('.fila').forEach(b => b.setAttribute('aria-current', b.dataset.id === actual)); }
+
+function detalle() {
+  const a = D.alertas.find(x => x.alerta_id === actual);
+  const el = $('#detalle');
+  if (!a) { el.innerHTML = '<div class="vacio">Selecciona una alerta de la lista.</div>'; return; }
+  const cambio = a.desviacion_actual_pct != null;
+  const hechos = [
+    ['Vendido en el periodo', eur(a.real_eur), 'habitual: ' + eur(a.esperado_eur)],
+    ['Diferencia', eurS(a.impacto_eur), pct(a.desviacion_pct) + ' sobre lo habitual'],
+    cambio ? ['Nivel actual', pct(a.desviacion_actual_pct), 'frente a su nivel anterior'] : null,
+    a.impacto_proyectado_4s_eur != null ? ['Si sigue igual', eurS(a.impacto_proyectado_4s_eur), 'en las próximas 4 semanas'] : null,
+    ['Tickets', pct(a.tickets_pct), 'ticket medio ' + pct(a.ticket_medio_pct)],
+    ['Confianza', a.confianza, a.confianza_motivo || 'señal moderada'],
+  ].filter(Boolean);
+  const comp = [['Euros en juego', a.comp_impacto], ['Se sale de lo normal', a.severidad], ['Duración', a.persistencia]];
+  el.innerHTML = `
+    <div class="meta"><span class="chip ${a.prioridad}">Prioridad ${a.prioridad.toLowerCase()} · ${Math.round(a.score)} / 100</span>
+      <span class="chip">${esc(a.tipo_negocio)}</span><span class="chip">${esc(a.marca)} · ${esc(PAIS[a.pais] || a.pais)}${a.provincia ? ' · ' + esc(a.provincia) : ''}</span>
+      <span class="chip">${esc(a.canal)}</span><span class="chip ${a.estado === 'abierta' ? 'abierta' : ''}">${a.estado === 'abierta' ? 'Abierta' : 'Cerrada'}</span>
+      <span class="chip">${a.alerta_id}</span></div>
+    <h2>${esc(a.titulo)}</h2>
+    <p class="texto">${esc(a.explicacion)}</p>
+    <div class="revisar"><b>Qué revisar</b>${esc(a.recomendacion)}</div>
+    <div class="hechos">${hechos.map(h => `<div class="hecho"><small>${h[0]}</small><b>${h[1]}</b><span>${esc(h[2])}</span></div>`).join('')}</div>
+    <div class="graf"><h3>Ventas diarias frente a lo habitual (€)</h3><div id="svg"></div><div class="tip" id="tip"></div>
+      <div class="leyenda"><span><i></i>Ventas reales</span><span><i class="e"></i>Lo habitual</span><span><i class="b"></i>Margen normal</span><span><i class="a"></i>Periodo en alerta</span></div></div>
+    <div><h3 style="font:600 14px var(--display);margin:0 0 6px">Por qué tiene esta prioridad</h3>
+      <div class="barras">${comp.map(c => `<span>${c[0]}</span><span class="pista"><i style="width:${Math.round((c[1] || 0) * 100)}%"></i></span><span>${Math.round((c[1] || 0) * 100)} / 100</span>`).join('')}</div></div>
+    <details><summary>Ver los datos del gráfico en tabla</summary><div class="tabla-scroll" id="tabla"></div></details>`;
+  grafico(a);
+}
+
+function grafico(a) {
+  const s = a.serie, n = s.r.length, W = 820, H = 300, m = {l: 54, r: 14, t: 12, b: 26};
+  const t0 = new Date(s.f0 + 'T00:00:00Z'), dia = i => new Date(+t0 + i * 864e5);
+  const todos = [...s.r, ...s.hi, ...s.lo].filter(v => v != null);
+  let lo = Math.min(...todos), hi = Math.max(...todos); lo = Math.max(0, lo - (hi - lo) * .06); hi += (hi - lo) * .06;
+  const X = i => m.l + (W - m.l - m.r) * i / Math.max(n - 1, 1), Y = v => m.t + (H - m.t - m.b) * (1 - (v - lo) / (hi - lo || 1));
+  const linea = arr => { let d = '', pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; }); return d; };
+  let banda = '', tramo = [];
+  const cerrar = () => { if (tramo.length > 1) banda += 'M' + tramo.map(i => X(i).toFixed(1) + ' ' + Y(s.hi[i]).toFixed(1)).join('L') + 'L' + tramo.slice().reverse().map(i => X(i).toFixed(1) + ' ' + Y(s.lo[i]).toFixed(1)).join('L') + 'Z'; tramo = []; };
+  for (let i = 0; i < n; i++) { if (s.hi[i] != null && s.lo[i] != null) tramo.push(i); else cerrar(); } cerrar();
+  const paso = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(paso || 1))), p = Math.ceil(paso / mag) * mag;
+  let rej = ''; for (let v = Math.ceil(lo / p) * p; v <= hi; v += p) rej += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--borde)" stroke-width="1"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--tinta-3)">${nf.format(v)}</text>`;
+  let ejes = ''; for (let i = 0; i < n; i++) { const d = dia(i); if (d.getUTCDate() === 1 || (n < 45 && d.getUTCDay() === 1)) ejes += `<text x="${X(i)}" y="${H - 6}" text-anchor="${i > n - 8 ? 'end' : 'middle'}" font-size="11.5" fill="var(--tinta-3)">${d.getUTCDate() === 1 ? MES[d.getUTCMonth()] + ' ' + String(d.getUTCFullYear()).slice(2) : fchCorta(d)}</text>`; }
+  const ax0 = X(s.a0 - .5), ax1 = X(s.a1 + .5);
+  $('#svg').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ventas diarias reales frente a lo habitual, con el periodo en alerta sombreado">
+    ${rej}${ejes}
+    <rect x="${ax0}" y="${m.t}" width="${Math.max(ax1 - ax0, 3)}" height="${H - m.t - m.b}" fill="var(--critico)" opacity=".13"/>
+    <path d="${banda}" fill="var(--banda)" opacity=".85"/>
+    <path d="${linea(s.e)}" fill="none" stroke="var(--esperado)" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <path d="${linea(s.r)}" fill="none" stroke="var(--serie)" stroke-width="2" stroke-linejoin="round"/>
+    <line id="cruz" y1="${m.t}" y2="${H - m.b}" stroke="var(--tinta-3)" stroke-width="1" visibility="hidden"/>
+    <circle id="pto" r="4" fill="var(--serie)" stroke="var(--panel)" stroke-width="2" visibility="hidden"/>
+    <rect id="zona" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg>`;
+  const svg = $('#svg svg'), tip = $('#tip'), cruz = svg.querySelector('#cruz'), pto = svg.querySelector('#pto');
+  const mover = ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - m.l) / (W - m.l - m.r) * (n - 1))));
+    if (s.r[i] == null) return;
+    cruz.setAttribute('x1', X(i)); cruz.setAttribute('x2', X(i)); cruz.setAttribute('visibility', 'visible');
+    pto.setAttribute('cx', X(i)); pto.setAttribute('cy', Y(s.r[i])); pto.setAttribute('visibility', 'visible');
+    const d = dia(i), e = s.e[i];
+    tip.innerHTML = `<b>${fchCorta(d)} ${d.getUTCFullYear()}</b><br>Real: ${eur(s.r[i])}` + (e != null ? `<br>Habitual: ${eur(e)}<br>Diferencia: ${pct((s.r[i] / e - 1) * 100)}` : '');
+    tip.style.display = 'block';
+    const px = X(i) / W * r.width, izq = px > r.width * .7;
+    tip.style.left = (izq ? px - tip.offsetWidth - 12 : px + 12) + 'px'; tip.style.top = (svg.offsetTop + 14) + 'px';
+  };
+  svg.querySelector('#zona').addEventListener('pointermove', mover);
+  svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; cruz.setAttribute('visibility', 'hidden'); pto.setAttribute('visibility', 'hidden'); });
+  let filas = ''; for (let i = Math.max(0, s.a0 - 7); i <= Math.min(n - 1, s.a1 + 7); i++) { const d = dia(i); filas += `<tr><td>${fchCorta(d)} ${d.getUTCFullYear()}${i >= s.a0 && i <= s.a1 ? ' · en alerta' : ''}</td><td>${eur(s.r[i])}</td><td>${eur(s.e[i])}</td><td>${s.e[i] ? pct((s.r[i] / s.e[i] - 1) * 100) : ''}</td></tr>`; }
+  $('#tabla').innerHTML = `<table><thead><tr><th>Día</th><th>Real</th><th>Habitual</th><th>Diferencia</th></tr></thead><tbody>${filas}</tbody></table>`;
+}
+
+function calidad() {
+  const M = D.metricas, el = $('#calidad');
+  if (!M) { el.innerHTML = '<h3>Calidad de la detección</h3><p>Este conjunto de datos no trae anomalías etiquetadas, así que no se calcula F1. La calidad se valida revisando con negocio las primeras alertas del ranking.</p>'; return; }
+  const g = M.global, f = v => (v * 100).toFixed(0) + ' %', t = M.top_k || {};
+  const filasK = Object.keys(t).map(k => `<dt>Primeras ${k}</dt><dd>${f(t[k].precision_at_k)} eran anomalías reales</dd>`).join('');
+  const tn = M.por_tipo_evento || {};
+  const av = ['cambio_nivel', 'cambio_tendencia'].filter(k => tn[k] && tn[k].retraso_mediano_dias != null)
+    .map(k => `<dt>${k === 'cambio_nivel' ? 'Cambio de nivel' : 'Cambio de tendencia'}</dt><dd>aviso a los ${tn[k].retraso_mediano_dias} días (mediana)</dd>`).join('');
+  el.innerHTML = `<h3>Calidad de la detección</h3><p>Medida contra las ${M.n_eventos} anomalías ${D.sinteticos ? 'inyectadas en los datos sintéticos' : 'etiquetadas'}.${D.sinteticos ? ' No predice el resultado con datos reales.' : ''}</p>
+    <dl><dt>F1</dt><dd>${g.f1.toFixed(2).replace('.', ',')} (precisión ${f(g.precision)}, cobertura ${f(g.recall)})</dd>${filasK}${av}</dl>`;
+}
+
+function iniciar() {
+  $('#ambito').textContent = `${D.n_restaurantes} restaurantes · datos del ${fch(D.desde)} al ${fch(D.hasta)} · ${D.alertas.length} de ${D.n_alertas_total} alertas cargadas`;
+  $('#sello').hidden = !D.sinteticos;
+  opciones('#f-tipo', 'tipo_negocio'); opciones('#f-marca', 'marca'); opciones('#f-pais', 'pais', v => PAIS[v] || v); opciones('#f-canal', 'canal');
+  document.querySelectorAll('.filtros select, .filtros input').forEach(c => c.addEventListener('input', pintar));
+  $('#filas').addEventListener('click', ev => { const b = ev.target.closest('.fila'); if (!b) return; actual = b.dataset.id; marcar(); detalle(); });
+  calidad(); pintar();
+}
+if (D) iniciar(); else document.querySelector('.pagina').insertAdjacentHTML('beforeend', '<div class="vacio">Sin datos. Genera el panel con <code>vigia ejecutar</code>.</div>');
+</script>
+</body>
+</html>

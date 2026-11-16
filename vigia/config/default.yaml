@@ -1,0 +1,98 @@
+# Configuración de Vigía. Todos los umbrales viven aquí: nada está "enterrado" en el código.
+
+datos:
+  dir: data/sintetico            # carpeta con ventas.csv, calendario.csv, restaurantes.csv (+ etiquetas.csv opcional)
+  # Mapeo de columnas del dataset real -> esquema canónico de Vigía.
+  # Cambia SOLO la parte derecha cuando llegue el dataset de RBE.
+  columnas:
+    ventas:
+      restaurante_id: restaurante_id
+      fecha: fecha
+      canal: canal
+      ventas: ventas
+      tickets: tickets
+    restaurantes:
+      restaurante_id: restaurante_id
+      nombre: nombre
+      marca: marca
+      pais: pais
+      provincia: provincia
+      zona: zona
+      tipologia: tipologia
+      fecha_apertura: fecha_apertura
+      fecha_cierre: fecha_cierre
+    calendario:
+      fecha: fecha
+      pais: pais
+      marca: marca              # opcional: si el calendario no distingue marca, se ignora
+      festivo: festivo
+      no_lectivo: no_lectivo
+      evento: evento
+      campania: campania
+  # Si los datos llegan a nivel de ticket (una fila por ticket), se agregan a restaurante·fecha·canal.
+  nivel_ticket: false
+
+baseline:
+  lags_rapido: [7, 14, 21, 28, 35, 42]          # mismo día de la semana, 6 semanas previas
+  lags_lento: [35, 42, 49, 56, 63, 70, 77, 84]  # semanas 5 a 12 hacia atrás (referencia "antes del cambio")
+  min_obs_rapido: 3
+  min_obs_lento: 4
+  iteraciones_calendario: 3
+  ajuste_comparables: true        # false: un movimiento de todo el país sale también como alerta de cada restaurante
+  grupo_comparables_min: 5        # nº mínimo de restaurantes para usar un grupo de comparables (país · canal)
+  umbral_comparables_se: 1.5      # el movimiento común solo se descuenta si supera 1,5 veces su error
+  ventana_escala: 182             # días para estimar la variabilidad normal de cada serie
+  escala_minima: 0.035            # suelo de variabilidad (≈3,5 %)
+  historia_minima_dias: 70        # arranque en frío: sin alertas hasta tener este histórico
+
+deteccion:
+  # Anomalías puntuales
+  z_puntual: 4.0                  # rareza mínima de un día para ser alerta
+  desviacion_min_pct: 0.12        # y además debe desviarse al menos un 12 %
+  max_dias_puntual: 4             # días consecutivos que se agrupan en un mismo episodio puntual
+  # Cambios persistentes (nivel / tendencia)
+  cusum_k: 0.6                    # holgura (en unidades de variabilidad): desviaciones menores no se acumulan
+  cusum_clip: 3.0                 # un solo día extremo no dispara un cambio persistente
+  cusum_h_rapido: 9.0             # umbral de desviación acumulada, vía rápida (escalones)
+  cusum_h_lento: 12.0             # umbral de desviación acumulada, vía lenta (derivas)
+  holgura_rapida_pct: 0.03        # deriva que la estacionalidad propia explica en ~3 semanas
+  holgura_lenta_pct: 0.06         # deriva que la estacionalidad propia explica en ~2 meses
+  persistencia_min_dias: 5        # días del mismo signo exigidos en la última semana
+  cambio_min_pct: 0.07            # un escalón debe superar el 7 %
+  cambio_min_lento_pct: 0.10      # una deriva gradual debe superar el 10 %
+  max_dias_cambio: 56             # a partir de aquí se considera "nueva normalidad"
+  forma_tendencia: 0.40           # >40 % de la desviación ganada tras el inicio = deriva gradual; si no, escalón
+  dias_continuacion: 45           # un cambio del mismo signo que reaparece antes de este plazo es el mismo episodio
+  cierre_ratio: 0.5               # el episodio se cierra si la desviación baja a la mitad del umbral
+  # Mercado (todos los comparables a la vez)
+  z_mercado: 5.0                  # el movimiento común debe ser 5 veces su error
+  mercado_min_pct: 0.10
+  mercado_min_restaurantes: 6     # con menos locales no se puede hablar de 'mercado'
+  # Capa ML (Isolation Forest) como segunda opinión multivariante
+  usar_isolation_forest: true
+  contaminacion_if: 0.01
+
+priorizacion:
+  impacto_ref_eur: 2500           # impacto con el que la componente económica vale 0,5
+  peso_impacto: 0.5
+  peso_severidad: 0.3
+  peso_persistencia: 0.2
+  factor_subidas: 0.7             # las subidas importan (stock, personal) pero menos que las caídas
+  factor_recuperacion: 0.35
+  umbral_alta: 60
+  umbral_media: 35
+
+evaluacion:
+  tolerancia_dias_puntual: 1
+  ventana_cambio_dias: 28         # un cambio se da por detectado si se alerta en este plazo
+  k_list: [10, 25, 50, 100]
+
+genai:
+  proveedor: none                 # none | anthropic | openai  (o variable de entorno VIGIA_LLM_PROVIDER)
+  modelo: ""                      # o variable de entorno VIGIA_LLM_MODEL
+  temperatura: 0.2
+  max_alertas_contexto: 12
+
+salida:
+  dir: outputs
+  top_dashboard: 200
