@@ -4,7 +4,8 @@
   vigia ejecutar     detecta, prioriza, explica, evalúa y escribe las salidas
   vigia calibrar     ajusta umbrales por F1 con validación temporal (requiere etiquetas)
   vigia preguntar    pregunta en lenguaje natural sobre las alertas (copilot)
-  vigia app          arranca la aplicación Streamlit
+  vigia servir       arranca la aplicación web (con copilot de IA si hay clave configurada)
+  vigia app          arranca la versión Streamlit (alternativa)
 """
 from __future__ import annotations
 
@@ -31,6 +32,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--guardar", default="config/calibrado.yaml")
     q = sub.add_parser("preguntar", help="Pregunta sobre las alertas")
     q.add_argument("pregunta")
+    sv = sub.add_parser("servir", help="Arranca la aplicación web")
+    sv.add_argument("--puerto", type=int, default=8000)
+    sv.add_argument("--host", default="127.0.0.1")
     sub.add_parser("app", help="Arranca la app Streamlit")
     a = p.parse_args(argv)
     cfg = cargar_config(a.config)
@@ -47,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         out = pipeline.guardar(res)
         print(f"Tabla de alertas: {out / 'alertas.csv'}")
         if not a.sin_panel:
-            print(f"Panel: {report.generar_panel(res)}")
+            print(f"Aplicación (abrir con doble clic): {report.generar_panel(res)}")
         return 0
     if a.cmd == "calibrar":
         from . import calibrar
@@ -62,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
         print(r["texto"])
         if r.get("aviso"):
             print(f"\n[{r['aviso']}]")
+        return 0
+    if a.cmd == "servir":
+        from . import pipeline, web
+        web.servir(pipeline.ejecutar(cfg, verbose=False), a.puerto, a.host)
         return 0
     if a.cmd == "app":
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(RAIZ / "app" / "streamlit_app.py")])

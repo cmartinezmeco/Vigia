@@ -12,8 +12,8 @@ flowchart TD
     DT["3 · Detectar — detect.py<br/>día atípico · cambio de nivel · cambio de tendencia · mercado<br/>+ Isolation Forest como segunda opinión"] --> PR
     PR["4 · Priorizar — prioritize.py<br/>impacto € × severidad × persistencia · agrupación · confianza"] --> EX
     EX["5 · Explicar — explain.py<br/>título, explicación, qué revisar, ficha de hechos"] --> T[alertas.csv]
-    EX --> P[panel_alertas.html — report.py]
-    EX --> A[app Streamlit]
+    EX --> P["vigia_app.html — web.py<br/>aplicación en un solo fichero"]
+    EX --> A["vigia servir — web.py<br/>misma aplicación + API del copilot"]
     EX --> G["copilot — genai.py<br/>IA generativa con control de cifras"]
     PR --> E["evaluate.py · calibrar.py<br/>F1, top-K, anticipación"]
     G --> A
@@ -67,7 +67,7 @@ estimado, explicación breve y recomendación de revisión.
 | `genai.py` | Proveedor de IA, control de cifras, selección por pregunta | pregunta + alertas → respuesta |
 | `evaluate.py` | Emparejamiento con etiquetas y métricas | alertas + etiquetas → métricas |
 | `calibrar.py` | Rejilla de umbrales con validación temporal | datos + etiquetas → YAML |
-| `report.py` | Panel HTML autocontenido | `Resultado` → HTML |
+| `web.py`, `web/` | Aplicación web: datos para la interfaz, ensamblado en un HTML y servidor con la API del copilot | `Resultado` → HTML, HTTP |
 | `pipeline.py`, `cli.py` | Orquestación y comandos | configuración → salidas |
 
 ## Decisiones y alternativas descartadas

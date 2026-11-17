@@ -11,9 +11,9 @@ cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su i
 | Distinguir cambio persistente de ruido, estacionalidad o campañas | Patrón esperado en 3 capas: lo habitual del local, calendario, restaurantes comparables | `baseline.py` |
 | Priorizar por impacto, severidad y persistencia | Puntuación 0-100 y prioridad Alta / Media / Baja | `prioritize.py` |
 | Explicar sin «caja negra» | Texto de negocio, palanca (tickets o ticket medio), contexto y qué revisar | `explain.py` |
-| Front con IA generativa | App Streamlit con copilot y control de cifras; panel HTML sin servidor | `app/`, `genai.py`, `report.py` |
+| Front con IA generativa | Aplicación web con copilot y control de cifras; funciona también como un único fichero HTML | `web.py`, `web/`, `genai.py` |
 | F1, precision@K, recall@K | Evaluación por evento y por celda, calibración con validación temporal | `evaluate.py`, `calibrar.py` |
-| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 13 tests | `cli.py`, `config/`, `tests/` |
+| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 22 tests | `cli.py`, `config/`, `tests/` |
 
 ## Puesta en marcha (3 minutos)
 
@@ -23,14 +23,14 @@ pip install -e ".[app,dev]"
 
 vigia generar      # datos sintéticos con anomalías etiquetadas -> data/sintetico/
 vigia ejecutar     # detecta, prioriza, explica y evalúa        -> outputs/
-vigia app          # aplicación para negocio (Streamlit)
-pytest -q          # 13 tests
+vigia servir       # aplicación web en http://localhost:8000
+pytest -q          # 22 tests (7 de navegador, se omiten sin Playwright)
 ```
 
 Salidas en `outputs/`:
 
 - `alertas.csv` y `alertas_principales.csv`: la tabla de alertas (restaurante, fechas, canal, métrica, tipo, puntuación, impacto estimado, explicación, recomendación).
-- `panel_alertas.html`: panel autocontenido, se abre con doble clic.
+- `vigia_app.html`: la aplicación completa en un solo fichero. Se abre con doble clic, sin servidor ni internet.
 - `metricas.json` y `metricas.txt`: F1, precisión, cobertura, top-K y días hasta el aviso.
 - `evaluacion_eventos.csv`: qué anomalía etiquetada se detectó y cuál no.
 
@@ -51,6 +51,23 @@ datos:
 
 La guía completa, con las preguntas que hay que hacer al mentor el primer día, está en [`docs/DATOS_REALES.md`](docs/DATOS_REALES.md).
 
+## La aplicación
+
+![Portada de Vigía](docs/capturas/01-hoy.jpg)
+
+Seis vistas, pensadas para la primera hora de la mañana de alguien de Operaciones o BI:
+
+- **Hoy**: portada con el titular del día, el mapa de la red con las alertas abiertas latiendo, la red semana a semana, las seis alertas que mirar primero y el pulso de la red.
+- **Alertas**: lista priorizada con filtros y, para cada alerta, explicación, qué revisar, gráfico frente a lo habitual, recorrido del episodio, lo que se ha dejado de vender acumulado, qué días de la semana fallan, palanca, canales y valoración. Los pesos de la prioridad se ajustan en vivo.
+- **Red**: cada restaurante como una fila de semanas coloreadas, o como un punto en el mapa.
+- **Ficha de restaurante**: ventas totales, canal por canal, ubicación e historial de alertas.
+- **Informe**: el resumen de la semana ya redactado, listo para copiar a un correo o imprimir.
+- **Método**: cómo decide, cuánto acierta y qué umbrales usa.
+
+Más un copilot lateral, un buscador (Ctrl K) y tema claro u oscuro. `vigia ejecutar` genera el fichero único;
+`vigia servir` sirve la misma página y además activa el copilot con IA y guarda las valoraciones en `outputs/feedback.csv`.
+Las decisiones de diseño están en [`docs/FRONT.md`](docs/FRONT.md).
+
 ## IA generativa (opcional)
 
 Sin configurar nada, las explicaciones salen de plantillas deterministas. Para activar el copilot generativo:
@@ -60,6 +77,7 @@ pip install -e ".[genai]"
 export VIGIA_LLM_PROVIDER=anthropic      # o openai (también Azure OpenAI o cualquier API compatible con OPENAI_BASE_URL)
 export VIGIA_LLM_MODEL=<modelo>
 export ANTHROPIC_API_KEY=...             # u OPENAI_API_KEY
+vigia servir                             # copilot con IA en la aplicación
 vigia preguntar "¿Qué tengo que mirar primero esta semana?"
 ```
 
@@ -98,9 +116,11 @@ src/vigia/
   explain.py               explicación y recomendación en lenguaje de negocio; ficha de hechos
   genai.py                 copilot con control de cifras
   evaluate.py, calibrar.py F1, top-K, anticipación; calibración con validación temporal
-  report.py                panel HTML autocontenido
+  web.py, web/             aplicación web: datos, HTML/CSS/JS, tipografía y mapa incrustados, servidor
+  geo.py                   coordenadas aproximadas de provincias para situar restaurantes en el mapa
   pipeline.py, cli.py      orquestación y línea de comandos
-app/streamlit_app.py       aplicación para negocio
-docs/                      arquitectura, informe técnico, diccionario de negocio, guía de datos reales
-tests/                     13 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras)
+app/streamlit_app.py       versión alternativa en Streamlit (`vigia app`)
+docs/                      arquitectura, informe técnico, front, diccionario de negocio, guía de datos reales
+tests/                     22 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
+scripts/capturas.py        capturas de la aplicación con Playwright -> docs/capturas/
 ```

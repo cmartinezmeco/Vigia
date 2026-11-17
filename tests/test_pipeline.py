@@ -75,7 +75,20 @@ def test_no_hay_fuga_de_futuro(datos):
     assert np.nanmax(np.abs(z1[ok] - z2[ok])) < 1e-6
 
 
-def test_panel_html_se_genera(resultado, tmp_path):
-    ruta = report.generar_panel(resultado, tmp_path / "panel.html")
+def test_aplicacion_web_se_genera(resultado, tmp_path):
+    ruta = report.generar_panel(resultado, tmp_path / "app.html")
     html = ruta.read_text(encoding="utf-8")
-    assert html.startswith("<!DOCTYPE html>") and '"alertas":[' in html and "/*__DATOS__*/null" not in html
+    assert html.startswith("<!DOCTYPE html>") and '"alertas":[' in html
+    for marcador in ("/*__DATOS__*/null", "/*__CSS__*/", "/*__JS__*/"):
+        assert marcador not in html
+
+
+def test_datos_de_la_aplicacion_son_coherentes(resultado):
+    d = report.datos_panel(resultado)
+    ids = {r["id"] for r in d["restaurantes"]}
+    assert set(d["matriz"]) == ids
+    assert all(len(v) == d["n_sem"] for v in d["matriz"].values())
+    assert all(len(s["r"]) == d["n_dias"] == len(s["e"]) for s in d["series"].values())
+    for a in d["alertas"]:
+        assert a["tipo_alerta"] == "mercado" or a["k"] in d["series"]
+        assert a["t1"] < d["n_dias"]

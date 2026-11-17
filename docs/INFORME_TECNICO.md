@@ -132,7 +132,7 @@ que toca un evento real de otra familia cuenta como neutra. Se evalúan solo las
 (efectos multiplicativos, calendario por país), así que no predicen el resultado con datos reales.** Sirven para
 comprobar que el pipeline funciona, comparar variantes y fijar umbrales de partida.
 
-Sin etiquetas, el enunciado propone backtesting y revisión experta del top de alertas. El ranking y el panel están
+Sin etiquetas, el enunciado propone backtesting y revisión experta del top de alertas. El ranking y la aplicación están
 pensados para eso: revisar las 20 primeras con negocio.
 
 ## 5. Controles contra falsos positivos

@@ -169,22 +169,35 @@ def seleccionar(pregunta: str, alertas: pd.DataFrame, n: int = 12) -> pd.DataFra
         al = al[al.tipo_alerta == "mercado"]
     elif "puntual" in q or "dia atipico" in q:
         al = al[al.tipo_alerta == "puntual"]
+    # Periodo: el que se pida; si no se pide ninguno, lo reciente (90 días) cuando haya algo, y si no todo el histórico
+    hasta = alertas.fecha_fin.max()
     m = re.search(r"ultim[oa]s? (\d+) dias", q)
-    if m or "semana" in q or "reciente" in q:
-        dias = int(m.group(1)) if m else 14
-        al = al[al.fecha_fin >= alertas.fecha_fin.max() - pd.Timedelta(days=dias)]
-    return al.sort_values("score", ascending=False).head(n)
+    dias = int(m.group(1)) if m else 14 if "semana" in q else 30 if any(k in q for k in ("reciente", "primero", "hoy")) else None
+    if any(k in q for k in ("historico", "todo el periodo", "siempre")):
+        dias = 0
+    if dias is None:
+        dias = 90 if (al.fecha_fin >= hasta - pd.Timedelta(days=90)).any() else 0
+    if dias:
+        al = al[al.fecha_fin >= hasta - pd.Timedelta(days=dias)]
+    out = al.sort_values("score", ascending=False).head(n)
+    out.attrs["dias"] = dias
+    return out
 
 
 def _respuesta_plantilla(sel: pd.DataFrame) -> str:
     if sel.empty:
         return "No hay alertas que encajen con esa pregunta. Prueba a nombrar un restaurante, un canal, un país o un tipo de alerta."
-    total = sel.impacto_eur.sum()
-    lin = [f"Encuentro {len(sel)} alertas relevantes (impacto conjunto {explain.eur(total)}). Por prioridad:"]
-    for r in sel.head(5).itertuples():
-        lin.append(f"• [{r.alerta_id} · {r.prioridad}] {r.titulo} ({explain.eur(r.impacto_eur)}). Qué revisar: {r.recomendacion}")
+    dias = sel.attrs.get("dias")
+    donde = f"En los últimos {dias} días" if dias else "En todo el periodo cargado"
+    if len(sel) == 1:
+        r = sel.iloc[0]
+        return f"{r.alerta_id}, prioridad {r.prioridad.lower()}. {r.explicacion}\n\nQué revisar: {r.recomendacion}"
+    lin = [f"{donde} hay {len(sel)} alertas que encajan; juntas suman {explain.eur(sel.impacto_eur.sum())} frente a lo habitual.", ""]
+    for i, r in enumerate(sel.head(5).itertuples(), 1):
+        lin.append(f"{i}. {r.alerta_id} (prioridad {r.prioridad.lower()}). {r.titulo}: {explain.eur(r.impacto_eur)}")
     if len(sel) > 5:
-        lin.append(f"…y {len(sel) - 5} más en la tabla.")
+        lin.append(f"Hay {len(sel) - 5} más en la lista de alertas.")
+    lin += ["", f"Por dónde empezar ({sel.iloc[0].alerta_id}): {sel.iloc[0].recomendacion}"]
     return "\n".join(lin)
 
 
