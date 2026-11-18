@@ -812,3 +812,10 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .interr:has(.idiomas)>span:first-child{flex:1 1 100%}
 .interr .idiomas{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr)}
 @media (max-width:420px){.interr .idiomas button{padding:7px 4px;font-size:12px}}
+/* ---------- etiquetas de la cabecera de la alerta: una línea de metadatos con separadores, sin píldoras */
+.p-chips{gap:0;align-items:center;row-gap:6px}
+.p-chips .chip{background:none;border-radius:0;padding:0 12px;border-left:1px solid var(--ln2);font:700 11px var(--f-ui);letter-spacing:.07em;text-transform:uppercase;color:var(--tx3)}
+.p-chips .chip:first-child{padding-left:0;border-left:0}
+.p-chips .chip.ab{color:var(--ab-tx)}
+.p-chips .chip.ab::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgb(var(--baja-rgb) / .18)}
+.p-chips .chip.ok{color:var(--ok-tx)}
