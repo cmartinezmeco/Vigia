@@ -13,11 +13,13 @@ from playwright.sync_api import sync_playwright
 RAIZ = Path(__file__).resolve().parents[1]
 APP = RAIZ / "outputs" / "vigia_app.html"
 SALIDA = RAIZ / "docs" / "media"
-TOMAS = [  # nombre, vista, ancho, alto, tema
-    ("hoy-claro", "inicio", 1440, 900, "claro"),
-    ("hoy-oscuro", "inicio", 1440, 900, "oscuro"),
-    ("alertas", "alertas", 1440, 900, "claro"),
-    ("tareas", "tareas", 1440, 900, "oscuro"),
+TOMAS = [  # nombre, vista, ancho, alto, tema, idioma
+    ("hoy-claro", "inicio", 1440, 900, "claro", "es"),
+    ("hoy-oscuro", "inicio", 1440, 900, "oscuro", "es"),
+    ("alertas", "alertas", 1440, 900, "claro", "es"),
+    ("alertas-ingles", "alertas", 1440, 900, "claro", "en"),
+    ("tareas", "tareas", 1440, 900, "oscuro", "es"),
+    ("hoy-movil", "inicio", 390, 844, "claro", "es"),
 ]
 
 
@@ -27,9 +29,9 @@ def main() -> None:
     SALIDA.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         b = p.chromium.launch()
-        for nombre, vista, ancho, alto, tema in TOMAS:
+        for nombre, vista, ancho, alto, tema, idioma in TOMAS:
             ctx = b.new_context(viewport={"width": ancho, "height": alto}, device_scale_factor=2 if ancho < 500 else 1)
-            ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}})); sessionStorage.setItem('vigia-arranque', '1')}}catch(e){{}}")
+            ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}', idioma: '{idioma}'}})); sessionStorage.setItem('vigia-arranque', '1')}}catch(e){{}}")
             pg = ctx.new_page()
             pg.goto(f"{APP.as_uri()}#{vista}")
             pg.wait_for_selector("#vista > *")
