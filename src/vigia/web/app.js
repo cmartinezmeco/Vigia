@@ -644,7 +644,7 @@ function montarBot(o = {}) {
 
 /* ============ Vigía · kit común de los estilos: datos derivados, filtros, plan, tareas, panel, rebobinar, ajustes y rutas.
    Cada estilo pone su composición; aquí no hay maquetación, solo comportamiento y piezas de texto. */
-const K = { tema: 'claro', sonido: false, dia: D.hoy, iv: null, verFiltros: false, paso: 0, vista: 'inicio', clave: 'vigia', alCambiar: () => { }, alPesos: () => { } };
+const K = { vel: 0, tema: 'claro', sonido: false, dia: D.hoy, iv: null, verFiltros: false, paso: 0, vista: 'inicio', clave: 'vigia', alCambiar: () => { }, alPesos: () => { } };
 function kitCargar(clave, temaDef = 'claro') {
   K.clave = clave; K.tema = temaDef;
   try { const g = JSON.parse(localStorage.getItem(clave) || '{}'); if (g.tema) K.tema = g.tema; if (g.sonido) E.sonido = true; } catch (e) { }
@@ -724,6 +724,9 @@ function cerrarAlerta() {
 }
 
 /* ---------- rebobinar: controla un mapa (y lo que quiera el estilo) día a día */
+/* días por segundo: ×1 = 4, ×2 = 8, ×4 = 16 */
+const VELOCIDADES = [['×1', 250], ['×2', 125], ['×4', 62]];
+const isoDe = i => dt(i).toISOString().slice(0, 10);
 function rebobinador(o) {
   const dMin = D.semA[0];
   const fijar = dia => {
@@ -732,8 +735,12 @@ function rebobinador(o) {
     o.alFijar && o.alFijar({ dia, hoy, semana: ww, abiertas: ab.sort((x, y) => y.sc - x.sc), red: D.sem[ww], fecha: (hoy ? 'Hoy · ' : '') + DSEM[dt(dia).getUTCDay()] + ' ' + fecha(dia) + ' ' + dt(dia).getUTCFullYear() });
   };
   const parar = () => { clearInterval(K.iv); K.iv = null; o.alParar && o.alParar(); };
-  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); K.iv = setInterval(() => { const d = Math.min(D.hoy, K.dia + 1); fijar(d); if (d >= D.hoy) parar(); }, o.paso || 90); };
-  return { fijar, play, parar, dMin };
+  const arrancar = () => { clearInterval(K.iv); K.iv = setInterval(() => { const d = Math.min(D.hoy, K.dia + 1); fijar(d); if (d >= D.hoy) parar(); }, VELOCIDADES[K.vel][1]); };
+  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); arrancar(); };
+  const velocidad = () => { K.vel = (K.vel + 1) % VELOCIDADES.length; if (K.iv) arrancar(); return VELOCIDADES[K.vel][0]; };
+  const mover = n => { parar(); fijar(Math.max(dMin, Math.min(D.hoy, K.dia + n))); };
+  const irA = iso => { const [y, mm, dd] = iso.split('-').map(Number); if (!y) return; mover(Math.round((Date.UTC(y, mm - 1, dd) - F0) / 864e5) - K.dia); };
+  return { fijar, play, parar, velocidad, mover, irA, dMin };
 }
 const porMarca = () => ['BK', 'PLK', 'TH'].map(k => { const rs = D.rest.filter(r => r.m === k); return { k, n: MARCA_N[k], locales: rs.length, v: media(rs.map(r => r.m4)), ab: ABIERTAS.filter(a => a.marca === MARCA_N[k]).length }; });
 
@@ -1034,7 +1041,13 @@ function vRed(m) {
     <div class="fila-red">
       <section class="ventana v-mapa grande" aria-label="Mapa de la red"><div class="mapa-lienzo" id="mapa-r"></div>
         <div class="ley-flota arriba"><span class="esc"><small>cae</small><i style="background:${LEYENDA_ESC}"></i><small>sube</small></span><span><i class="pul"></i>alerta abierta</span></div>
-        <div class="rebob-o"><button type="button" class="play" id="rb-play" aria-label="Rebobinar día a día">${ic('play', 17)}</button><label class="oculto" for="rb">Día que se muestra</label><input type="range" id="rb" min="${D.semA[0]}" max="${D.hoy}" value="${K.dia}"><b id="rb-f" class="num"></b><button type="button" class="hoy" id="rb-hoy">Hoy</button></div><span class="asa" aria-hidden="true"></span></section>
+        <div class="rebob-o"><button type="button" class="play" id="rb-play" aria-label="Rebobinar día a día">${ic('play', 17)}</button>
+          <button type="button" class="vel num" id="rb-vel" aria-label="Velocidad: cambia entre ×1, ×2 y ×4" title="Velocidad">${VELOCIDADES[K.vel][0]}</button>
+          <button type="button" class="paso" id="rb-ant" aria-label="Día anterior (con Mayús, semana anterior)" title="Día anterior · Mayús: semana">${ic('izq', 16, 2.4)}</button>
+          <label class="oculto" for="rb">Día que se muestra</label><input type="range" id="rb" min="${D.semA[0]}" max="${D.hoy}" value="${K.dia}">
+          <button type="button" class="paso" id="rb-sig" aria-label="Día siguiente (con Mayús, semana siguiente)" title="Día siguiente · Mayús: semana">${ic('dcha', 16, 2.4)}</button>
+          <span class="rb-fecha"><button type="button" class="fecha num" id="rb-f" aria-label="Elegir una fecha" title="Elegir una fecha"></button><input type="date" id="rb-d" tabindex="-1" aria-hidden="true" min="${isoDe(D.semA[0])}" max="${isoDe(D.hoy)}"></span>
+          <button type="button" class="hoy" id="rb-hoy">Hoy</button></div><span class="asa" aria-hidden="true"></span></section>
       <div class="pila">
         <section class="ventana"><h2 class="h2">Por marca</h2><p class="sub">Ventas de las últimas 4 semanas frente a lo habitual</p><div class="marcas">${porMarca().map(x => gauge({ n: pct(x.v), fmt: 'texto', sinContar: true, cls: x.v < 0 ? 'baja-tx' : 'sube-tx', txt: x.n, sub: `${x.locales} locales · ${x.ab ? x.ab + (x.ab === 1 ? ' abierta' : ' abiertas') : 'sin alertas'}`, f: 1, col: 'url(#gEsc)', marca: (x.v + 5) / 10, ext: ['−5', '+5'], peq: true })).join('')}</div></section>
         <section class="ventana"><h2 class="h2" id="rb-tit">Abiertas</h2><p class="sub" id="rb-s"></p><div class="lis" id="rb-lista"></div></section>
@@ -1059,6 +1072,12 @@ function vRed(m) {
   });
   $('#rb', m).oninput = ev => { REB.parar(); REB.fijar(+ev.target.value); };
   $('#rb-play', m).onclick = () => REB.play();
+  $('#rb-vel', m).onclick = ev => { ev.currentTarget.textContent = REB.velocidad(); };
+  $('#rb-ant', m).onclick = ev => REB.mover(ev.shiftKey ? -7 : -1);
+  $('#rb-sig', m).onclick = ev => REB.mover(ev.shiftKey ? 7 : 1);
+  $('#rb-f', m).onclick = () => { const d = $('#rb-d', m); d.value = isoDe(K.dia); try { d.showPicker(); } catch (e) { d.focus(); d.click(); } };
+  $('#rb-d', m).onchange = ev => REB.irA(ev.target.value);
+  $('#rb', m).onkeydown = ev => { if (ev.shiftKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); REB.mover(ev.key === 'ArrowLeft' ? -7 : 7); } };
   $('#rb-hoy', m).onclick = () => { REB.parar(); REB.fijar(D.hoy); };
   REB.fijar(K.dia);
   animarGauges(m);
