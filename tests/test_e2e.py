@@ -48,7 +48,7 @@ def url(resultado, tmp_path_factory):
 
 def _pagina(navegador, url, ancho=1440, alto=900, tema="claro", vista="inicio"):
     ctx = navegador.new_context(viewport={"width": ancho, "height": alto})
-    ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}}))}}catch(e){{}}")
+    ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}})); sessionStorage.setItem('vigia-arranque', '1')}}catch(e){{}}")
     pg = ctx.new_page()
     errores: list[str] = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
@@ -198,6 +198,35 @@ def test_recorrido_completo(navegador, url):
     pg.keyboard.press("Escape")
     assert errores == []
     pg.context.close()
+
+
+def test_logo_y_arranque(navegador, url):
+    """El catalejo es el logo del riel y el favicon; al abrir la app corre una vez, se puede saltar y no vuelve en la sesión."""
+    ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
+    pg = ctx.new_page()
+    errores: list[str] = []
+    pg.on("pageerror", lambda e: errores.append(str(e)))
+    pg.goto(f"{url}#inicio")
+    pg.wait_for_selector(".arranque .arr-logo svg path", state="attached")   # se redibuja en cada fotograma
+    assert pg.locator(".arranque .arr-marca b").inner_text() == "Vigía"
+    pg.wait_for_timeout(2500)                                          # gira: el catalejo ya no está en reposo
+    assert pg.locator("#riel .logo svg .escena path").count() > 3        # el riel lleva el catalejo fijo
+    assert pg.evaluate("document.querySelector('link[rel=icon]').href.startsWith('data:image/svg+xml')")
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".arranque", state="detached")
+    pg.reload()
+    pg.wait_for_selector("#vista > *")
+    pg.wait_for_timeout(300)
+    assert pg.locator(".arranque").count() == 0                           # una vez por sesión
+    assert errores == []
+    ctx.close()
+    # con «reducir movimiento» no aparece
+    ctx = navegador.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    pg = ctx.new_page()
+    pg.goto(f"{url}#inicio")
+    pg.wait_for_selector("#vista > *")
+    assert pg.locator(".arranque").count() == 0
+    ctx.close()
 
 
 def test_servidor_con_ia(navegador, resultado, tmp_path, monkeypatch):

@@ -96,7 +96,7 @@ async def grabar(nombre: str, escena, tema: str, tmp: Path) -> list[tuple[Path, 
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": ANCHO, "height": ALTO}, device_scale_factor=1,
                                   color_scheme="dark" if tema == "oscuro" else "light")
-        await ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}}))}}catch(e){{}}")
+        await ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}})); sessionStorage.setItem('vigia-arranque', '1')}}catch(e){{}}")
         await ctx.add_init_script("""addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend',
             '<style>.entorno .grano{display:none}.entorno .luz{animation:none}</style>'))""")
         pg = await ctx.new_page()
