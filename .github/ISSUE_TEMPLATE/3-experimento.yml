@@ -1,0 +1,42 @@
+name: Experimento
+description: Probar un método, umbral o variante y medir si mejora
+title: "[experimento] "
+labels: ["experimento"]
+body:
+  - type: textarea
+    id: hipotesis
+    attributes:
+      label: Hipótesis
+      description: Qué crees que mejora y por qué.
+      placeholder: Añadir STL semanal al patrón esperado reduce falsos positivos en semanas de campaña.
+    validations:
+      required: true
+  - type: textarea
+    id: como
+    attributes:
+      label: Qué vas a probar
+      description: Cambio concreto, parámetros y dataset (sintético, RBE o ambos).
+    validations:
+      required: true
+  - type: textarea
+    id: base
+    attributes:
+      label: Punto de partida
+      description: Métricas actuales de outputs/metricas.txt.
+      value: |
+        | | Precisión | Cobertura | F1 | Precision@25 |
+        |---|---|---|---|---|
+        | actual | | | | |
+  - type: input
+    id: limite
+    attributes:
+      label: Tiempo máximo
+      description: Si no hay mejora en este tiempo, se descarta.
+      placeholder: 2 h
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: Resultado
+      description: Rellenar al terminar. Métricas, conclusión y si se integra (con enlace al PR) o se descarta.

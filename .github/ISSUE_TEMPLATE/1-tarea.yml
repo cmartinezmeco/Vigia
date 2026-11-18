@@ -1,0 +1,53 @@
+name: Tarea
+description: Algo que hay que construir o mejorar
+title: "[tarea] "
+labels: ["tarea"]
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: Qué tiene que pasar y para qué sirve (pensando en la demo o en la rúbrica).
+      placeholder: Que cada alerta muestre qué canal explica la caída, para que Operaciones sepa a quién llamar.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Datos / carga
+        - Patrón esperado
+        - Detección
+        - Priorización
+        - Explicación / IA generativa
+        - Front
+        - Evaluación / calibración
+        - Docs / pitch
+    validations:
+      required: true
+  - type: dropdown
+    id: prioridad
+    attributes:
+      label: Prioridad
+      options:
+        - Imprescindible para la demo
+        - Mejora importante
+        - Si da tiempo
+    validations:
+      required: true
+  - type: textarea
+    id: hecho
+    attributes:
+      label: Está hecho cuando…
+      description: Criterios concretos y comprobables.
+      placeholder: |
+        - [ ] La ficha de alerta muestra el canal principal
+        - [ ] Test en tests/test_pipeline.py
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Notas
+      description: Ficheros implicados, ideas, dependencias con otras issues.
