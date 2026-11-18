@@ -19,6 +19,7 @@ const DICC = [
   ['Ajustes y ayuda', 'Definições e ajuda', 'Impostazioni e aiuto', 'Settings and help'], ['Ajustes', 'Definições', 'Impostazioni', 'Settings'],
   ['Tema oscuro', 'Tema escuro', 'Tema scuro', 'Dark theme'], ['Tema claro', 'Tema claro', 'Tema chiaro', 'Light theme'], ['Secciones', 'Secções', 'Sezioni', 'Sections'],
   ['Vigía · Hoy', 'Vigía · Hoje', 'Vigía · Oggi', 'Vigía · Today'], ['Vigía', 'Vigía', 'Vigía', 'Vigía'],
+  ['Radar de ventas', 'Radar de vendas', 'Radar delle vendite', 'Sales radar'], ['Saltar', 'Saltar', 'Salta', 'Skip'],
   ['Abrir', 'Abrir', 'Apri', 'Open'], ['Cerrar', 'Fechar', 'Chiudi', 'Close'], ['Copiar', 'Copiar', 'Copia', 'Copy'], ['Enviar', 'Enviar', 'Invia', 'Send'],
   ['Buscar', 'Pesquisar', 'Cerca', 'Search'], ['Buscar alertas', 'Pesquisar alertas', 'Cerca avvisi', 'Search alerts'], ['Filtros', 'Filtros', 'Filtri', 'Filters'],
   ['Restablecer', 'Repor', 'Ripristina', 'Reset'], ['Total', 'Total', 'Totale', 'Total'], ['Abrir la red', 'Abrir a rede', 'Apri la rete', 'Open the network'],

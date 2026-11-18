@@ -29,7 +29,7 @@ def main() -> None:
         b = p.chromium.launch()
         for nombre, vista, ancho, alto, tema in TOMAS:
             ctx = b.new_context(viewport={"width": ancho, "height": alto}, device_scale_factor=2 if ancho < 500 else 1)
-            ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}}))}}catch(e){{}}")
+            ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}})); sessionStorage.setItem('vigia-arranque', '1')}}catch(e){{}}")
             pg = ctx.new_page()
             pg.goto(f"{APP.as_uri()}#{vista}")
             pg.wait_for_selector("#vista > *")

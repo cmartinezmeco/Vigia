@@ -30,6 +30,10 @@ Ventanas de cristal sobre un paisaje al atardecer (cielo lavanda, sol, montes) q
   ser una barra de pestañas abajo. Los filtros se abren desde «Filtros» en Alertas y la búsqueda en lenguaje
   natural, desde el asistente.
 - **Claro y oscuro**, con colores propios para cada modo.
+- **Logo: el catalejo.** Un catalejo en 3D (tramos vistos en perspectiva, `LOGO` en `app.js`; prototipo en
+  `prototipos/logo/catalejo-clasico.html`). Fijo en el riel y en el favicon. Al abrir la app, la primera vez en cada
+  sesión, corre una vez: gira hacia nosotros, nos acercamos al ocular y su aro se convierte en el visor con la línea
+  de ventas y el pico. Se salta con un clic o Esc y no aparece con «reducir movimiento».
 
 ## Vistas
 

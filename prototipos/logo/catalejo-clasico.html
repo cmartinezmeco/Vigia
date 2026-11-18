@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalejo clásico</title>
+<style>
+@font-face{font-family:'Funnel Display';src:url('../../src/vigia/web/funnel-display.woff2') format('woff2');font-weight:300 800}
+@font-face{font-family:'Funnel Sans';src:url('../../src/vigia/web/funnel-sans.woff2') format('woff2');font-weight:300 800}
+:root{--bg:#F6F5FC;--sup:#fff;--ln:#E9E6F5;--tx:#100C2E;--tx2:#55587A;--tx3:#696C8C;--ac:#5B3BFF;--sh-ac:0 10px 24px -10px rgb(91 59 255 / .75),0 2px 6px -2px rgb(166 59 255 / .5)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 'Funnel Sans',system-ui,sans-serif;padding:40px 16px 80px}
+main{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1{font:800 40px/1.1 'Funnel Display',sans-serif;letter-spacing:-.03em;margin:0}
+.intro{color:var(--tx2);margin:-10px 0 0;max-width:78ch}
+.bloque{background:var(--sup);border:1px solid var(--ln);border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 20px 44px -30px rgb(91 59 255 / .4)}
+.bloque h2{font:700 21px 'Funnel Display',sans-serif;margin:0;letter-spacing:-.02em}
+.bloque p{margin:-8px 0 0;color:var(--tx2);font-size:14px;max-width:78ch}
+.fila{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.tam{display:flex;flex-direction:column;gap:8px;align-items:center}.tam small{font-size:11.5px;color:var(--tx3);white-space:nowrap}
+
+/* el cuadro del logo: el degradado lo pinta el propio SVG (así el catalejo puede tapar lo que queda detrás) */
+.tile{display:block;flex:none;overflow:hidden;box-shadow:var(--sh-ac)}
+.tile svg{display:block;width:100%;height:100%}
+.s240{width:240px;height:240px;border-radius:76px}
+.s112{width:112px;height:112px;border-radius:36px}
+.s64{width:64px;height:64px;border-radius:21px}
+.s48{width:48px;height:48px;border-radius:16px}
+.s32{width:32px;height:32px;border-radius:9px;box-shadow:none}
+.s16{width:16px;height:16px;border-radius:4px;box-shadow:none}
+
+.mandos{display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:1;min-width:300px}
+.mandos button{font:600 13.5px 'Funnel Sans',sans-serif;border:1px solid var(--ln);background:var(--sup);color:var(--tx);border-radius:999px;padding:8px 15px;cursor:pointer}
+.mandos button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+.mandos input[type=range]{flex:1;min-width:200px;accent-color:var(--ac)}
+.mandos output{font:600 13px 'Funnel Sans';color:var(--tx2);min-width:60px}
+.pasos{margin:0;padding-left:20px;color:var(--tx2);font-size:14px;display:grid;gap:4px}
+.pasos b{color:var(--tx)}
+
+.riel{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border-radius:30px;background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9);box-shadow:0 20px 40px -24px rgba(40,30,120,.45)}
+.riel.osc{background:#141532;border-color:rgba(255,255,255,.08)}
+.riel .it{width:48px;height:48px;display:grid;place-items:center;color:#55587A}.riel.osc .it{color:#ADA9D6}
+.riel .it.on{background:#fff;border-radius:16px;color:#5B3BFF;box-shadow:0 6px 16px -8px rgba(30,20,80,.35)}.riel.osc .it.on{background:#2A2470;color:#fff}
+.riel .it svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fondo-riel{display:flex;gap:12px;padding:14px;border-radius:22px;background:linear-gradient(135deg,#B9B1F2,#E9C8E4 60%,#F3D9D2)}
+.carga{flex:1;min-width:240px;border-radius:22px;padding:28px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;background:radial-gradient(120% 90% at 70% 30%,#fff 0%,#F2EEFF 55%,#E7E0FF 100%)}
+.carga.osc{background:radial-gradient(120% 90% at 70% 30%,#1B1946 0%,#141336 50%,#0F0E2A 100%)}
+.marca{display:flex;align-items:center;gap:14px}
+.marca b{font:800 44px/1 'Funnel Display',sans-serif;letter-spacing:-.045em;color:#100C2E}.carga.osc .marca b{color:#F3F1FF}
+.carga .lema{font-size:13px;color:#696C8C}.carga.osc .lema{color:#8F8CBB}
+</style>
+</head>
+<body>
+<main>
+  <h1>Catalejo clásico</h1>
+  <p class="intro">El catalejo es un objeto en 3D (tramos cilíndricos y cónicos vistos en perspectiva), así que gira de verdad: nunca se aplasta en un solo eje. Al girar, sus bocas pasan de óvalo a círculo solas; el ocular acaba mirándonos y su aro se convierte en el visor, donde se dibuja la línea de ventas con el pico encontrado.</p>
+
+  <section class="bloque">
+    <h2>La animación</h2>
+    <div class="fila">
+      <span class="tile s240" data-logo="vivo"></span>
+      <div class="mandos">
+        <button type="button" id="b-play" aria-pressed="true">Pausa</button>
+        <button type="button" id="b-lento" aria-pressed="false">Media velocidad</button>
+        <button type="button" id="b-una" aria-pressed="false">Una vez, como en la app</button>
+        <input type="range" id="tiempo" min="0" max="8" step="0.01" value="0" aria-label="Momento de la animación">
+        <output id="t-txt">0,00 s</output>
+        <ol class="pasos">
+          <li><b>Reposo</b> (0–0,8 s): el logo fijo.</li>
+          <li><b>Gira hacia nosotros</b> (0,8–3,3 s): da la vuelta como una pieza sólida; la lente se aleja y el ocular viene al centro, mirándonos.</li>
+          <li><b>Nos acercamos al ocular</b> (3,2–4,8 s): crece en perspectiva más rápido que lo que tiene detrás, que se retira.</li>
+          <li><b>Lo que se ve</b> (4,4–7,2 s): el aro del ocular es el visor; dentro se dibuja la línea de ventas y aparece el pico.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2>Fotograma a fotograma</h2>
+    <div class="fila" id="fotos"></div>
+  </section>
+
+  <section class="bloque">
+    <h2>Logo fijo</h2>
+    <p>El primer fotograma de la animación: el mismo catalejo en todos los tamaños.</p>
+    <div class="fila">
+      <div class="tam"><span class="tile s112" data-logo="0"></span><small>grande</small></div>
+      <div class="fondo-riel" id="rieles"></div>
+      <div class="tam"><span class="tile s32" data-logo="0"></span><small>32</small><span class="tile s16" data-logo="0"></span><small>16</small></div>
+    </div>
+  </section>
+
+  <section class="bloque">
+    <h2>Al cargar la app</h2>
+    <p>Corre una vez y se queda en el visor.</p>
+    <div class="fila">
+      <div class="carga"><div class="marca"><span class="tile s64" data-logo="una"></span><b>Vigía</b></div><span class="lema">Radar de ventas</span></div>
+      <div class="carga osc"><div class="marca"><span class="tile s64" data-logo="una"></span><b>Vigía</b></div><span class="lema">Radar de ventas</span></div>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+/* ============================================================ el catalejo en 3D
+   Ejes: x a la derecha, y hacia abajo, z hacia quien mira. La cámara está en z = D y mira hacia −z.
+   El catalejo se define por la posición del ocular (E) y la dirección del tubo (d, del ocular a la lente).
+   Cada tramo es un tronco de cono entre dos círculos perpendiculares al eje y se proyecta en perspectiva:
+   su silueta es la envolvente convexa de los dos círculos proyectados (exacta para un tronco de cono).
+   Los tramos se pintan de lejos a cerca, rellenos del mismo degradado que el fondo, así lo de delante tapa lo de detrás. */
+const W = 40, C = 20;               /* el SVG mide 40 × 40 y el centro está en (20, 20) */
+const D = 45, S = 1.95;             /* distancia de la cámara y escala del mundo al SVG */
+const L = 14.6;                     /* largo del catalejo */
+const TRAMOS = [                    /* x0-x1: posición a lo largo del eje desde el ocular; r0-r1: radios */
+  { k: 'ocular', x0: 0, x1: 2.3, r0: .95, r1: .95 },
+  { k: 'tubo1', x0: 2.3, x1: 7.4, r0: 1.45, r1: 1.45, juntas: [4.9] },
+  { k: 'anillo', x0: 7.4, x1: 8.3, r0: 1.95, r1: 1.95, macizo: true },
+  { k: 'tubo2', x0: 8.3, x1: L, r0: 2.1, r1: 2.85, juntas: [11.3], lente: true },
+];
+const R_VISOR = 11.5;               /* radio final del aro del visor en el SVG */
+
+/* --------- vectores */
+const sum = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], res = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => mul(a, 1 / Math.hypot(...a));
+const lerp = (a, b, t) => a + (b - a) * t, lerpV = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+function slerp(a, b, t) {
+  const c = Math.min(1, Math.max(-1, dot(a, b))), om = Math.acos(c);
+  if (om < 1e-4) return lerpV(a, b, t);
+  const s = Math.sin(om);
+  return sum(mul(a, Math.sin((1 - t) * om) / s), mul(b, Math.sin(t * om) / s));
+}
+/* --------- tiempo */
+const tramo = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+const suave = x => x * x * (3 - 2 * x);
+const io3 = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const sale = x => 1 - Math.pow(1 - x, 3);
+/* --------- proyección */
+const CAM = [0, 0, D];
+const proy = p => { const k = D / (D - p[2]); return [C + S * p[0] * k, C + S * p[1] * k]; };
+function base(d) {                  /* dos vectores perpendiculares al eje, para recorrer los círculos */
+  const ref = Math.abs(d[2]) > .9 ? [0, 1, 0] : [0, 0, 1];
+  const u = norm(cruz(d, ref)); return [u, cruz(d, u)];
+}
+const N = 56;
+const circulo = (c, r, u, v) => Array.from({ length: N }, (_, i) => { const a = i / N * 2 * Math.PI; return sum(c, sum(mul(u, r * Math.cos(a)), mul(v, r * Math.sin(a)))); });
+function envolvente(pts) {          /* envolvente convexa (cadena monótona) */
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const inf = [], sup = [];
+  for (const p of pts) { while (inf.length > 1 && x(inf[inf.length - 2], inf[inf.length - 1], p) <= 0) inf.pop(); inf.push(p); }
+  for (const p of pts.slice().reverse()) { while (sup.length > 1 && x(sup[sup.length - 2], sup[sup.length - 1], p) <= 0) sup.pop(); sup.push(p); }
+  return inf.slice(0, -1).concat(sup.slice(0, -1));
+}
+const ruta = (pts, cerrar = true) => pts.length ? 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + (cerrar ? 'Z' : '') : '';
+const mira = (p, n) => dot(n, res(CAM, p)) > 0;   /* ¿la cara con normal n en el punto p mira a la cámara? */
+
+/* --------- la toma, en función del tiempo t (segundos, de 0 a 8) */
+const rad = g => g * Math.PI / 180;
+const D0 = norm([Math.cos(rad(-34)) * .93, Math.sin(rad(-34)) * .93, .37]);   /* reposo: en diagonal, con la lente hacia nosotros */
+const D1 = [0, 0, -1];                                                      /* final: la lente al fondo y el ocular mirándonos */
+const CENTRO0 = [-.35, .55, 0];                                             /* centro del tubo en reposo */
+const CENTRO1 = [0, 0, -L / 2];                                             /* centro del tubo al final del giro: ocular en el centro */
+const Z_FINAL = D - D * .95 * S / R_VISOR;                                  /* el ocular tan cerca que su aro mide R_VISOR */
+const Z_GIRO = 26;                                                          /* al acabar el giro el ocular ya está cerca: los aros del tubo se ven concéntricos */
+function estado(t) {
+  const g = io3(tramo(t, .8, 3.3));                 /* giro: alrededor del centro del tubo, que a la vez se desplaza */
+  const a = io3(tramo(t, 3.2, 4.8));                /* acercamiento al ocular */
+  const d = norm(slerp(D0, D1, g));
+  const E = sum(sum(lerpV(CENTRO0, CENTRO1, g), mul(d, -L / 2)), [0, 0, Z_GIRO * g + (Z_FINAL - Z_GIRO) * a]);
+  return { d, E };
+}
+
+/* --------- el visor: coordenadas del logo original (24 × 24, centro 12, radio 8,8), escaladas al aro del ocular */
+const SERIE = 'M5.6 14.6l2.4-1 2 .9 2-5.6 2 4.2 2-1.1 2.4.9';
+const BL = '#fff', TR = 1.5;
+
+function pintar(svg, t, uid) {
+  const { d, E } = estado(t);
+  const [u, v] = base(d);
+  const otros = 1 - suave(tramo(t, 3.9, 4.6));      /* lo que hay detrás del ocular se retira al final del acercamiento */
+  const cierre = t > 7.3;                           /* cierre del bucle: el visor se va y vuelve el catalejo */
+  const fuera = cierre ? 1 - suave(tramo(t, 7.3, 7.6)) : 1;
+  const vuelta = cierre ? suave(tramo(t, 7.5, 8)) : 0;
+  const fondo = `url(#f${uid})`;
+  const piezas = TRAMOS.map(s => {
+    const c0 = sum(E, mul(d, s.x0)), c1 = sum(E, mul(d, s.x1));
+    return { s, c0, c1, k0: circulo(c0, s.r0, u, v), k1: circulo(c1, s.r1, u, v), z: (c0[2] + c1[2]) / 2 };
+  }).sort((p, q) => p.z - q.z);
+  const capas = [];
+  let ojo = null;
+  for (const p of piezas) {
+    const { s, c0, c1, k0, k1 } = p, esOcular = s.k === 'ocular';
+    let g = `<path d="${ruta(envolvente(k0.concat(k1).map(proy)))}" fill="${s.macizo ? BL : fondo}" stroke="${BL}" stroke-width="${TR}" stroke-linejoin="round"/>`;
+    /* juntas: solo la mitad del aro que mira hacia nosotros */
+    (s.juntas || []).forEach(x => {
+      const c = sum(E, mul(d, x)), r = lerp(s.r0, s.r1, (x - s.x0) / (s.x1 - s.x0));
+      const arcos = []; let arco = [];
+      for (let i = 0; i <= N; i++) {
+        const an = i / N * 2 * Math.PI, w = sum(mul(u, Math.cos(an)), mul(v, Math.sin(an))), q = sum(c, mul(w, r));
+        if (dot(w, res(CAM, q)) > 0) arco.push(proy(q)); else if (arco.length) { arcos.push(arco); arco = []; }
+      }
+      if (arco.length) arcos.push(arco);
+      arcos.forEach(a => g += `<path d="${ruta(a, false)}" fill="none" stroke="${BL}" stroke-width="${TR * .7}" stroke-linecap="round" opacity=".6"/>`);
+    });
+    /* la boca que mira hacia nosotros (la otra queda dentro de la silueta) */
+    if (!esOcular && mira(c1, d)) {
+      g += `<path d="${ruta(k1.map(proy))}" fill="${s.lente ? `url(#cr${uid})` : fondo}" stroke="${BL}" stroke-width="${TR}"/>`;
+      if (s.lente) { const q = proy(sum(c1, sum(mul(u, -.42 * s.r1), mul(v, -.42 * s.r1)))); g += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r=".55" fill="${BL}" opacity=".9"/>`; }
+    }
+    if (!esOcular && mira(c0, mul(d, -1))) g += `<path d="${ruta(k0.map(proy))}" fill="${fondo}" stroke="${BL}" stroke-width="${TR}"/>`;
+    if (esOcular && mira(c0, mul(d, -1))) ojo = { pts: k0.map(proy), c: proy(c0) };
+    capas.push(`<g opacity="${(esOcular ? 1 : otros).toFixed(3)}">${g}</g>`);
+  }
+  /* el aro del ocular, encima de todo: es el que se convierte en el visor */
+  let visor = '';
+  if (ojo) {
+    const grosor = lerp(TR, 2.2 * R_VISOR / 8.8, suave(tramo(t, 3.6, 4.8)));
+    capas.push(`<path d="${ruta(ojo.pts)}" fill="${fondo}" stroke="${BL}" stroke-width="${grosor.toFixed(2)}"/>`);
+    const vis = suave(tramo(t, 4.35, 4.8));
+    if (vis > 0) {
+      const rOjo = Math.max(...ojo.pts.map(q => Math.hypot(q[0] - ojo.c[0], q[1] - ojo.c[1])));
+      const k = rOjo / 8.8, linea = 1 - suave(tramo(t, 4.8, 5.9));
+      const pop = tramo(t, 5.85, 6.05), ePico = t < 5.85 ? 0 : t < 6.05 ? lerp(.3, 1.5, sale(pop)) : lerp(1.5, 1, suave(tramo(t, 6.05, 6.35)));
+      const aro = tramo(t, 6.05, 7), oAro = t < 6.05 ? 0 : aro < .15 ? aro / .15 * .9 : .9 * (1 - (aro - .15) / .85);
+      svg.querySelector('.recorte').innerHTML = `<path d="${ruta(ojo.pts)}"/>`;
+      visor = `<g clip-path="url(#v${uid})" opacity="${vis.toFixed(3)}"><g transform="translate(${ojo.c[0].toFixed(2)} ${ojo.c[1].toFixed(2)}) scale(${k.toFixed(4)}) translate(-12 -12)" fill="none" stroke="${BL}" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="7.2" stroke-width=".9" opacity=".35"/><path stroke-width="1.4" d="M12 3.2v1.7M12 19.1v1.7M3.2 12h1.7M19.1 12h1.7"/>
+        <path d="${SERIE}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${linea.toFixed(3)}" stroke-width="1.7"/>
+        ${ePico ? `<circle cx="12" cy="8.9" r="${(1.15 * ePico).toFixed(3)}" fill="${BL}" stroke="none"/>` : ''}
+        ${oAro > 0 ? `<circle cx="12" cy="8.9" r="${(2 * lerp(.5, 1.9, sale(aro))).toFixed(3)}" stroke-width="1.1" opacity="${oAro.toFixed(3)}"/>` : ''}</g></g>`;
+    }
+  }
+  /* la estrella del logo se retira al empezar a girar */
+  const estrella = 1 - suave(tramo(t, .8, 1.3));
+  const est = (x, y, r) => `<path fill="${BL}" d="M${x} ${y - r}l${r * .32} ${r * .68} ${r * .68} ${r * .32}-${r * .68} ${r * .32}-${r * .32} ${r * .68}-${r * .32}-${r * .68}-${r * .68}-${r * .32} ${r * .68}-${r * .32}z"/>`;
+  let html = `<g opacity="${fuera.toFixed(3)}">${capas.join('')}${visor}</g>`;
+  if (estrella > 0) html += `<g opacity="${estrella.toFixed(3)}">${est(33.4, 6.6, 2.6)}</g>`;
+  if (vuelta > 0) html += `<g opacity="${vuelta.toFixed(3)}">${reposo(uid)}</g>`;
+  svg.querySelector('.escena').innerHTML = html;
+}
+const REPOSO = {};
+function reposo(uid) {              /* el catalejo en reposo, para cerrar el bucle con un fundido */
+  if (!REPOSO[uid]) { const s = nuevoSVG(uid); pintar(s, 0, uid); REPOSO[uid] = s.querySelector('.escena').innerHTML; }
+  return REPOSO[uid];
+}
+function nuevoSVG(uid) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', `0 0 ${W} ${W}`); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = `<defs>
+      <linearGradient id="f${uid}" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#5B3BFF"/><stop offset=".38" stop-color="#A63BFF"/><stop offset=".72" stop-color="#FF4F87"/><stop offset="1" stop-color="#FF9A5C"/></linearGradient>
+      <radialGradient id="cr${uid}" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#C9B8FF" stop-opacity=".35"/><stop offset="1" stop-color="#6E3BF5" stop-opacity=".55"/></radialGradient>
+      <clipPath id="v${uid}" class="recorte"></clipPath></defs>
+    <rect width="${W}" height="${W}" fill="url(#f${uid})"/><g class="escena"></g>`;
+  return s;
+}
+let n = 0;
+function montar(el) { const uid = 'l' + (n++), s = nuevoSVG(uid); el.appendChild(s); el._uid = uid; return s; }
+
+/* --------- página */
+const NAV = ['<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>', '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'];
+document.getElementById('rieles').innerHTML = [false, true].map(osc => `<div class="riel ${osc ? 'osc' : ''}"><span class="tile s48" data-logo="0"></span>${NAV.map((p, i) => `<span class="it ${i ? '' : 'on'}"><svg viewBox="0 0 24 24">${p}</svg></span>`).join('')}</div>`).join('');
+const FOTOS = [[0, 'reposo'], [1.6, 'empieza a girar'], [2.1, 'de lado'], [2.6, 'se vuelve'], [3.3, 'nos mira'], [4.0, 'nos acercamos'], [4.6, 'el aro es el visor'], [5.4, 'la línea'], [6.3, 'el pico']];
+document.getElementById('fotos').innerHTML = FOTOS.map(([t, nom]) => `<div class="tam"><span class="tile s112" data-logo="${t}"></span><small>${nom} · ${String(t).replace('.', ',')} s</small></div>`).join('');
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vivos = [], unaVez = [];
+document.querySelectorAll('[data-logo]').forEach(el => {
+  const s = montar(el), k = el.dataset.logo;
+  if (k === 'vivo') vivos.push(s); else if (k === 'una') unaVez.push(s); else pintar(s, +k, el._uid);
+});
+const FIN_APP = 7.2;               /* en la app: una vez y se queda en el visor */
+let t = 0, ultimo = performance.now(), play = !reduce, vel = 1, soloUna = false, tUna = reduce ? FIN_APP : 0;
+const rango = document.getElementById('tiempo'), txt = document.getElementById('t-txt');
+const botonPlay = () => { const b = document.getElementById('b-play'); b.textContent = play ? 'Pausa' : 'Reproducir'; b.setAttribute('aria-pressed', play); };
+function cuadro(now) {
+  const dt = Math.min(.1, (now - ultimo) / 1000); ultimo = now;
+  if (play) { t += dt * vel; if (soloUna && t >= FIN_APP) { t = FIN_APP; play = false; botonPlay(); } else if (!soloUna) t %= 8; }
+  vivos.forEach(s => pintar(s, t, s.parentNode._uid));
+  rango.value = t; txt.textContent = t.toFixed(2).replace('.', ',') + ' s';
+  if (tUna < FIN_APP) { tUna = Math.min(FIN_APP, tUna + dt); unaVez.forEach(s => pintar(s, tUna, s.parentNode._uid)); }
+  requestAnimationFrame(cuadro);
+}
+unaVez.forEach(s => pintar(s, 0, s.parentNode._uid));
+document.getElementById('b-play').onclick = () => { play = !play; if (play && soloUna && t >= FIN_APP) t = 0; botonPlay(); };
+document.getElementById('b-lento').onclick = ev => { vel = vel === 1 ? .5 : 1; ev.currentTarget.setAttribute('aria-pressed', vel !== 1); };
+document.getElementById('b-una').onclick = ev => { soloUna = !soloUna; ev.currentTarget.setAttribute('aria-pressed', soloUna); t = 0; play = true; botonPlay(); };
+rango.oninput = () => { t = +rango.value; play = false; botonPlay(); };
+botonPlay();
+requestAnimationFrame(cuadro);
+/* para grabarla como vídeo (por ejemplo con hyperframes) o revisarla: pintarEn(segundos) pinta ese instante exacto */
+window.pintarEn = s => { play = false; t = s; botonPlay(); vivos.forEach(v => pintar(v, s, v.parentNode._uid)); };
+</script>
+</body>
+</html>
