@@ -26,11 +26,30 @@ body:
       label: Qué debería pasar
     validations:
       required: true
+  - type: dropdown
+    id: donde
+    attributes:
+      label: Dónde ocurre
+      options:
+        - Detección o priorización de alertas
+        - Explicaciones o copilot con IA
+        - Aplicación web
+        - Línea de comandos (vigia ...)
+        - Tests
+        - Databricks / plataforma
+        - Otro
+    validations:
+      required: true
+  - type: input
+    id: entorno
+    attributes:
+      label: Entorno
+      placeholder: Windows 11 + WSL, Python 3.12 / Databricks
   - type: textarea
     id: traza
     attributes:
       label: Traza o captura
-      description: Sin datos reales de RBE (nombres de restaurante, importes) si la issue es visible fuera del equipo.
+      description: Sin claves de API, contraseñas ni datos reales de RBE.
       render: shell
   - type: dropdown
     id: bloquea

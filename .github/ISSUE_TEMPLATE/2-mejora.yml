@@ -1,0 +1,47 @@
+name: Mejora o idea
+description: Propón algo nuevo o un cambio en lo que ya existe
+title: "[mejora] "
+labels: ["mejora"]
+body:
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué propones
+      description: La idea en una o dos frases.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rubrica
+    attributes:
+      label: Por qué ayuda a ganar el reto
+      description: Marca el criterio de la rúbrica que mejora y explica cómo abajo.
+      options:
+        - label: Calidad técnica (30 %)
+        - label: Impacto de negocio (25 %)
+        - label: Explicabilidad (20 %)
+        - label: Reproducibilidad (15 %)
+        - label: Creatividad (10 %)
+  - type: textarea
+    id: como
+    attributes:
+      label: Cómo lo harías
+      description: Archivos o módulos que tocarías y una idea aproximada del enfoque.
+    validations:
+      required: true
+  - type: textarea
+    id: medir
+    attributes:
+      label: Cómo sabremos que funciona
+      description: Métrica que debería mejorar (F1, precisión en el top-K...), test nuevo o cambio visible en la web.
+    validations:
+      required: true
+  - type: dropdown
+    id: esfuerzo
+    attributes:
+      label: Esfuerzo estimado
+      options:
+        - Menos de 1 hora
+        - Media jornada
+        - Más de un día
+    validations:
+      required: true
