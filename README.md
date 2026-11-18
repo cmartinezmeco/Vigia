@@ -6,6 +6,7 @@
   <a href="#puesta-en-marcha-3-minutos"><b>Puesta en marcha</b></a> ·
   <a href="#cómo-funciona"><b>Cómo funciona</b></a> ·
   <a href="#la-aplicación"><b>La aplicación</b></a> ·
+  <a href="#cuatro-idiomas"><b>Idiomas</b></a> ·
   <a href="#resultados-sobre-los-datos-sintéticos"><b>Resultados</b></a> ·
   <a href="docs/INFORME_TECNICO.md"><b>Informe técnico</b></a>
 </p>
@@ -13,7 +14,7 @@
 # Vigía · radar de anomalías y cambios de tendencia en ventas
 
 Prototipo para el reto **Restaurant Brands Europe** de **IndesIAhack 2026**: detecta, prioriza y explica anomalías y
-cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su idioma.
+cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su idioma: español, portugués, italiano o inglés.
 
 > «Queremos saber antes qué restaurante, canal o periodo se está desviando, cuánto importa y por qué merece revisión.»
 
@@ -24,8 +25,8 @@ cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su i
 | Detectar anomalías puntuales y cambios de tendencia | Días atípicos, cambios de nivel, cambios de tendencia, movimientos de mercado | `src/vigia/baseline.py`, `detect.py` |
 | Distinguir cambio persistente de ruido, estacionalidad o campañas | Patrón esperado en 3 capas: lo habitual del local, calendario, restaurantes comparables | `baseline.py` |
 | Priorizar por impacto, severidad y persistencia | Puntuación 0-100 y prioridad Alta / Media / Baja | `prioritize.py` |
-| Explicar sin «caja negra» | Texto de negocio, palanca (tickets o ticket medio), contexto y qué revisar | `explain.py` |
-| Front con IA generativa | Aplicación web con copilot y control de cifras; funciona también como un único fichero HTML | `web.py`, `web/`, `genai.py` |
+| Explicar sin «caja negra» | Texto de negocio, palanca (tickets o ticket medio), contexto y qué revisar, en 4 idiomas | `explain.py` |
+| Front con IA generativa | Aplicación web con asistente, plan de acción que se rehace con texto libre y control de cifras; funciona también como un único fichero HTML | `web.py`, `web/`, `genai.py` |
 | F1, precision@K, recall@K | Evaluación por evento y por celda, calibración con validación temporal | `evaluate.py`, `calibrar.py` |
 | Código claro, pipeline ejecutable | Un comando, configuración en YAML, 24 tests | `cli.py`, `config/`, `tests/` |
 
@@ -91,28 +92,52 @@ La guía completa, con las preguntas que hay que hacer al mentor el primer día,
 ## La aplicación
 
 Pensada para la primera hora de la mañana de alguien de Operaciones o BI. Ventanas de cristal sobre un paisaje al
-atardecer y un riel de secciones a la izquierda (en el móvil, una barra de pestañas abajo).
+atardecer, un riel de secciones a la izquierda (en el móvil, una barra de pestañas abajo) y modo claro y oscuro.
+
+<p align="center"><img src="docs/media/logo.gif" width="400" alt="Al abrir la app, el logo de Vigía, un catalejo, gira hacia nosotros; nos acercamos al ocular y su aro se convierte en el visor, donde se dibuja la línea de ventas con el pico encontrado"></p>
+
+Al abrirla, el logo cuenta lo que hace Vigía: el catalejo gira hacia nosotros, nos acercamos al ocular y su aro se
+convierte en el visor, donde se dibuja la línea de ventas con el pico encontrado. Es un catalejo en 3D visto en
+perspectiva, así que gira de verdad. Corre una vez por sesión y se salta con un clic o Esc.
 
 | | |
 |---|---|
-| <img src="docs/media/briefing.gif" alt="Briefing de hoy: las alertas abiertas como una baraja de cartas que se van pasando"> | <img src="docs/media/detalle.gif" alt="Detalle de una alerta: índice numerado a la izquierda y cada apartado en su tarjeta"> |
-| **Briefing de hoy.** Las alertas abiertas, de más a menos prioritaria, como una baraja: cada carta trae la frase clave, el gráfico frente a lo habitual y el plan de la IA para aceptarlo. | **Detalle de una alerta.** Índice numerado y cada apartado en su tarjeta: resumen, ventas, qué hacer, por qué no es ruido, prioridad, impacto, pregunta a la IA y fuentes. |
-| <img src="docs/media/red.gif" alt="La red en modo oscuro: el mapa rebobina día a día y muestra qué alertas estaban abiertas cada día"> | <img src="docs/media/captura-hoy-oscuro.jpg" alt="Portada en modo oscuro"> |
-| **La red.** El mapa rebobina día a día para ver cuándo habría avisado Vigía; al lado, cada marca frente a lo habitual y la tabla semana a semana por país, región y local. | **Claro y oscuro.** Toda la aplicación tiene los dos modos. |
+| <img src="docs/media/briefing.gif" alt="Briefing de hoy: las alertas abiertas como una baraja de cartas que se van pasando"> | <img src="docs/media/detalle.gif" alt="Detalle de una alerta: índice numerado, cada apartado en su tarjeta y el plan de la IA rehecho con una indicación escrita"> |
+| **Briefing de hoy.** Las alertas abiertas, de más a menos prioritaria, como una baraja: cada carta trae la frase clave, el gráfico frente a lo habitual y el plan de la IA para aceptarlo. | **Detalle de una alerta.** Índice numerado y cada apartado en su tarjeta. El plan se ajusta escribiendo lo que haga falta («el gerente está de vacaciones»); con la IA conectada, lo rehace entero. A la IA también se le pregunta con texto libre. |
+| <img src="docs/media/red.gif" alt="La red en modo oscuro: el mapa rebobina día a día, a doble velocidad y paso a paso"> | <img src="docs/media/captura-alertas-ingles.jpg" alt="La lista de alertas en inglés"> |
+| **La red.** El mapa rebobina para ver cuándo habría avisado Vigía: a ×1, ×2 o ×4, día a día o semana a semana, o saltando a una fecha del calendario. | **En cuatro idiomas.** Interfaz, alertas y asistente en español, portugués, italiano e inglés. |
+| <img src="docs/media/captura-hoy-oscuro.jpg" alt="Portada en modo oscuro"> | <img src="docs/media/captura-hoy-movil.jpg" alt="Portada en el móvil" width="45%"> |
+| **Claro y oscuro.** Toda la aplicación tiene los dos modos. | **En el móvil.** Una columna y barra de pestañas abajo; el detalle ocupa la pantalla. |
 
 Las vistas:
 
 - **Hoy**: el mapa de la red con las alertas abiertas latiendo, las cifras del día, el briefing, la red semana a semana,
   el simulador «¿y si no hacemos nada?», la bandeja de tareas y el pulso por país.
-- **Alertas**: todas las alertas, abiertas y cerradas, con su prioridad en un anillo. Se filtran por estado, marca,
-  país, canal, dirección y tipo, o escribiéndole al asistente como se habla: «BK de Madrid que caen», «drive abiertas».
-- **La red**: mapa con rebobinar, cada marca frente a lo habitual y la matriz por niveles (país → región → local).
+- **Alertas**: todas las alertas, abiertas y cerradas, con su prioridad en un anillo; las caídas en rojo y las subidas
+  en verde. Se filtran por estado, marca, país, canal, dirección y tipo, o escribiéndole al asistente como se habla:
+  «BK de Madrid que caen», «drive abiertas».
+- **Detalle de una alerta**: resumen, ventas frente a lo habitual, qué hacer (el plan de la IA, que se acepta o se
+  ajusta con una indicación escrita), por qué no es ruido, prioridad con pesos ajustables, impacto (lo perdido o lo vendido de
+  más y cuánto suma si dura), pregunta a la IA y de dónde sale cada cifra.
+- **La red**: mapa con rebobinar (velocidades, paso a paso y calendario), cada marca frente a lo habitual y la matriz
+  por niveles (país → región → local).
 - **Tareas**: los pasos de los planes aceptados, de «Pendiente» a «Hecho».
-- **Ajustes y ayuda**: tema, sonido, pesos de la prioridad y una guía rápida.
+- **Ajustes y ayuda**: idioma, tema, sonido, pesos de la prioridad y una guía rápida.
 
 Más un asistente (el círculo de abajo a la derecha, o la tecla `/`). `vigia ejecutar` genera el fichero único;
 `vigia servir` sirve la misma página y además activa el asistente con IA y guarda las valoraciones en
 `outputs/feedback.csv`. Las decisiones de diseño están en [`docs/FRONT.md`](docs/FRONT.md).
+
+## Cuatro idiomas
+
+Español, portugués, italiano e inglés, para los tres países del reto y para quien venga de fuera:
+
+- **La interfaz** se traduce al pintarse (`src/vigia/web/i18n.js`): un diccionario de textos y unos patrones para las
+  frases con datos. Fechas, cifras y moneda siguen el formato de cada idioma.
+- **Las alertas** (título, explicación y qué revisar) se redactan ya en los cuatro idiomas en `explain.py`, con el mismo
+  contenido y las mismas cifras.
+- **La IA** responde en el idioma de la interfaz y pasa el mismo control de cifras.
+- El idioma se cambia en Ajustes y se recuerda.
 
 ## IA generativa (opcional)
 
@@ -129,6 +154,8 @@ vigia preguntar "¿Qué tengo que mirar primero esta semana?"
 
 La IA redacta, no calcula: recibe fichas de hechos ya verificados y cada respuesta pasa un control que descarta
 cualquier cifra que no esté en esas fichas. Si falla la red o el control, se muestra la explicación de plantilla.
+Con `vigia servir` y la IA configurada, en la aplicación la IA explica cada alerta, responde al asistente y a las
+preguntas sobre una alerta, y rehace el plan con la indicación que se le escriba, siempre en el idioma de la interfaz.
 
 ## Resultados sobre los datos sintéticos
 
@@ -159,14 +186,15 @@ src/vigia/
   baseline.py              patrón esperado y rareza (referencias rápida y lenta, calendario, comparables)
   detect.py                episodios: día atípico, cambio de nivel/tendencia, vuelta, mercado; Isolation Forest
   prioritize.py            impacto en €, palanca, contexto, agrupación, prioridad y confianza
-  explain.py               explicación y recomendación en lenguaje de negocio; ficha de hechos
+  explain.py               explicación y recomendación en lenguaje de negocio, en 4 idiomas; ficha de hechos
   genai.py                 copilot con control de cifras
   evaluate.py, calibrar.py F1, top-K, anticipación; calibración con validación temporal
-  web.py, web/             aplicación web: datos, HTML/CSS/JS, tipografía y mapa incrustados, servidor
+  web.py, web/             aplicación web: datos, HTML/CSS/JS, idiomas (i18n.js), logo, tipografía y mapa incrustados, servidor
   geo.py                   coordenadas aproximadas de provincias para situar restaurantes en el mapa
   pipeline.py, cli.py      orquestación y línea de comandos
 app/streamlit_app.py       versión alternativa en Streamlit (`vigia app`)
 docs/                      arquitectura, informe técnico, front, diccionario de negocio, guía de datos reales
+prototipos/logo/           prototipo del logo con su animación, fotograma a fotograma
 tests/                     24 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
 scripts/medios_readme.py   ilustraciones animadas del README (SVG)           -> docs/media/
 scripts/gifs_readme.py     GIF de la aplicación grabados con Playwright        -> docs/media/
