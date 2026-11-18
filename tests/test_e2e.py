@@ -1,10 +1,12 @@
-"""Revisión de la aplicación en un navegador real con Playwright.
+"""Revisión de la aplicación (estilo Cristal) en un navegador real con Playwright.
 
-Recorre todas las vistas en escritorio y móvil, en claro y oscuro, y comprueba lo que un test de datos no ve:
-errores de consola, desbordes horizontales, que cada interacción hace lo que dice y que el movimiento solo
-aparece al cambiar de sección. Las capturas para el README, el pitch o Figma las genera scripts/capturas.py.
+Recorre todas las vistas (Hoy, Alertas, La red, Tareas y Ajustes) y el detalle de una alerta a 1440, 1024 y 390 px,
+en claro y oscuro, y comprueba lo que un test de datos no ve: errores de consola, desbordes horizontales y que
+cada interacción hace lo que dice (mapa, briefing, filtros, búsqueda, detalle, plan, tareas, tema y asistente).
+También comprueba que, servida con `vigia servir` y con IA, el asistente y la explicación usan el servidor y las
+valoraciones se guardan en outputs/feedback.csv.
 
-    pip install playwright && playwright install chromium     # o usa el Chrome del sistema
+    pip install -e ".[e2e]" && playwright install chromium
     pytest tests/test_e2e.py -q
 
 Si Playwright o el navegador no están instalados, el test se omite.
@@ -12,12 +14,19 @@ Si Playwright o el navegador no están instalados, el test se omite.
 from __future__ import annotations
 
 import shutil
+import threading
+
 import pytest
 
 playwright = pytest.importorskip("playwright.sync_api")
 from vigia import web  # noqa: E402
 
-VISTAS = ["hoy", "alertas", "red", "informe", "metodo"]
+VISTAS = ["inicio", "alertas", "red", "tareas", "ajustes"]
+TAMANOS = [(1440, 900), (1024, 768), (390, 844)]
+TEMAS = ["claro", "oscuro"]
+
+# Elementos que no pueden salirse de la pantalla por la derecha (los SVG del mapa se recortan dentro de su ventana)
+SIN_SALIRSE = ".ventana, .tarj, .carta-b, .cab-vista, .saludo-e, .riel, .bot, .lateral.on, .p-sec, .tk"
 
 
 @pytest.fixture(scope="module")
@@ -37,9 +46,11 @@ def url(resultado, tmp_path_factory):
     return web.generar_app(resultado, tmp_path_factory.mktemp("app") / "vigia_app.html").as_uri()
 
 
-def _pagina(navegador, url, ancho, alto, tema="light", vista="hoy"):
-    pg = navegador.new_page(viewport={"width": ancho, "height": alto}, color_scheme=tema)
-    errores = []
+def _pagina(navegador, url, ancho=1440, alto=900, tema="claro", vista="inicio"):
+    ctx = navegador.new_context(viewport={"width": ancho, "height": alto})
+    ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}}))}}catch(e){{}}")
+    pg = ctx.new_page()
+    errores: list[str] = []
     pg.on("pageerror", lambda e: errores.append(str(e)))
     pg.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
     pg.goto(f"{url}#{vista}")
@@ -47,102 +58,179 @@ def _pagina(navegador, url, ancho, alto, tema="light", vista="hoy"):
     return pg, errores
 
 
-@pytest.mark.parametrize("ancho,alto,tema", [(1440, 900, "light"), (1440, 900, "dark"), (1024, 768, "light"), (390, 844, "light"), (390, 844, "dark")])
-def test_todas_las_vistas_sin_errores_ni_desbordes(navegador, url, ancho, alto, tema):
+def _ir(pg, vista):
+    pg.evaluate("h => { location.hash = h }", vista)
+    pg.wait_for_function("h => document.querySelector('#riel [data-v=\"' + h + '\"]')?.classList.contains('on')", arg=vista)
+    pg.wait_for_timeout(350)
+
+
+def _desbordes(pg, ancho):
+    return pg.evaluate("""([sel, W]) => [...document.querySelectorAll(sel)]
+        .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > W + 1 || r.left < -1); })
+        .map(e => e.className + ' → ' + Math.round(e.getBoundingClientRect().right))""", [SIN_SALIRSE, ancho])
+
+
+@pytest.mark.parametrize("tema", TEMAS)
+@pytest.mark.parametrize("ancho,alto", TAMANOS)
+def test_vistas_sin_errores_ni_desbordes(navegador, url, ancho, alto, tema):
     pg, errores = _pagina(navegador, url, ancho, alto, tema)
+    assert pg.evaluate("document.documentElement.dataset.tema") == tema
     for v in VISTAS:
-        pg.evaluate("h => { location.hash = h }", v)
-        pg.wait_for_timeout(450)
+        _ir(pg, v)
         assert pg.locator("#vista > *").count() >= 1, v
-        ancho_doc = pg.evaluate("document.documentElement.scrollWidth")
-        assert ancho_doc <= ancho + 1, f"desborde horizontal en {v} a {ancho}px: {ancho_doc}"
-        desborde = pg.evaluate("(() => { const v = document.querySelector('#vista'); return v.scrollWidth - v.clientWidth; })()")
-        assert desborde <= 1, f"la vista {v} se desborda {desborde}px a {ancho}px"
+        assert pg.evaluate("document.documentElement.scrollWidth") <= ancho, f"desborde horizontal en {v} a {ancho}px"
+        assert pg.evaluate("(() => { const v = document.querySelector('#vista'); return v.scrollWidth - v.clientWidth; })()") <= 1, v
+        assert _desbordes(pg, ancho) == [], f"{v} a {ancho}px"
+    # el detalle de una alerta también cabe, con su índice o sin él según el ancho
+    _ir(pg, "alertas")
+    pg.locator("#mos .tarj").first.click()
+    pg.wait_for_selector("#lateral.on .p-scroll")
+    pg.wait_for_timeout(700)
+    assert _desbordes(pg, ancho) == [], f"detalle a {ancho}px"
+    assert pg.evaluate("(() => { const s = document.querySelector('#lateral .p-scroll'); return s.scrollWidth - s.clientWidth; })()") <= 1
+    assert pg.locator("#lateral .p-lado").is_visible() == (ancho > 1000)
+    pg.keyboard.press("Escape")
+    assert pg.locator("#lateral.on").count() == 0
+    # en móvil el riel es una barra de pestañas abajo
+    if ancho < 760:
+        caja = pg.locator("#riel").bounding_box()
+        assert caja["y"] > alto / 2 and caja["width"] > ancho * .8
     assert errores == []
-    pg.close()
+    pg.context.close()
 
 
 def test_recorrido_completo(navegador, url):
-    pg, errores = _pagina(navegador, url, 1440, 900)
-    # Hoy: el mapa pinta un punto por restaurante y la primera prioridad lleva a su alerta
-    n_rest = pg.evaluate("window.__VIGIA__.restaurantes.filter(r => r.lat != null).length")
-    assert pg.locator("#mapa-hero circle.r").count() == n_rest
-    pg.locator(".pr-fila").first.click()
-    pg.wait_for_selector("#detalle h2")
-    assert pg.evaluate("location.hash").startswith("#a-")
-    assert pg.locator("#vista.llega").count() == 1                      # al cambiar de sección, la vista entra
+    pg, errores = _pagina(navegador, url)
 
-    # Alertas: elegir otra, cambiar el rango del gráfico, filtrar
-    titulo = pg.locator("#detalle h2").inner_text()
-    pg.locator(".fila").nth(1).click()
-    assert pg.locator("#detalle h2").inner_text() != titulo
-    pg.locator(".seg[data-seg=rango] button[data-v='180']").click()
-    assert pg.locator("#graf svg path.real").count() == 1
-    pg.locator("[data-conmuta=abiertas]").click()
-    abiertas = pg.evaluate("window.__VIGIA__.alertas.filter(a => !a.agrupada_en && a.estado === 'abierta').length")
-    assert pg.locator(".fila").count() == abiertas
-    assert pg.locator("#vista.llega").count() == 0                      # filtrar no vuelve a animar la vista
-    pg.locator("[data-conmuta=abiertas]").click()
+    # Hoy: el mapa pinta una burbuja por región y al pulsar una se acerca a sus locales
+    n_reg = pg.evaluate("REGIONES.length")
+    assert pg.locator("#mapa-i .m-reg").count() == n_reg
+    pg.locator("#mapa-i .m-reg").first.dispatch_event("click")
+    pg.wait_for_selector("#mapa-i .m-loc")
+    assert pg.locator("#mapa-i .m-volver").is_visible()
+    pg.locator("#mapa-i .m-volver").click()
+    pg.wait_for_selector("#mapa-i .m-reg")
 
-    # Prioridad ajustable: con todo el peso en la duración, la primera alerta es de las que más duran
-    pg.locator("#btn-pesos").click()
-    for k, val in (("i", "0"), ("s", "0"), ("p", "100")):
-        pg.locator(f"#peso-{k}").fill(val)
-    assert pg.locator("#out-p").inner_text().startswith("100")
-    primera = pg.locator(".fila").first.get_attribute("data-al")
-    assert pg.evaluate("id => window.__VIGIA__.alertas.find(a => a.alerta_id === id).persistencia", primera) == 1
-    pg.locator("#pesos-reset").click()
-    assert pg.locator(".fila").first.get_attribute("data-al") == pg.evaluate(
-        "window.__VIGIA__.alertas.filter(a => !a.agrupada_en).sort((a, b) => b.score0 - a.score0)[0].alerta_id")
+    # Briefing: una carta por alerta abierta y otra de resumen; pasar carta cambia la de delante
+    n_abiertas = pg.evaluate("ABIERTAS.length")
+    assert pg.locator("#guia .carta-b").count() == n_abiertas + 1
+    if n_abiertas:
+        primera = pg.locator("#guia .carta-b.frente").get_attribute("data-k")
+        pg.locator('#guia [data-mov="1"]').click()
+        pg.wait_for_timeout(900)
+        assert pg.locator("#guia .carta-b.frente").get_attribute("data-k") != primera
 
-    # Valoración: se marca y se refleja en la lista
-    pg.locator("[data-val=util]").click()
-    assert pg.locator("[data-val=util]").get_attribute("aria-pressed") == "true"
-    assert pg.locator(".fila[aria-current=true] .val").inner_text() == "Útil"
-
-    # Copilot: responde con la tabla de alertas y cita alertas pulsables
-    pg.locator("#btn-copilot").click()
-    pg.locator("#copilot-entrada").fill("¿Qué tengo que mirar primero esta semana?")
-    pg.keyboard.press("Enter")
-    pg.wait_for_selector(".msg.bot .origen", timeout=5000)
-    assert "alertas" in pg.locator(".msg.bot").last.inner_text()
-    assert pg.locator(".msg.bot button.aid").count() >= 1
+    # Alertas: los filtros y la búsqueda en lenguaje natural (desde el asistente) reducen la lista y se pueden quitar
+    _ir(pg, "alertas")
+    total = pg.locator("#mos .tarj").count()
+    assert total == pg.evaluate("listaAlertas().length")
+    pg.locator("#b-filt2").click()
+    assert pg.locator("#panel-f.on").count() == 1
+    pg.locator('#filtros [data-fk="estado"][data-fv="abierta"]').click()
+    pg.wait_for_timeout(300)
+    abiertas = pg.evaluate("TOP.filter(a => a.estado === 'abierta').length")
+    assert pg.locator("#mos .tarj").count() == abiertas
+    assert pg.locator("#activos .f-activo").count() == 1
     pg.keyboard.press("Escape")
-    assert pg.locator("#copilot").is_hidden()
-
-    # Buscador con teclado
-    pg.keyboard.press("Control+k")
-    pg.locator("#paleta-entrada").fill(pg.evaluate("window.__VIGIA__.restaurantes[0].nombre"))
+    pg.locator('#activos [data-quita="*"]').click()
+    assert pg.locator("#mos .tarj").count() == total
+    pg.locator("#b-buscar").click()                                      # «Buscar» abre el asistente
+    pg.locator("#bot-in").fill("drive abiertas")
     pg.keyboard.press("Enter")
-    pg.wait_for_selector(".r-cab h2")
-    assert pg.evaluate("location.hash").startswith("#r-")
+    pg.wait_for_function("document.querySelectorAll('#activos .f-activo').length === 2")
+    esperadas = pg.evaluate("TOP.filter(a => a.estado === 'abierta' && a.canal === 'Drive').length")
+    assert pg.locator("#mos .tarj").count() == esperadas or (esperadas == 0 and pg.locator("#mos .vacio").count() == 1)
+    pg.keyboard.press("Escape")
+    pg.locator('#activos [data-quita="*"]').click()
 
-    # Red: mapa y salto a la ficha
-    pg.evaluate("location.hash = 'red'")
-    pg.wait_for_selector(".seg[data-seg=modo]")
-    pg.locator(".seg[data-seg=modo] button[data-v=mapa]").click()
-    pg.locator("#mapa-red circle.r").last.click()
-    pg.wait_for_selector(".r-cab h2")
-    assert pg.evaluate("location.hash").startswith("#r-")
+    # Detalle: abre la alerta pulsada, el índice lleva a cada apartado y la valoración se marca
+    tarj = pg.locator("#mos .tarj").first
+    aid = tarj.get_attribute("data-id")
+    tarj.click()
+    pg.wait_for_selector("#lateral.on .p-tit")
+    titulo = pg.locator("#lateral .p-tit").inner_text().replace("\u00a0", " ")
+    assert titulo == pg.evaluate("id => POR_ID.get(id).titulo", aid)
+    assert pg.locator("#lateral .p-indice a").count() == 8
+    assert pg.locator("#lateral .pc-n").count() == 8                      # cada apartado, numerado y en su tarjeta
+    pg.locator('#lateral [data-ir-sec="impacto"]').click()
+    pg.wait_for_timeout(800)
+    assert pg.locator("#lateral [data-val=real]").count() == 1
+    pg.locator("#lateral [data-val=real]").click()
+    assert "on" in pg.locator("#lateral [data-val=real]").get_attribute("class")
+    # aceptar el plan de la IA crea tres tareas (la primera ya hecha) y el riel lo cuenta
+    pg.locator('#lateral [data-ir-sec="plan"]').click()
+    pg.locator('#lateral [data-acc="plan"]').click()
+    pg.wait_for_function("E.tareas.length === 3")
+    pg.wait_for_function("document.querySelector('#riel [data-v=tareas] .n').textContent === '1/3'")
+    pg.locator("#lateral [data-cerrar]").click()
+    assert pg.locator("#lateral.on").count() == 0
 
-    # Informe y tema
-    pg.evaluate("location.hash = 'informe'")
-    pg.wait_for_selector(".informe")
-    assert 1 <= pg.locator(".informe .item").count() <= 5
-    pg.locator("#btn-tema").click()
-    assert pg.evaluate("document.documentElement.dataset.theme") == "dark"
+    # Tareas: el plan aceptado está en el tablero y una tarea avanza de columna
+    _ir(pg, "tareas")
+    assert pg.locator(".kanban .tk").count() == 3
+    antes = pg.locator('[data-col="curso"] .tk').count()
+    pg.locator('[data-col="pend"] [data-mover]').first.click()
+    pg.wait_for_function(f"document.querySelectorAll('[data-col=\"curso\"] .tk').length === {antes + 1}")
+
+    # La red: rebobinar mueve el día y «Hoy» lo devuelve
+    _ir(pg, "red")
+    hoy = pg.locator("#rb").input_value()
+    pg.locator("#rb-play").click()
+    pg.wait_for_timeout(600)
+    pg.locator("#rb-play").click()
+    assert pg.locator("#rb").input_value() != hoy
+    pg.locator("#rb-hoy").click()
+    assert pg.locator("#rb").input_value() == hoy
+
+    # Tema: el botón del riel cambia a oscuro y se recuerda
+    pg.locator("#b-tema").click()
+    pg.wait_for_function("document.documentElement.dataset.tema === 'oscuro'")
+    assert "oscuro" in pg.evaluate("localStorage.getItem('vigia-cristal')")
+
+    # Asistente: responde en el navegador cuando no hay servidor y cita alertas pulsables
+    pg.locator(".bot-btn").click()
+    pg.locator("#bot-in").fill("¿Qué tengo que mirar primero?")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector(".bm.bot-m[data-origen]")
+    assert pg.locator(".bm.bot-m[data-origen]").last.get_attribute("data-origen") == "navegador"
+    pg.wait_for_selector(".bm-card")
+    assert pg.locator(".bm-card").count() >= 1
+    pg.keyboard.press("Escape")
     assert errores == []
-    pg.close()
+    pg.context.close()
 
 
-def test_teclado_recorre_las_alertas(navegador, url):
-    pg, errores = _pagina(navegador, url, 1440, 900, vista="alertas")
-    primera = pg.locator(".fila[aria-current=true]").get_attribute("data-al")
-    pg.keyboard.press("j")
-    segunda = pg.locator(".fila[aria-current=true]").get_attribute("data-al")
-    assert segunda != primera
-    assert pg.locator("#graf.trazar").count() == 0                      # con el teclado no hay animación de trazo
-    pg.keyboard.press("k")
-    assert pg.locator(".fila[aria-current=true]").get_attribute("data-al") == primera
-    assert errores == []
-    pg.close()
+def test_servidor_con_ia(navegador, resultado, tmp_path, monkeypatch):
+    """Con `vigia servir` y la IA configurada, el asistente y la explicación los da el servidor y la valoración se guarda."""
+    aid = resultado.alertas.sort_values("score", ascending=False).alerta_id.iloc[0]
+    monkeypatch.setattr(web.genai, "crear_llm", lambda cfg: object())
+    monkeypatch.setattr(web.genai, "responder", lambda pregunta, alertas, llm, n=12: {
+        "texto": "Respuesta del servidor con IA.", "origen": "ia", "alertas": [aid]})
+    monkeypatch.setattr(web.genai, "redactar_alerta", lambda alerta, llm: {"texto": "Explicación redactada en el servidor.", "origen": "ia"})
+    resultado.cfg["salida"]["dir"] = str(tmp_path)
+    srv = web.crear_servidor(resultado, puerto=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        pg, errores = _pagina(navegador, f"http://127.0.0.1:{srv.server_address[1]}/")
+        pg.wait_for_function("SRV.on && SRV.ia")
+        pg.locator(".bot-btn").click()
+        pg.locator("#bot-in").fill("¿Qué tengo que mirar primero?")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector(".bm.bot-m[data-origen=ia]")
+        pg.wait_for_function("document.querySelector('.bm.bot-m[data-origen=ia]').textContent.includes('Respuesta del servidor con IA.')")
+        assert "IA" in pg.locator("[data-pie-bot]").inner_text()
+        pg.keyboard.press("Escape")
+
+        _ir(pg, "alertas")
+        pg.locator("#mos .tarj").first.click()
+        pg.wait_for_selector("#lateral .p-expl[data-origen=ia]")
+        assert pg.locator("#lateral .p-expl").inner_text() == "Explicación redactada en el servidor."
+        pg.locator("#lateral [data-val=falsa]").click()
+        pg.wait_for_function("[...document.querySelectorAll('.aviso')].some(x => x.textContent.includes('Valoración guardada'))")
+        filas = (tmp_path / "feedback.csv").read_text(encoding="utf-8").splitlines()
+        assert len(filas) == 2 and filas[1].split(",")[2] == "ruido"
+        assert errores == []
+        pg.context.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()

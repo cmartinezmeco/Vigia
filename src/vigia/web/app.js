@@ -6,14 +6,14 @@
 const D = window.__VIGIA__;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const MOV = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/(\d) (?=%|€|k€|M€)/g, '$1 ');
 const sinTilde = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /* ---------------------------------------------------------------- formato */
 const sep = n => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + sep(v) + ' €';
-const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), s = a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + ' M€' : a >= 1e3 ? Math.round(a / 1e3) + ' k€' : Math.round(a) + ' €'; return (v < 0 ? '−' : '+') + s; };
-const pct = (v, d = 1) => v == null ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(d).replace('.', ',') + ' %';
+const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + sep(v) + ' €';
+const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), s = a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + ' M€' : a >= 1e3 ? Math.round(a / 1e3) + ' k€' : Math.round(a) + ' €'; return (v < 0 ? '−' : '+') + s; };
+const pct = (v, d = 1) => v == null ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(d).replace('.', ',') + ' %';
 const coma = (v, d = 2) => (v ?? 0).toFixed(d).replace('.', ',');
 const F0 = Date.parse(D.f0 + 'T00:00:00Z');
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -146,7 +146,7 @@ function contar(root) {
 
 /* Gráfico de área con degradado. modo: 'semanal' (suavizado) o 'diario'. */
 function area(host, a, o = {}) {
-  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, W = Math.max(280, Math.round((host.clientWidth || 640) - 44));
+  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, W = Math.max(160, Math.round((host.clientWidth || 640) - 44));
   const r = modo === 'semanal' ? suave(S.r) : S.r, e = modo === 'semanal' ? suave(S.e) : S.e, N = r.length;
   const k = (modo === 'semanal' ? .7 : 1.4) * (S.sd || 0), sup = e.map(v => v == null ? null : v + k), inf = e.map(v => v == null ? null : Math.max(0, v - k));
   const hi = Math.max(...r.concat(sup).filter(v => v != null)) * 1.1, lo = 0;
@@ -375,7 +375,7 @@ const SUG = ['¿Qué tengo que mirar primero?', '¿Qué pasa con el Delivery en 
 const abiertasEn = dia => D.todas.filter(x => x[4] <= dia && x[3] >= dia).map(x => ({ id: x[0], rid: x[1], t0: x[2], t1: x[3], td: x[4], sc: x[5], dir: x[7], imp: x[8], tipo: x[9], canal: x[10] }));
 function responder(q, actual) {
   const s = sinTilde(q), id = (q.match(/A\d{5}/) || [])[0];
-  if (/correo|gerente|email/.test(s)) { const a = POR_ID.get(id) || actual || ABIERTAS[0]; return { txt: 'Te dejo un borrador:\n\n' + correo(a), cards: [], copiar: correo(a) }; }
+  if (/correo|gerente|email/.test(s)) { const a = POR_ID.get(id) || actual || ABIERTAS[0] || TOP[0]; return { txt: 'Te dejo un borrador:\n\n' + correo(a), cards: [], copiar: correo(a) }; }
   if (/por que|causa|motivo/.test(s) && (actual || POR_ID.get(id))) { const a = POR_ID.get(id) || actual; return { txt: `Lo que encaja con los datos: la variación viene sobre todo de ${Math.abs(a.tickets_pct ?? 0) > Math.abs(a.ticket_medio_pct ?? 0) ? `el número de tickets (${pct(a.tickets_pct)}), no del gasto por cliente (${pct(a.ticket_medio_pct)})` : `el ticket medio (${pct(a.ticket_medio_pct)}), no del número de clientes (${pct(a.tickets_pct)})`}. Los locales comparables se movieron ${pct(a.comparables_pct)} y eso ya está descontado. Por dónde empezar: ${a.recomendacion}`, cards: [] }; }
   if (/antes|historial|otras veces/.test(s) && actual) return { txt: `${actual.restaurante} ha tenido ${actual.alertas_previas_12m} alertas en los últimos 12 meses.`, cards: TOP.filter(a => a.restaurante_id === actual.restaurante_id && a !== actual) };
   if (id && POR_ID.get(id)) { const a = POR_ID.get(id); return { txt: a.explicacion + '\n\nQué revisar: ' + a.recomendacion, cards: [a] }; }
@@ -386,6 +386,7 @@ function responder(q, actual) {
   }
   const reg = REGIONES.find(g => s.includes(sinTilde(g.n)));
   if (reg && !/delivery|sala|drive|llevar/.test(s)) return { txt: `${reg.n}: ${reg.k} locales, ${pct(reg.m4)} frente a su nivel en 4 semanas. ${reg.ab ? reg.ab + ' con alerta abierta.' : 'Ninguno con alerta abierta.'}`, cards: TOP.filter(a => a.provincia === reg.n).slice(0, 3) };
+  if (/primero|urgente|mirar|prioridad|hoy/.test(s) && !ABIERTAS.length) return { txt: `Ahora mismo no hay alertas abiertas: la red está en su nivel (${pct(red4)} en cuatro semanas). Las últimas cerradas siguen en Alertas.`, cards: TOP.slice(0, 3) };
   if (/primero|urgente|mirar|prioridad|hoy/.test(s)) return { txt: `Empieza por estas ${ABIERTAS.length}, ordenadas por prioridad. La primera, ${ABIERTAS[0].restaurante} (${ABIERTAS[0].canal}), lleva ${ABIERTAS[0].dias} días y acumula ${eur(ABIERTAS[0].impacto_eur)}.`, cards: ABIERTAS };
   if (/delivery|sala|drive|llevar/.test(s)) {
     const canal = /delivery/.test(s) ? 'Delivery' : /sala/.test(s) ? 'Sala' : /drive/.test(s) ? 'Drive' : 'Para llevar';
@@ -399,6 +400,32 @@ function responder(q, actual) {
   if (/simula|esperar|no hacemos/.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
   return { txt: 'Puedo responder sobre alertas, restaurantes, regiones, canales o la red completa. Prueba con una de estas:', cards: [], sug: true };
 }
+
+/* ---------------------------------------------------------------- servidor (vigia servir)
+   Abierta como fichero no hay servidor y todo se resuelve en el navegador. Servida con `vigia servir`:
+   las valoraciones se guardan en outputs/feedback.csv y, si hay IA configurada, el asistente y la explicación
+   de cada alerta los redacta la IA (/api/copilot, /api/explicar) con las cifras comprobadas por el motor. */
+const SRV = { on: false, ia: false };
+SRV.listo = /^https?:$/.test(location.protocol)
+  ? fetch('/api/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => { SRV.on = !!j.servidor; SRV.ia = !!j.ia; }).catch(() => { })
+  : Promise.resolve();
+async function api(ruta, datos) {
+  const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const VALOR_API = { real: 'util', explicada: 'conocida', falsa: 'ruido' };
+const guardarValor = (a, k) => SRV.on ? api('/api/feedback', { alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }).then(r => !!r.guardado).catch(() => false) : Promise.resolve(false);
+/* con IA en el servidor responde la IA; si no hay o falla, la respuesta se arma en el navegador con los mismos datos */
+async function responderIA(q, actual) {
+  if (!SRV.ia) return responder(q, actual);
+  try {
+    const r = await api('/api/copilot', { pregunta: q, alerta_id: actual ? actual.alerta_id : '' });
+    return { txt: r.texto + (r.aviso ? '\n\n' + r.aviso : ''), cards: (r.alertas || []).map(id => POR_ID.get(id)).filter(Boolean).slice(0, 6), ia: r.origen === 'ia' };
+  } catch (e) { return responder(q, actual); }
+}
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+const pieRespuesta = R => R.ia ? 'Redactado por la IA · cifras comprobadas por el motor' : 'Cifras de Vigía, comprobadas';
 
 /* ---------------------------------------------------------------- tareas, avisos, celebración */
 function aviso(txt, deshacer, icono = 'ok') {
@@ -458,7 +485,7 @@ function htmlPanel(a) {
   </header>
   <div class="p-scroll">
     ${sec('resumen', 'Resumen', `
-      <div class="p-ia"><span class="ia-et">${ic('chispa', 14)} Explicación de la IA · cifras comprobadas</span><p class="p-expl"></p></div>
+      <div class="p-ia"><span class="ia-et">${ic('chispa', 14)} <span data-ia-et>Explicación · cifras comprobadas</span></span><p class="p-expl"></p></div>
       <div class="p-hechos">
         <div><small>Diferencia</small><b class="num" style="color:${c}" data-cuenta="${a.impacto_eur}" data-fmt="eur">${eur(a.impacto_eur)}</b><small>${pct(a.desviacion_pct)} sobre lo habitual</small></div>
         <div><small>${ab ? 'Si sigue igual, 4 semanas' : 'Nivel en el episodio'}</small><b class="num">${ab ? eur(a.impacto_proyectado_4s_eur) : pct(a.desviacion_actual_pct)}</b><small>${ab ? 'más a sumar' : 'frente a su nivel anterior'}</small></div>
@@ -496,9 +523,17 @@ function activarPanel(root, a, cb = {}) {
   const p = $('.p-expl', root), texto = a.explicacion || '';
   if (MOV && !E.escritas.has(a.alerta_id)) {
     E.escritas.add(a.alerta_id); p.classList.add('escribe'); let i = 0; const paso = Math.max(3, Math.round(texto.length / 50));
-    const tick = () => { i = Math.min(texto.length, i + paso); p.textContent = texto.slice(0, i); if (i < texto.length && p.isConnected) requestAnimationFrame(tick); else p.classList.remove('escribe'); };
+    const tick = () => { if (p.dataset.origen) return; i = Math.min(texto.length, i + paso); p.textContent = texto.slice(0, i); if (i < texto.length && p.isConnected) requestAnimationFrame(tick); else p.classList.remove('escribe'); };
     setTimeout(() => requestAnimationFrame(tick), 250);
   } else p.textContent = texto;
+  SRV.listo.then(() => {
+    if (!SRV.ia) return;
+    api('/api/explicar', { alerta_id: a.alerta_id }).then(r => {
+      if (r.origen !== 'ia' || !p.isConnected) return;
+      p.dataset.origen = 'ia'; p.classList.remove('escribe'); p.textContent = r.texto;
+      const et = $('[data-ia-et]', root); if (et) et.textContent = 'Explicación de la IA · cifras comprobadas';
+    }).catch(() => { });
+  });
   let modo = 'semanal';
   const pintarG = () => area($('[data-graf]', root), a, { modo, H: 240 });
   requestAnimationFrame(pintarG);
@@ -522,8 +557,12 @@ function activarPanel(root, a, cb = {}) {
   mb.onclick = ev => { ev.stopPropagation(); const on = !ml.classList.contains('on'); ml.classList.toggle('on', on); mb.setAttribute('aria-expanded', on); };
   root.addEventListener('click', ev => { if (!ev.target.closest('.menu')) { ml.classList.remove('on'); mb.setAttribute('aria-expanded', 'false'); } });
   $$('[data-acc]', root).forEach(b => b.onclick = () => { ml.classList.remove('on'); accion(b.dataset.acc, a, root, cb); });
-  $$('[data-val]', root).forEach(b => b.onclick = () => { E.valor[a.alerta_id] = b.dataset.val; $$('[data-val]', root).forEach(x => x.classList.toggle('on', x === b)); aviso('Gracias: Vigía usará tu valoración para afinar.'); sonido(); });
-  $$('[data-pq]', root).forEach(b => b.onclick = () => { const R = responder(b.dataset.pq, a), box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; setTimeout(() => { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}</div>`; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; }, MOV ? 450 : 0); });
+  $$('[data-val]', root).forEach(b => b.onclick = () => {
+    E.valor[a.alerta_id] = b.dataset.val; $$('[data-val]', root).forEach(x => x.classList.toggle('on', x === b)); sonido();
+    if (!SRV.on) return aviso('Gracias: Vigía usará tu valoración para afinar.');
+    guardarValor(a, b.dataset.val).then(ok => ok ? aviso('Valoración guardada. Gracias: servirá para afinar Vigía.') : aviso('No se pudo guardar la valoración en el servidor.', null, 'cerrar'));
+  });
+  $$('[data-pq]', root).forEach(b => b.onclick = async () => { const box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; const [R] = await Promise.all([responderIA(b.dataset.pq, a), esperar(MOV ? 450 : 0)]); { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span></div>`; box.dataset.origen = R.ia ? 'ia' : 'navegador'; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; } });
   $$('[data-cerrar]', root).forEach(b => b.onclick = () => cb.cerrar && cb.cerrar());
 }
 function accion(k, a, root, cb = {}) {
@@ -537,7 +576,7 @@ function accion(k, a, root, cb = {}) {
   else if (k === 'correo') { const pr = $('[data-pq="Redacta un correo al gerente"]', root); $('#ps-pregunta', root).classList.remove('plegada'); pr && pr.click(); $('.p-scroll', root).scrollTo({ top: $('#ps-pregunta', root).offsetTop - 8, behavior: MOV ? 'smooth' : 'auto' }); }
   else if (k === 'tarea') { nuevaTarea(a, a.recomendacion.replace(/\.$/, '')); aviso('Tarea creada en la bandeja.'); sonido(); cb.alCambiar && cb.alCambiar(); }
   else if (k === 'posponer') { aviso('Pospuesta 7 días: volverá a aparecer el ' + fecha(D.hoy + 7) + '.', null, 'reloj'); }
-  else if (k === 'explicada') { E.valor[a.alerta_id] = 'explicada'; aviso('Marcada como explicada.'); }
+  else if (k === 'explicada') { E.valor[a.alerta_id] = 'explicada'; $$('[data-val]', root).forEach(x => x.classList.toggle('on', x.dataset.val === 'explicada')); guardarValor(a, 'explicada'); aviso('Marcada como explicada.'); }
 }
 
 /* ---------------------------------------------------------------- bot: círculo animado que se despliega en un chat
@@ -562,8 +601,9 @@ function montarBot(o = {}) {
   document.body.appendChild(raiz);
   const btn = $('.bot-btn', raiz), panel = $('.bot-panel', raiz), msgs = $('.bot-msgs', raiz), inp = $('#bot-in', raiz), sug = $('.bot-sug', raiz);
   const pintarSug = () => { sug.innerHTML = SUG.slice(0, 4).map(x => `<button class="chip-b" data-s="${esc(x)}">${esc(x)}</button>`).join(''); $$('[data-s]', sug).forEach(b => b.onclick = () => preguntar(b.dataset.s)); };
-  msgs.innerHTML = `<div class="bm bot-m">Hola. Puedo contarte qué mirar primero, explicar una alerta, comparar regiones o preparar un correo. ${o.filtrar ? 'Si escribes algo como «BK de Madrid que caen», filtro la lista por ti.' : ''}<span class="bm-pie">${ic('ok', 11, 3)} Demo: respuestas generadas en el navegador</span></div>`;
+  msgs.innerHTML = `<div class="bm bot-m">Hola. Puedo contarte qué mirar primero, explicar una alerta, comparar regiones o preparar un correo. ${o.filtrar ? 'Si escribes algo como «BK de Madrid que caen», filtro la lista por ti.' : ''}<span class="bm-pie" data-pie-bot>${ic('ok', 11, 3)} Respuestas preparadas en el navegador con los datos de Vigía</span></div>`;
   pintarSug();
+  SRV.listo.then(() => { const pie = $('[data-pie-bot]', raiz); if (pie && SRV.ia) pie.innerHTML = `${ic('chispa', 11)} IA conectada: redacta la IA y las cifras las comprueba el motor`; });
   const abrir = () => { raiz.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); panel.setAttribute('aria-hidden', 'false'); $('.bot-aviso', raiz).hidden = true; setTimeout(() => inp.focus(), 380); };
   const cerrar = () => { raiz.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); panel.setAttribute('aria-hidden', 'true'); };
   btn.onclick = () => raiz.classList.contains('on') ? cerrar() : abrir();
@@ -577,14 +617,13 @@ function montarBot(o = {}) {
     }
     raiz.classList.add('piensa');
     msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m" data-pens><span class="puntos-esc"><i></i><i></i><i></i></span></div>`); msgs.scrollTop = 1e6;
-    const R = responder(q, E.sel && POR_ID.get(E.sel));
-    setTimeout(() => {
-      const m = $('[data-pens]', msgs); m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
+    Promise.all([responderIA(q, E.sel && POR_ID.get(E.sel)), esperar(MOV ? 650 : 0)]).then(([R]) => {
+      const m = $('[data-pens]', msgs); m.dataset.origen = R.ia ? 'ia' : 'navegador'; m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
       const el = $('.bm-tx', m), pal = R.txt.split(/(\s+)/); let k = 0;
       const fin = () => {
         raiz.classList.remove('piensa');
         m.insertAdjacentHTML('beforeend', (R.cards.length ? `<span class="bm-cards">${R.cards.map(a => `<button class="bm-card" data-a="${a.alerta_id}">${anillo(scoreDe(a), 30, 3.5)}<span><b>${esc(a.restaurante)} · ${esc(a.canal)}</b><small>${tipoTxt(a.tipo_alerta)}</small></span><em class="num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</em></button>`).join('')}</span>` : '')
-          + (R.copiar ? `<button class="chip-b bm-cop">${ic('copiar', 13)} Copiar</button>` : '') + (R.sug ? `<span class="bm-cards">${SUG.map(x => `<button class="chip-b" data-s2="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '') + `<span class="bm-pie">${ic('ok', 11, 3)} Cifras de Vigía, comprobadas</span>`);
+          + (R.copiar ? `<button class="chip-b bm-cop">${ic('copiar', 13)} Copiar</button>` : '') + (R.sug ? `<span class="bm-cards">${SUG.map(x => `<button class="chip-b" data-s2="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '') + `<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span>`);
         $$('[data-a]', m).forEach(b => b.onclick = () => { o.abrir && o.abrir(b.dataset.a); });
         $$('[data-s2]', m).forEach(b => b.onclick = () => preguntar(b.dataset.s2));
         const cp = $('.bm-cop', m); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado'); } catch (e) { aviso('No se pudo copiar desde aquí', null, 'cerrar'); } };
@@ -593,7 +632,7 @@ function montarBot(o = {}) {
       if (!MOV) { el.textContent = R.txt; return fin(); }
       const paso = () => { k = Math.min(pal.length, k + 3); el.textContent = pal.slice(0, k).join(''); msgs.scrollTop = 1e6; if (k < pal.length) setTimeout(paso, 16); else fin(); };
       paso();
-    }, MOV ? 650 : 0);
+    });
   }
   $('.bot-form', raiz).onsubmit = ev => { ev.preventDefault(); const q = inp.value.trim(); if (q) { inp.value = ''; preguntar(q); } };
   addEventListener('keydown', ev => {
@@ -702,7 +741,7 @@ const porMarca = () => ['BK', 'PLK', 'TH'].map(k => { const rs = D.rest.filter(r
 const SEMANAS = () => D.sem.map((p, i) => ({ i, p, desde: D.semA[i], vendido: D.semR[i], ultima: i >= D.sem.length - 4 }));
 const tipSemana = i => `<b>Semana del ${fecha(D.semA[i])}</b><br>${eur(D.semR[i])} vendidos<br>${pct(D.sem[i])} frente a lo habitual`;
 function semanasBarras(host, H = 160, o = {}) {
-  const W = Math.max(220, host.clientWidth || 300), izq = o.izq ?? 34, n = D.sem.length, top = [1, 2, 3, 4, 5, 8, 10, 15, 20, 30].find(t => t >= Math.max(...D.sem.map(Math.abs)) * 1.1) || 40;
+  const W = Math.max(160, host.clientWidth || 300), izq = o.izq ?? 34, n = D.sem.length, top = [1, 2, 3, 4, 5, 8, 10, 15, 20, 30].find(t => t >= Math.max(...D.sem.map(Math.abs)) * 1.1) || 40;
   const Y = v => 8 + (top - v) / (2 * top) * (H - 26), bw = (W - izq) / n, ult = n - 4;
   let s = ''; [top, 0, -top].forEach(v => s += `<line x1="${izq}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="${v ? 'sb-rej' : 'sb-cero'}"/><text class="eje" x="${izq - 6}" y="${Y(v) + 4}" text-anchor="end">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}${v ? ' %' : ''}</text>`);
   let mesAnt = -1; D.semA.forEach((d, i) => { const m = dt(d).getUTCMonth(); if (m !== mesAnt) { mesAnt = m; s += `<text class="eje" x="${izq + i * bw + 1}" y="${H}">${mes(d)}</text>`; } });
@@ -802,7 +841,11 @@ function actualizarRiel() {
 }
 function moverInd() {
   const on = $('#riel .grupo a.on'), ind = $('#riel .ind'); if (!ind) return;
-  ind.classList.toggle('fuera', !on); if (on) ind.style.translate = `0 ${on.offsetTop}px`;
+  ind.classList.toggle('fuera', !on); if (!on) return;
+  /* en móvil el riel es una barra horizontal abajo: el indicador se desliza de lado */
+  const horizontal = getComputedStyle(on.parentNode).flexDirection === 'row';
+  ind.style.translate = horizontal ? `${on.offsetLeft}px 0` : `0 ${on.offsetTop}px`;
+  ind.style.width = horizontal ? on.offsetWidth + 'px' : '';
 }
 
 /* ---------- barra flotante: buscar y filtrar desde cualquier vista */
@@ -833,7 +876,7 @@ function gauge(o) {
   }
   return `<div class="gauge${o.peq ? ' peq' : ''}"><div class="g-c"><svg viewBox="-80 -80 160 160" aria-hidden="true"><path class="pista" d="${arcoD(r, g0, g1)}"/>
       <path class="arco" d="${arcoD(r, g0, g1)}" stroke="${o.col}" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${o.marca != null ? 0 : L.toFixed(1)}" data-off="${o.marca != null ? 0 : (L * (1 - f)).toFixed(1)}"/>${extra}</svg>
-      <b class="num ${o.cls || ''}" ${o.sinContar ? '' : `data-cuenta="${o.n}" data-fmt="${o.fmt || ''}"`}>${o.fmt === 'texto' ? o.n : fmtK(o.n, o.fmt)}</b></div><span class="g-t"><small>${o.txt}</small><em>${o.sub || ''}</em></span></div>`;
+      <b class="num ${o.cls || ''}${String(o.fmt === 'texto' ? o.n : fmtK(o.n, o.fmt)).length > 5 ? ' largo' : ''}" ${o.sinContar ? '' : `data-cuenta="${o.n}" data-fmt="${o.fmt || ''}"`}>${o.fmt === 'texto' ? o.n : fmtK(o.n, o.fmt)}</b></div><span class="g-t"><small>${o.txt}</small><em>${o.sub || ''}</em></span></div>`;
 }
 const animarGauges = root => requestAnimationFrame(() => setTimeout(() => $$('.gauge .arco', root).forEach(a => a.style.strokeDashoffset = a.dataset.off), 80));
 function dialSim(host) {
@@ -1057,35 +1100,6 @@ PANEL.abrir = () => {
   $$('[data-todo]', lado).forEach(b => b.onclick = () => { const plegar = b.dataset.todo === '1'; $$('.p-sec', sc).forEach(x => { x.classList.toggle('plegada', plegar); $('.p-cab', x).setAttribute('aria-expanded', !plegar); }); if (!plegar) sc.scrollTo({ top: 0 }); });
   let pend = false; sc.addEventListener('scroll', () => { if (pend) return; pend = true; requestAnimationFrame(() => { ind.style.setProperty('--prog', (sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)).toFixed(3)); pend = false; }); }, { passive: true });
 };
-
-/* ---------- tipografías propuestas: se prueban en vivo */
-const FUENTES = [
-  ['funnel', 'Funnel', 'Funnel Display + Funnel Sans', 'Suave y redondeada', "'Funnel Display'", 700, '100%'],
-  ['mona', 'Mona Sans', 'Mona Sans, titulares anchos', 'Técnica, con titulares anchos', "'Mona Sans'", 760, '116%'],
-  ['wix', 'Wix Madefor', 'Wix Madefor Display + Text', 'Pulida y muy legible', "'Wix Madefor Display'", 750, '100%'],
-  ['host', 'Host Grotesk', 'Host Grotesk', 'Neutra, con gestos propios', "'Host Grotesk'", 700, '100%'],
-  ['familjen', 'Familjen Grotesk', 'Familjen Grotesk', 'Grotesca de curvas peculiares', "'Familjen Grotesk'", 700, '100%'],
-  ['gabarito', 'Gabarito', 'Gabarito + Onest', 'Rotunda y amable', "'Gabarito'", 800, '100%'],
-  ['geologica', 'Geologica', 'Geologica', 'Geométrica y afilada', "'Geologica'", 650, '100%'],
-  ['gloock', 'Gloock', 'Gloock + Onest', 'Editorial, con serifa en los títulos', "'Gloock'", 400, '100%'],
-  ['schibsted', 'Schibsted Grotesk', 'Schibsted Grotesk', 'Sobria, de periódico', "'Schibsted Grotesk'", 800, '100%']];
-let FUENTE = 'funnel'; try { FUENTE = localStorage.getItem('vigia-cristal-fuente') || 'funnel'; } catch (e) { }
-const ponerFuente = id => { FUENTE = id; if (id === 'funnel') delete document.documentElement.dataset.fuente; else document.documentElement.dataset.fuente = id; try { localStorage.setItem('vigia-cristal-fuente', id); } catch (e) { } };
-ponerFuente('funnel');
-function montarTipo() {
-  document.body.insertAdjacentHTML('beforeend', `
-    <div class="tipo-pop" id="tipo-pop" role="radiogroup" aria-label="Tipografía"><h4>Propuestas de tipografía</h4>${FUENTES.map(([id, n, par, desc, fam, w, st]) => `<button type="button" class="tipo-op" role="radio" data-fuente="${id}"><span class="muestra" style="font-family:${fam};font-weight:${w};font-stretch:${st}">${n} <span class="ok">${ic('ok', 11, 3)}</span></span><span class="cuerpo">Hoy hay 4 cosas que mirar · −101 k€ · ${desc}</span><span class="nom">${par}</span></button>`).join('')}</div>`);
-  const btn = $('#b-tipo-r'), pop = $('#tipo-pop');
-  const marcar = () => { $('#tipo-nom').textContent = 'Letra · ' + FUENTES.find(f => f[0] === FUENTE)[1]; $$('.tipo-op', pop).forEach(o => o.setAttribute('aria-checked', o.dataset.fuente === FUENTE)); };
-  const abrir = on => { pop.classList.toggle('on', on); btn.setAttribute('aria-expanded', on); if (on) $('.tipo-op[aria-checked=true]', pop)?.focus(); };
-  btn.onclick = ev => { ev.stopPropagation(); abrir(!pop.classList.contains('on')); };
-  $$('.tipo-op', pop).forEach(o => o.onclick = ev => { ev.stopPropagation(); ponerFuente(o.dataset.fuente); marcar(); requestAnimationFrame(moverInd); const s = $('#sem'); if (s) { s.classList.add('quieto'); semanasBarras(s, 240, { izq: 34, rx: 3 }); } });
-  pop.onkeydown = ev => { const ops = $$('.tipo-op', pop), i = ops.indexOf(document.activeElement); if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const o = ops[(i + (ev.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length]; o.focus(); o.click(); } if (ev.key === 'Escape') { abrir(false); btn.focus(); } };
-  document.addEventListener('click', ev => { if (!ev.target.closest('#tipo-pop,#b-tipo-r')) abrir(false); });
-  marcar();
-  return abrir;
-}
-let abrirTipo = () => { };
 
 /* ---------- arranque */
 const RUTAS = { inicio: () => vista(vInicio), alertas: () => vista(vAlertas), red: () => vista(vRed), tareas: () => vista(vTareas), ajustes: () => vista(vAjustes) };
