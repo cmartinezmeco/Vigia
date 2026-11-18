@@ -204,9 +204,9 @@ def test_servidor_con_ia(navegador, resultado, tmp_path, monkeypatch):
     """Con `vigia servir` y la IA configurada, el asistente y la explicación los da el servidor y la valoración se guarda."""
     aid = resultado.alertas.sort_values("score", ascending=False).alerta_id.iloc[0]
     monkeypatch.setattr(web.genai, "crear_llm", lambda cfg: object())
-    monkeypatch.setattr(web.genai, "responder", lambda pregunta, alertas, llm, n=12: {
+    monkeypatch.setattr(web.genai, "responder", lambda pregunta, alertas, llm, n=12, idioma="es": {
         "texto": "Respuesta del servidor con IA.", "origen": "ia", "alertas": [aid]})
-    monkeypatch.setattr(web.genai, "redactar_alerta", lambda alerta, llm: {"texto": "Explicación redactada en el servidor.", "origen": "ia"})
+    monkeypatch.setattr(web.genai, "redactar_alerta", lambda alerta, llm, idioma="es": {"texto": "Explicación redactada en el servidor.", "origen": "ia"})
     resultado.cfg["salida"]["dir"] = str(tmp_path)
     srv = web.crear_servidor(resultado, puerto=0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

@@ -574,7 +574,7 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .rb-fecha{position:relative;flex:none}
 .rebob-o .fecha{border:0;background:transparent;color:var(--tx);font:700 13.5px var(--f-num);white-space:nowrap;min-width:150px;text-align:right;cursor:pointer;padding:6px 4px;border-radius:8px;text-decoration:underline dotted rgb(var(--ac-rgb) / .5);text-underline-offset:4px}
 @media (hover:hover) and (pointer:fine){.rebob-o .fecha:hover{color:var(--ac-txt)}}
-.rb-fecha input{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+
 .rebob-o .hoy{border:0;border-radius:999px;padding:7px 12px;background:var(--tx);color:var(--bg);font:700 12.5px var(--f-ui);cursor:pointer;animation:pop .3s var(--curva-s)}
 .rebob-o .hoy[hidden]{display:none}
 .pila{display:flex;flex-direction:column;gap:26px}
@@ -782,3 +782,33 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .p-pide button[disabled]{opacity:.6;cursor:progress}
 .p-plan.pensando{opacity:.45;transition:opacity .2s}
 @media (max-width:560px){.p-pide{flex-direction:column}}
+
+/* ---------- calendario propio (Red) */
+.cal{position:absolute;right:-8px;bottom:calc(100% + 14px);z-index:30;width:300px;padding:14px;border-radius:24px;background:var(--cr-solido, var(--sup));border:1px solid var(--cr-b);backdrop-filter:blur(40px) saturate(1.8);-webkit-backdrop-filter:blur(40px) saturate(1.8);box-shadow:var(--sh-orn, var(--sh-l));animation:calE .28s var(--curva) both;transform-origin:85% 100%}
+.cal[hidden]{display:none}
+@keyframes calE{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.cal-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cal-cab b{font:700 15px var(--f-tit);text-transform:capitalize;color:var(--tx)}
+.cal-nav{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--tx2);display:grid;place-items:center;cursor:pointer}
+.cal-nav:disabled{opacity:.3;cursor:default}
+@media (hover:hover) and (pointer:fine){.cal-nav:not(:disabled):hover{background:rgb(var(--ac-rgb) / .1);color:var(--tx)}}
+.cal-sem,.cal-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-sem span{font:700 11px var(--f-ui);color:var(--tx3);padding:4px 0}
+.cal-dias button{aspect-ratio:1;border:0;border-radius:50%;background:transparent;color:var(--tx);font:600 13px var(--f-num);cursor:pointer;transition:background-color .15s,color .15s}
+.cal-dias button:disabled{color:var(--tx3);opacity:.35;cursor:default}
+@media (hover:hover) and (pointer:fine){.cal-dias button:not(:disabled):not(.on):hover{background:rgb(var(--ac-rgb) / .1)}}
+.cal-dias button.hoy{box-shadow:inset 0 0 0 1.5px rgb(var(--ac-rgb) / .55)}
+.cal-dias button.on{background:var(--pri-bg);color:#fff;box-shadow:var(--sh-ac)}
+.cal-dias button:focus-visible{outline:2px solid var(--foco, var(--ac));outline-offset:1px}
+.cal-pie{display:flex;justify-content:flex-end;margin-top:8px}
+@media (max-width:560px){.cal{right:auto;left:50%;translate:-50% 0;width:min(300px,calc(100vw - 32px))}}
+/* ---------- selector de idioma (Ajustes) */
+.idiomas{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:rgb(var(--ac-rgb) / .07);border:1px solid var(--cr-b, var(--ln))}
+.idiomas button{border:0;border-radius:999px;padding:7px 13px;background:transparent;color:var(--tx2);font:600 13px var(--f-ui);cursor:pointer;transition:background-color .2s,color .2s,box-shadow .2s}
+@media (hover:hover) and (pointer:fine){.idiomas button:not([aria-checked=true]):hover{color:var(--tx);background:rgb(var(--ac-rgb) / .08)}}
+.idiomas button[aria-checked=true]{background:var(--pri-bg);color:#fff;box-shadow:var(--sh-ac)}
+.idiomas button:focus-visible{outline:2px solid var(--foco, var(--ac));outline-offset:2px}
+.interr:has(.idiomas){flex-wrap:wrap}
+.interr:has(.idiomas)>span:first-child{flex:1 1 100%}
+.interr .idiomas{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr)}
+@media (max-width:420px){.interr .idiomas button{padding:7px 4px;font-size:12px}}

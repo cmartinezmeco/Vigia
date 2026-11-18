@@ -10,17 +10,18 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const sinTilde = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /* ---------------------------------------------------------------- formato */
-const sep = n => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + sep(v) + ' €';
-const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), s = a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + ' M€' : a >= 1e3 ? Math.round(a / 1e3) + ' k€' : Math.round(a) + ' €'; return (v < 0 ? '−' : '+') + s; };
-const pct = (v, d = 1) => v == null ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(d).replace('.', ',') + ' %';
-const coma = (v, d = 2) => (v ?? 0).toFixed(d).replace('.', ',');
+const sep = n => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, IDI === 'en' ? ',' : '.');
+const dec = (v, d) => IDI === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ',');
+const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + (IDI === 'en' ? '€' + sep(v) : sep(v) + ' €');
+const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), en = IDI === 'en', s = a >= 1e6 ? dec(a / 1e6, 1) + (en ? 'M' : ' M€') : a >= 1e3 ? Math.round(a / 1e3) + (en ? 'k' : ' k€') : Math.round(a) + (en ? '' : ' €'); return (v < 0 ? '−' : '+') + (en ? '€' + s : s); };
+const pct = (v, d = 1) => v == null ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + dec(Math.abs(v), d) + (IDI === 'en' ? '%' : ' %');
+const coma = (v, d = 2) => dec(v ?? 0, d);
 const F0 = Date.parse(D.f0 + 'T00:00:00Z');
-const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const DSEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MES = FECHAS_I18N.es.mes.slice();
+const MESL = FECHAS_I18N.es.mesl.slice();
+const DSEM = FECHAS_I18N.es.dsem.slice();
 const dt = i => new Date(F0 + i * 864e5);
-const fecha = (i, largo) => { const d = dt(i); return d.getUTCDate() + ' ' + (largo ? 'de ' + MESL[d.getUTCMonth()] : MES[d.getUTCMonth()]); };
+const fecha = (i, largo) => { const d = dt(i); return d.getUTCDate() + ' ' + (largo ? FECHAS_I18N[IDI].de + MESL[d.getUTCMonth()] : MES[d.getUTCMonth()]); };
 const mes = i => MES[dt(i).getUTCMonth()];
 const TIPO = { cambio_nivel: 'Cambio de nivel', cambio_tendencia: 'Cambio de tendencia', puntual: 'Día atípico', mercado: 'Movimiento de mercado', vuelta: 'Vuelta a la normalidad', recuperacion: 'Recuperación' };
 const tipoTxt = x => TIPO[x] || x;
@@ -368,18 +369,18 @@ function filtroNatural(q) {
   if (/\bbk\b|burger/.test(s)) { f.marca = 'BK'; partes.push('Burger King'); }
   if (/popeyes|\bplk\b/.test(s)) { f.marca = 'PLK'; partes.push('Popeyes'); }
   if (/tim|hortons|\bth\b/.test(s)) { f.marca = 'TH'; partes.push('Tim Hortons'); }
-  if (/espana|spain/.test(s)) { f.pais = 'ES'; partes.push('España'); }
+  if (/espana|espanha|spagna|spain/.test(s)) { f.pais = 'ES'; partes.push('España'); }
   if (/italia|italy/.test(s)) { f.pais = 'IT'; partes.push('Italia'); }
-  if (/portugal/.test(s)) { f.pais = 'PT'; partes.push('Portugal'); }
+  if (/portugal|portogallo/.test(s)) { f.pais = 'PT'; partes.push('Portugal'); }
   const pv = PROVS.find(p => s.includes(sinTilde(p))); if (pv) { f.prov = pv; partes.push(pv); }
-  if (/drive/.test(s)) { f.canal = 'Drive'; partes.push('Drive'); } else if (/sala/.test(s)) { f.canal = 'Sala'; partes.push('Sala'); } else if (/delivery|domicilio/.test(s)) { f.canal = 'Delivery'; partes.push('Delivery'); } else if (/llevar/.test(s)) { f.canal = 'Para llevar'; partes.push('Para llevar'); }
-  if (/caen|caida|baja|pierde|menos/.test(s)) { f.dir = -1; partes.push('que caen'); }
-  if (/suben|subida|mejora|crece|mas/.test(s) && !f.dir) { f.dir = 1; partes.push('que suben'); }
-  if (/abiert/.test(s)) { f.estado = 'abierta'; partes.push('abiertas'); }
-  if (/cerrad/.test(s)) { f.estado = 'cerrada'; partes.push('cerradas'); }
-  if (/tendencia|poco a poco/.test(s)) { f.tipo = 'cambio_tendencia'; partes.push('cambio de tendencia'); }
-  if (/nivel/.test(s)) { f.tipo = 'cambio_nivel'; partes.push('cambio de nivel'); }
-  if (/alta|urgente/.test(s)) { f.prio = 'alta'; partes.push('prioridad alta'); }
+  if (/drive/.test(s)) { f.canal = 'Drive'; partes.push('Drive'); } else if (/sala|dine/.test(s)) { f.canal = 'Sala'; partes.push('Sala'); } else if (/delivery|domicilio|consegna|entrega/.test(s)) { f.canal = 'Delivery'; partes.push('Delivery'); } else if (/llevar|levar|asporto|takeaway|take away/.test(s)) { f.canal = 'Para llevar'; partes.push('Para llevar'); }
+  if (/caen|caida|baja|pierde|menos|caem|queda|perde|calan|calo|drop|fall|down|losing|declin/.test(s)) { f.dir = -1; partes.push('que caen'); }
+  if (/suben|subida|mejora|crece|mas\b|sobem|melhora|cresc|salgono|miglior|rise|rising|up\b|grow|improv/.test(s) && !f.dir) { f.dir = 1; partes.push('que suben'); }
+  if (/abiert|abert|apert|open/.test(s)) { f.estado = 'abierta'; partes.push('abiertas'); }
+  if (/cerrad|fechad|chius|closed/.test(s)) { f.estado = 'cerrada'; partes.push('cerradas'); }
+  if (/tendencia|poco a poco|pouco a pouco|tendenza|trend|gradual/.test(s)) { f.tipo = 'cambio_tendencia'; partes.push('cambio de tendencia'); }
+  if (/nivel|livello|level/.test(s)) { f.tipo = 'cambio_nivel'; partes.push('cambio de nivel'); }
+  if (/alta|urgente|high|urgent/.test(s)) { f.prio = 'alta'; partes.push('prioridad alta'); }
   f.txt = partes.join(' · ');
   return f;
 }
@@ -391,11 +392,13 @@ function aplicarFiltro(lista, f) {
 /* ---------------------------------------------------------------- copilot (local, sin red) */
 const SUG = ['¿Qué tengo que mirar primero?', '¿Qué pasa con el Delivery en España?', '¿Quién está mejorando?', '¿Quién pierde ventas poco a poco?', 'Resume la semana para mi jefe', 'Simula 4 semanas más'];
 const abiertasEn = dia => D.todas.filter(x => x[4] <= dia && x[3] >= dia).map(x => ({ id: x[0], rid: x[1], t0: x[2], t1: x[3], td: x[4], sc: x[5], dir: x[7], imp: x[8], tipo: x[9], canal: x[10] }));
+const PRIMERO = /primero|urgente|mirar|prioridad|hoy|primeiro|prioridade|hoje|prima|priorita|oggi|first|priority|today|urgent/;
+const CANALES_RE = /delivery|sala|drive|llevar|levar|asporto|takeaway|dine|consegna|entrega/;
 function responder(q, actual) {
   const s = sinTilde(q), id = (q.match(/A\d{5}/) || [])[0];
-  if (/correo|gerente|email/.test(s)) { const a = POR_ID.get(id) || actual || ABIERTAS[0] || TOP[0]; return { txt: 'Te dejo un borrador:\n\n' + correo(a), cards: [], copiar: correo(a) }; }
-  if (/por que|causa|motivo/.test(s) && (actual || POR_ID.get(id))) { const a = POR_ID.get(id) || actual; return { txt: `Lo que encaja con los datos: la variación viene sobre todo de ${Math.abs(a.tickets_pct ?? 0) > Math.abs(a.ticket_medio_pct ?? 0) ? `el número de tickets (${pct(a.tickets_pct)}), no del gasto por cliente (${pct(a.ticket_medio_pct)})` : `el ticket medio (${pct(a.ticket_medio_pct)}), no del número de clientes (${pct(a.tickets_pct)})`}. Los locales comparables se movieron ${pct(a.comparables_pct)} y eso ya está descontado. Por dónde empezar: ${a.recomendacion}`, cards: [] }; }
-  if (/antes|historial|otras veces/.test(s) && actual) return { txt: `${actual.restaurante} ha tenido ${actual.alertas_previas_12m} alertas en los últimos 12 meses.`, cards: TOP.filter(a => a.restaurante_id === actual.restaurante_id && a !== actual) };
+  if (/correo|gerente|email|e-mail|mail|gestore|manager/.test(s)) { const a = POR_ID.get(id) || actual || ABIERTAS[0] || TOP[0]; return { txt: 'Te dejo un borrador:\n\n' + correo(a), cards: [], copiar: correo(a) }; }
+  if (/por que|porque|causa|motivo|perche|why|reason/.test(s) && (actual || POR_ID.get(id))) { const a = POR_ID.get(id) || actual; return { txt: `Lo que encaja con los datos: la variación viene sobre todo de ${Math.abs(a.tickets_pct ?? 0) > Math.abs(a.ticket_medio_pct ?? 0) ? `el número de tickets (${pct(a.tickets_pct)}), no del gasto por cliente (${pct(a.ticket_medio_pct)})` : `el ticket medio (${pct(a.ticket_medio_pct)}), no del número de clientes (${pct(a.tickets_pct)})`}. Los locales comparables se movieron ${pct(a.comparables_pct)} y eso ya está descontado. Por dónde empezar: ${a.recomendacion}`, cards: [] }; }
+  if (/antes|historial|otras veces|aconteceu|successo|prima d|before|history|happened/.test(s) && actual) return { txt: `${actual.restaurante} ha tenido ${actual.alertas_previas_12m} alertas en los últimos 12 meses.`, cards: TOP.filter(a => a.restaurante_id === actual.restaurante_id && a !== actual) };
   if (id && POR_ID.get(id)) { const a = POR_ID.get(id); return { txt: a.explicacion + '\n\nQué revisar: ' + a.recomendacion, cards: [a] }; }
   const rest = D.rest.find(r => s.includes(sinTilde(r.n)));
   if (rest) {
@@ -403,19 +406,19 @@ function responder(q, actual) {
     return { txt: `${rest.n} (${MARCA_N[rest.m]}, ${rest.prov}) va ${pct(rest.m4)} frente a su nivel en las últimas 4 semanas. ` + (ab.length ? `Tiene ${ab.length === 1 ? 'una alerta abierta' : ab.length + ' alertas abiertas'}:` : al.length ? 'No tiene alertas abiertas; estas son las últimas importantes:' : 'No tiene alertas prioritarias recientes.'), cards: (ab.length ? ab : al).slice(0, 3) };
   }
   const reg = REGIONES.find(g => s.includes(sinTilde(g.n)));
-  if (reg && !/delivery|sala|drive|llevar/.test(s)) return { txt: `${reg.n}: ${reg.k} locales, ${pct(reg.m4)} frente a su nivel en 4 semanas. ${reg.ab ? reg.ab + ' con alerta abierta.' : 'Ninguno con alerta abierta.'}`, cards: TOP.filter(a => a.provincia === reg.n).slice(0, 3) };
-  if (/primero|urgente|mirar|prioridad|hoy/.test(s) && !ABIERTAS.length) return { txt: `Ahora mismo no hay alertas abiertas: la red está en su nivel (${pct(red4)} en cuatro semanas). Las últimas cerradas siguen en Alertas.`, cards: TOP.slice(0, 3) };
-  if (/primero|urgente|mirar|prioridad|hoy/.test(s)) return { txt: `Empieza por estas ${ABIERTAS.length}, ordenadas por prioridad. La primera, ${ABIERTAS[0].restaurante} (${ABIERTAS[0].canal}), lleva ${ABIERTAS[0].dias} días y acumula ${eur(ABIERTAS[0].impacto_eur)}.`, cards: ABIERTAS };
-  if (/delivery|sala|drive|llevar/.test(s)) {
-    const canal = /delivery/.test(s) ? 'Delivery' : /sala/.test(s) ? 'Sala' : /drive/.test(s) ? 'Drive' : 'Para llevar';
-    const pais = /portugal/.test(s) ? 'PT' : /italia/.test(s) ? 'IT' : /espana/.test(s) ? 'ES' : null;
+  if (reg && !CANALES_RE.test(s)) return { txt: `${reg.n}: ${reg.k} locales, ${pct(reg.m4)} frente a su nivel en 4 semanas. ${reg.ab ? reg.ab + ' con alerta abierta.' : 'Ninguno con alerta abierta.'}`, cards: TOP.filter(a => a.provincia === reg.n).slice(0, 3) };
+  if (PRIMERO.test(s) && !ABIERTAS.length) return { txt: `Ahora mismo no hay alertas abiertas: la red está en su nivel (${pct(red4)} en cuatro semanas). Las últimas cerradas siguen en Alertas.`, cards: TOP.slice(0, 3) };
+  if (PRIMERO.test(s)) return { txt: `Empieza por estas ${ABIERTAS.length}, ordenadas por prioridad. La primera, ${ABIERTAS[0].restaurante} (${ABIERTAS[0].canal}), lleva ${ABIERTAS[0].dias} días y acumula ${eur(ABIERTAS[0].impacto_eur)}.`, cards: ABIERTAS };
+  if (CANALES_RE.test(s)) {
+    const canal = /delivery|consegna|entrega/.test(s) ? 'Delivery' : /sala|dine/.test(s) ? 'Sala' : /drive/.test(s) ? 'Drive' : 'Para llevar';
+    const pais = /portugal|portogallo/.test(s) ? 'PT' : /italia|italy/.test(s) ? 'IT' : /espana|espanha|spagna|spain/.test(s) ? 'ES' : null;
     const ab = abiertasEn(D.hoy).filter(a => a.canal === canal && (!pais || (REST.get(a.rid) || {}).pais === pais));
     return { txt: ab.length ? `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ${ab.length === 1 ? 'hay una alerta abierta' : 'hay ' + ab.length + ' alertas abiertas'}.` : `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ahora mismo no hay ninguna alerta abierta. El canal está en su nivel.`, cards: TOP.filter(a => a.canal === canal && a.estado === 'abierta' && (!pais || a.pais === pais)) };
   }
-  if (/mejora|sube|subida|positiv|crece/.test(s)) { const r = D.rest.slice().sort((a, b) => (b.m4 ?? 0) - (a.m4 ?? 0)).slice(0, 3); return { txt: `Los que más mejoran en 4 semanas: ${r.map(x => `${x.n} (${pct(x.m4)})`).join(', ')}.`, cards: TOP.filter(a => a.impacto_eur > 0 && a.estado === 'abierta') }; }
-  if (/poco a poco|tendencia|lento|gradual/.test(s)) { const c = TOP.filter(a => a.tipo_alerta === 'cambio_tendencia'); return { txt: `${c.length} restaurantes pierden ventas poco a poco (cambio de tendencia) entre las alertas prioritarias. Son las más difíciles de ver a ojo:`, cards: c.slice(0, 4) }; }
-  if (/semana|resum|jefe|informe/.test(s)) return { txt: textoInforme(), cards: [], copiar: textoInforme() };
-  if (/simula|esperar|no hacemos/.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
+  if (/mejora|sube|subida|positiv|crece|melhor|miglior|improv|better|rising|grow/.test(s)) { const r = D.rest.slice().sort((a, b) => (b.m4 ?? 0) - (a.m4 ?? 0)).slice(0, 3); return { txt: `Los que más mejoran en 4 semanas: ${r.map(x => `${x.n} (${pct(x.m4)})`).join(', ')}.`, cards: TOP.filter(a => a.impacto_eur > 0 && a.estado === 'abierta') }; }
+  if (/poco a poco|pouco a pouco|tendencia|tendenza|lento|gradual|slow|little by little|trend/.test(s)) { const c = TOP.filter(a => a.tipo_alerta === 'cambio_tendencia'); return { txt: `${c.length} restaurantes pierden ventas poco a poco (cambio de tendencia) entre las alertas prioritarias. Son las más difíciles de ver a ojo:`, cards: c.slice(0, 4) }; }
+  if (/semana|resum|jefe|informe|chefe|relatorio|settimana|riassum|capo|rapporto|week|summar|boss|report/.test(s)) return { txt: textoInforme(), cards: [], copiar: textoInforme() };
+  if (/simula|esperar|no hacemos|aspett|wait|do nothing|nao fizermos|non facciamo/.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
   return { txt: 'Puedo responder sobre alertas, restaurantes, regiones, canales o la red completa. Prueba con una de estas:', cards: [], sug: true };
 }
 
@@ -428,7 +431,7 @@ SRV.listo = /^https?:$/.test(location.protocol)
   ? fetch('/api/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => { SRV.on = !!j.servidor; SRV.ia = !!j.ia; }).catch(() => { })
   : Promise.resolve();
 async function api(ruta, datos) {
-  const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+  const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...datos, idioma: IDI }) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -583,7 +586,7 @@ function activarPanel(root, a, cb = {}) {
     if (!SRV.on) return aviso('Gracias: Vigía usará tu valoración para afinar.');
     guardarValor(a, b.dataset.val).then(ok => ok ? aviso('Valoración guardada. Gracias: servirá para afinar Vigía.') : aviso('No se pudo guardar la valoración en el servidor.', null, 'cerrar'));
   });
-  const preguntaP = async (q, libre) => { const box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; const [R] = await Promise.all([(libre && !SRV.ia ? Promise.resolve({ txt: `Para responder preguntas libres hace falta la IA conectada (vigia servir con una clave configurada). Mientras, esto es lo que Vigía sabe de esta alerta:\n\n${a.explicacion}`, cards: [] }) : responderIA(q, a)), esperar(MOV ? 450 : 0)]); { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span></div>`; box.dataset.origen = R.ia ? 'ia' : 'navegador'; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; } };
+  const preguntaP = async (q, libre) => { const box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; const [R] = await Promise.all([(libre && !SRV.ia ? Promise.resolve({ txt: `Para responder preguntas libres hace falta la IA conectada (vigia servir con una clave configurada). Mientras, esto es lo que Vigía sabe de esta alerta:\n\n${a.explicacion}`, cards: [] }) : responderIA(q, a)), esperar(MOV ? 450 : 0)]); { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span></div>`; box.dataset.origen = R.ia ? 'ia' : 'navegador'; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(tr(R.copiar)); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; } };
   $$('[data-pq]', root).forEach(b => b.onclick = () => preguntaP(b.dataset.pq));
   const fq = $('[data-pqf]', root); if (fq) fq.onsubmit = ev => { ev.preventDefault(); const q = $('input', fq).value.trim(); if (q) preguntaP(q, true); };
   const fr = $('[data-replan]', root);
@@ -657,7 +660,7 @@ function montarBot(o = {}) {
           + (R.copiar ? `<button class="chip-b bm-cop">${ic('copiar', 13)} Copiar</button>` : '') + (R.sug ? `<span class="bm-cards">${SUG.map(x => `<button class="chip-b" data-s2="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '') + `<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span>`);
         $$('[data-a]', m).forEach(b => b.onclick = () => { o.abrir && o.abrir(b.dataset.a); });
         $$('[data-s2]', m).forEach(b => b.onclick = () => preguntar(b.dataset.s2));
-        const cp = $('.bm-cop', m); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado'); } catch (e) { aviso('No se pudo copiar desde aquí', null, 'cerrar'); } };
+        const cp = $('.bm-cop', m); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(tr(R.copiar)); aviso('Copiado'); } catch (e) { aviso('No se pudo copiar desde aquí', null, 'cerrar'); } };
         msgs.scrollTop = 1e6;
       };
       if (!MOV) { el.textContent = R.txt; return fin(); }
@@ -678,17 +681,33 @@ function montarBot(o = {}) {
 const K = { vel: 0, tema: 'claro', sonido: false, dia: D.hoy, iv: null, verFiltros: false, paso: 0, vista: 'inicio', clave: 'vigia', alCambiar: () => { }, alPesos: () => { } };
 function kitCargar(clave, temaDef = 'claro') {
   K.clave = clave; K.tema = temaDef;
-  try { const g = JSON.parse(localStorage.getItem(clave) || '{}'); if (g.tema) K.tema = g.tema; if (g.sonido) E.sonido = true; } catch (e) { }
+  let idi = 'es';
+  try { const g = JSON.parse(localStorage.getItem(clave) || '{}'); if (g.tema) K.tema = g.tema; if (g.sonido) E.sonido = true; if (g.idioma) idi = g.idioma; } catch (e) { }
   document.documentElement.dataset.tema = K.tema;
+  fijarIdioma(idi, false); i18nObservar();
 }
-const kitGuardar = () => { try { localStorage.setItem(K.clave, JSON.stringify({ tema: K.tema, sonido: E.sonido })); } catch (e) { } };
+const kitGuardar = () => { try { localStorage.setItem(K.clave, JSON.stringify({ tema: K.tema, sonido: E.sonido, idioma: IDI })); } catch (e) { } };
+/* Cambia el idioma: meses y días, textos de las alertas (vienen traducidos desde Python) y, si se pide, repinta */
+function fijarIdioma(l, repintar = true) {
+  IDI = FECHAS_I18N[l] ? l : 'es'; const f = FECHAS_I18N[IDI];
+  MES.splice(0, 12, ...f.mes); MESL.splice(0, 12, ...f.mesl); DSEM.splice(0, 7, ...f.dsem);
+  D.top.forEach(a => {
+    if (!a._es) a._es = { titulo: a.titulo, explicacion: a.explicacion, recomendacion: a.recomendacion };
+    for (const c of ['titulo', 'explicacion', 'recomendacion']) a[c] = IDI === 'es' ? a._es[c] : (a[c + '_' + IDI] || a._es[c]);
+  });
+  document.documentElement.lang = IDI;
+  if (!repintar) return;
+  kitGuardar(); i18nRetraducir();
+  if ($('#lateral.on')) cerrarAlerta();
+  montarRiel(); K.repintar && K.repintar();
+}
 function cambiarTema(t) { K.tema = t || (K.tema === 'oscuro' ? 'claro' : 'oscuro'); kitGuardar(); vt(() => { document.documentElement.dataset.tema = K.tema; K.alCambiar('tema'); }); }
 const varCSS = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
 const coloresConfeti = () => ['--ac', '--baja', '--sube', '--c4', '--c5'].map(varCSS).filter(Boolean);
 const pendientes = () => ABIERTAS.filter(a => !E.hechas.has(a.alerta_id));
 const altas = () => ABIERTAS.filter(a => scoreDe(a) >= 60).length;
 const partes = a => { const i = a.titulo.indexOf(': '); return i < 0 ? [a.restaurante, a.titulo] : [a.titulo.slice(0, i), a.titulo.slice(i + 2)]; };
-const resumenCorto = a => { const m = /(cae|sube) ([\d.,]+ %)/.exec(a.titulo); return m ? `${m[1]} ${m[2]}` : pct(a.desviacion_pct); };
+const resumenCorto = a => { const p = a.desviacion_actual_pct ?? a.desviacion_pct; return p == null ? pct(a.desviacion_pct) : `${a.direccion === 'caída' ? 'cae' : 'sube'} ${pct(Math.abs(p))}`; };
 const fraseIA = a => (a.explicacion || '').split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.');
 const KPIS = () => [
   { k: 'alertas', n: ABIERTAS.length, fmt: '', txt: 'alertas abiertas', sub: `${altas()} de prioridad alta`, ic: 'alertas' },
@@ -755,9 +774,42 @@ function cerrarAlerta() {
 }
 
 /* ---------- rebobinar: controla un mapa (y lo que quiera el estilo) día a día */
+/* Calendario propio (el del navegador no se integra con el estilo): mes a mes, lunes primero, solo días con datos.
+   Se abre sobre el botón de la fecha; Esc o un clic fuera lo cierran; las flechas mueven el día. */
+function calendario(host, boton, o) {
+  if (!host.hidden) return cerrarCal();
+  let vis = dt(o.dia); vis = new Date(Date.UTC(vis.getUTCFullYear(), vis.getUTCMonth(), 1));
+  const idx = d => Math.round((d - F0) / 864e5), dMin = dt(o.min), dMax = dt(o.max);
+  const pintar = foco => {
+    const y = vis.getUTCFullYear(), mm = vis.getUTCMonth(), n = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate(), pre = (vis.getUTCDay() + 6) % 7;
+    const ant = new Date(Date.UTC(y, mm, 0)) >= dMin, sig = new Date(Date.UTC(y, mm + 1, 1)) <= dMax;
+    let dias = '<span></span>'.repeat(pre);
+    for (let d = 1; d <= n; d++) {
+      const i = idx(Date.UTC(y, mm, d)), fuera = i < o.min || i > o.max;
+      dias += `<button type="button" class="${i === o.dia ? 'on ' : ''}${i === D.hoy ? 'hoy' : ''}" data-cd="${i}" ${fuera ? 'disabled' : ''} tabindex="${i === (foco ?? o.dia) ? 0 : -1}" aria-label="${d} ${MESL[mm]} ${y}"${i === o.dia ? ' aria-current="date"' : ''}>${d}</button>`;
+    }
+    host.innerHTML = `<div class="cal-cab"><button type="button" class="cal-nav" data-cm="-1" aria-label="Mes anterior" ${ant ? '' : 'disabled'}>${ic('izq', 15, 2.4)}</button><b>${MESL[mm]} ${y}</b><button type="button" class="cal-nav" data-cm="1" aria-label="Mes siguiente" ${sig ? '' : 'disabled'}>${ic('dcha', 15, 2.4)}</button></div>
+      <div class="cal-sem" aria-hidden="true">${FECHAS_I18N[IDI].ini.map(x => `<span>${x}</span>`).join('')}</div><div class="cal-dias">${dias}</div>
+      <div class="cal-pie"><button type="button" class="chip-b" data-cd="${o.max}">Hoy</button></div>`;
+    $$('[data-cm]', host).forEach(b => b.onclick = ev => { ev.stopPropagation(); vis = new Date(Date.UTC(y, mm + +b.dataset.cm, 1)); pintar(); });
+    $$('[data-cd]', host).forEach(b => b.onclick = ev => { ev.stopPropagation(); o.alElegir(+b.dataset.cd); o.dia = +b.dataset.cd; cerrarCal(); });
+    if (foco != null) { const f = $(`[data-cd="${foco}"]:not(.chip-b)`, host); f && f.focus(); }
+  };
+  const tecla = ev => {
+    if (ev.key === 'Escape') { ev.stopPropagation(); cerrarCal(); boton.focus(); return; }
+    const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key], b = ev.target.closest('[data-cd]');
+    if (!paso || !b) return; ev.preventDefault();
+    const i = Math.max(o.min, Math.min(o.max, +b.dataset.cd + paso)), d = dt(i);
+    if (d.getUTCMonth() !== vis.getUTCMonth()) vis = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    pintar(i);
+  };
+  const fuera = ev => { if (!host.contains(ev.target) && ev.target !== boton) cerrarCal(); };
+  function cerrarCal() { host.hidden = true; host.innerHTML = ''; boton.setAttribute('aria-expanded', 'false'); host.removeEventListener('keydown', tecla); document.removeEventListener('click', fuera); }
+  host.hidden = false; boton.setAttribute('aria-expanded', 'true'); pintar(o.dia);
+  host.addEventListener('keydown', tecla); setTimeout(() => document.addEventListener('click', fuera));
+}
 /* días por segundo: ×1 = 4, ×2 = 8, ×4 = 16 */
 const VELOCIDADES = [['×1', 250], ['×2', 125], ['×4', 62]];
-const isoDe = i => dt(i).toISOString().slice(0, 10);
 function rebobinador(o) {
   const dMin = D.semA[0];
   const fijar = dia => {
@@ -770,8 +822,7 @@ function rebobinador(o) {
   const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); arrancar(); };
   const velocidad = () => { K.vel = (K.vel + 1) % VELOCIDADES.length; if (K.iv) arrancar(); return VELOCIDADES[K.vel][0]; };
   const mover = n => { parar(); fijar(Math.max(dMin, Math.min(D.hoy, K.dia + n))); };
-  const irA = iso => { const [y, mm, dd] = iso.split('-').map(Number); if (!y) return; mover(Math.round((Date.UTC(y, mm - 1, dd) - F0) / 864e5) - K.dia); };
-  return { fijar, play, parar, velocidad, mover, irA, dMin };
+  return { fijar, play, parar, velocidad, mover, dMin };
 }
 const porMarca = () => ['BK', 'PLK', 'TH'].map(k => { const rs = D.rest.filter(r => r.m === k); return { k, n: MARCA_N[k], locales: rs.length, v: media(rs.map(r => r.m4)), ab: ABIERTAS.filter(a => a.marca === MARCA_N[k]).length }; });
 
@@ -799,7 +850,7 @@ function hoverBarras(host) {
 function prefsHTML(fila) {
   return [fila('Tema oscuro', 'Para salas con poca luz', `<button class="sw" role="switch" aria-checked="${K.tema === 'oscuro'}" data-sw="tema" aria-label="Tema oscuro"></button>`),
   fila('Sonido al completar', 'Un tono suave al asignar o terminar', `<button class="sw" role="switch" aria-checked="${E.sonido}" data-sw="sonido" aria-label="Sonido"></button>`),
-  fila('Idioma', 'En la demo, los textos de alertas están en español', `<select class="sel" aria-label="Idioma"><option>Español</option><option>Português</option><option>Italiano</option><option>English</option></select>`),
+  fila('Idioma', 'Interfaz, alertas y asistente', `<span class="idiomas" role="radiogroup" aria-label="Idioma">${IDIOMAS.map(([k, n]) => `<button type="button" role="radio" data-idi="${k}" aria-checked="${IDI === k}" lang="${k}">${n}</button>`).join('')}</span>`),
   fila('Pesos de la prioridad', `€ ${E.w.wi} · severidad ${E.w.ws} · duración ${E.w.wp}`, `<button class="btn" data-pesos-def>Restablecer</button>`)].join('');
 }
 const GUIA = [
@@ -812,6 +863,7 @@ const GUIA = [
   ['Atajos', '/ abre el asistente · Esc cierra paneles.']];
 function conectarPrefs(root, rehacer) {
   $$('[data-sw]', root).forEach(b => b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', on); if (b.dataset.sw === 'tema') cambiarTema(on ? 'oscuro' : 'claro'); else { E.sonido = on; sonido(); kitGuardar(); } });
+  $$('[data-idi]', root).forEach(b => b.onclick = () => { if (b.dataset.idi === IDI) return; $$('[data-idi]', root).forEach(x => x.setAttribute('aria-checked', x === b)); fijarIdioma(b.dataset.idi); });
   const p = $('[data-pesos-def]', root); if (p) p.onclick = () => { E.w = { wi: 50, ws: 30, wp: 20 }; aviso('Pesos restablecidos'); rehacer && rehacer(); };
 }
 
@@ -842,6 +894,7 @@ function montarApp(o) {
   $('#velo') && ($('#velo').onclick = () => cerrarAlerta());
   addEventListener('keydown', ev => { if (ev.key === 'Escape') cerrarAlerta(); });
   addEventListener('hashchange', ir);
+  K.repintar = ir;
   o.antes && o.antes();
   ir();
   return ir;
@@ -1077,7 +1130,7 @@ function vRed(m) {
           <button type="button" class="paso" id="rb-ant" aria-label="Día anterior (con Mayús, semana anterior)" title="Día anterior · Mayús: semana">${ic('izq', 16, 2.4)}</button>
           <label class="oculto" for="rb">Día que se muestra</label><input type="range" id="rb" min="${D.semA[0]}" max="${D.hoy}" value="${K.dia}">
           <button type="button" class="paso" id="rb-sig" aria-label="Día siguiente (con Mayús, semana siguiente)" title="Día siguiente · Mayús: semana">${ic('dcha', 16, 2.4)}</button>
-          <span class="rb-fecha"><button type="button" class="fecha num" id="rb-f" aria-label="Elegir una fecha" title="Elegir una fecha"></button><input type="date" id="rb-d" tabindex="-1" aria-hidden="true" min="${isoDe(D.semA[0])}" max="${isoDe(D.hoy)}"></span>
+          <span class="rb-fecha"><button type="button" class="fecha num" id="rb-f" aria-label="Elegir una fecha" title="Elegir una fecha" aria-haspopup="dialog" aria-expanded="false"></button><div class="cal" id="rb-cal" role="dialog" aria-label="Elegir una fecha" hidden></div></span>
           <button type="button" class="hoy" id="rb-hoy">Hoy</button></div><span class="asa" aria-hidden="true"></span></section>
       <div class="pila">
         <section class="ventana"><h2 class="h2">Por marca</h2><p class="sub">Ventas de las últimas 4 semanas frente a lo habitual</p><div class="marcas">${porMarca().map(x => gauge({ n: pct(x.v), fmt: 'texto', sinContar: true, cls: x.v < 0 ? 'baja-tx' : 'sube-tx', txt: x.n, sub: `${x.locales} locales · ${x.ab ? x.ab + (x.ab === 1 ? ' abierta' : ' abiertas') : 'sin alertas'}`, f: 1, col: 'url(#gEsc)', marca: (x.v + 5) / 10, ext: ['−5', '+5'], peq: true })).join('')}</div></section>
@@ -1106,8 +1159,7 @@ function vRed(m) {
   $('#rb-vel', m).onclick = ev => { ev.currentTarget.textContent = REB.velocidad(); };
   $('#rb-ant', m).onclick = ev => REB.mover(ev.shiftKey ? -7 : -1);
   $('#rb-sig', m).onclick = ev => REB.mover(ev.shiftKey ? 7 : 1);
-  $('#rb-f', m).onclick = () => { const d = $('#rb-d', m); d.value = isoDe(K.dia); try { d.showPicker(); } catch (e) { d.focus(); d.click(); } };
-  $('#rb-d', m).onchange = ev => REB.irA(ev.target.value);
+  $('#rb-f', m).onclick = ev => { ev.stopPropagation(); calendario($('#rb-cal', m), $('#rb-f', m), { dia: K.dia, min: D.semA[0], max: D.hoy, alElegir: d => REB.mover(d - K.dia) }); };
   $('#rb', m).onkeydown = ev => { if (ev.shiftKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); REB.mover(ev.key === 'ArrowLeft' ? -7 : 7); } };
   $('#rb-hoy', m).onclick = () => { REB.parar(); REB.fijar(D.hoy); };
   REB.fijar(K.dia);
