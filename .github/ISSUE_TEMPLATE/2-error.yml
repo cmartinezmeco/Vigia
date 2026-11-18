@@ -1,0 +1,43 @@
+name: Error
+description: Algo falla o da un resultado que no tiene sentido
+title: "[error] "
+labels: ["error"]
+body:
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: Qué pasa
+      placeholder: "vigia ejecutar falla con KeyError: 'canal' al cargar los datos de RBE."
+    validations:
+      required: true
+  - type: textarea
+    id: reproducir
+    attributes:
+      label: Cómo reproducirlo
+      description: Comando, configuración y datos usados.
+      value: |
+        1. `vigia -c config/... ejecutar`
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué debería pasar
+    validations:
+      required: true
+  - type: textarea
+    id: traza
+    attributes:
+      label: Traza o captura
+      description: Sin datos reales de RBE (nombres de restaurante, importes) si la issue es visible fuera del equipo.
+      render: shell
+  - type: dropdown
+    id: bloquea
+    attributes:
+      label: ¿Bloquea la demo?
+      options:
+        - Sí
+        - No
+    validations:
+      required: true

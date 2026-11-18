@@ -1,0 +1,34 @@
+# Estado del equipo
+
+Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
+
+## Ahora
+- 2026-11-18: prototipo Vigía funcionando sobre datos sintéticos (F1 por evento 0,76; detalle en `docs/INFORME_TECNICO.md`). Plantillas de PR e issues listas.
+- Esperando los datos de RBE (llegan en la plataforma el 25/11).
+
+## En curso
+| Qué | Quién | Issue / rama |
+|---|---|---|
+| | | |
+
+## Decisiones
+- 2026-11-18: desarrollo en GitHub; el viernes 27 se sube el código al GitLab de la plataforma.
+- 2026-11-18: commits y títulos de PR en Conventional Commits en español; PR a `main` con plantilla y 1 aprobación; ramas `tipo/descripcion-breve`.
+- 2026-11-18: sin reparto fijo de áreas; cada uno coge la issue que le toca a quien esté libre.
+
+## Pendiente
+- Recibir los datos de RBE y escribir `config/rbe.yaml` (guía en `docs/DATOS_REALES.md`).
+- Saber qué servicio de IA generativa da la plataforma (claves en el canal general de Teams) y conectarlo en `genai.py`.
+- Comprobar si el pipeline corre en Databricks o hay que adaptarlo a notebooks.
+- Pasar el código a GitLab antes del viernes 27 a las 10:00.
+
+## Dudas para los mentores (día 25)
+- Granularidad final de los datos (ticket o agregado, tramo horario) e histórico disponible.
+- ¿Hay etiquetas de anomalías? ¿Marcan el día o el episodio completo? ¿Cómo se calcula el F1 del jurado?
+- Calendario: festivos, campañas, eventos locales; ¿por país o por provincia?
+- Aperturas, cierres y reformas de restaurantes en el periodo.
+- Qué variables podemos usar y qué está anonimizado.
+
+## Errores a evitar
+- Subir datos de RBE o salidas generadas con ellos (`data/rbe/` está en `.gitignore`; las capturas también cuentan).
+- Dar una cifra en el pitch que no salga de una ejecución.
