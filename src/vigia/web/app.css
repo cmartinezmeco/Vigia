@@ -782,3 +782,14 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .p-pide button[disabled]{opacity:.6;cursor:progress}
 .p-plan.pensando{opacity:.45;transition:opacity .2s}
 @media (max-width:560px){.p-pide{flex-direction:column}}
+
+/* ---------- selector de idioma (Ajustes) */
+.idiomas{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:rgb(var(--ac-rgb) / .07);border:1px solid var(--cr-b, var(--ln))}
+.idiomas button{border:0;border-radius:999px;padding:7px 13px;background:transparent;color:var(--tx2);font:600 13px var(--f-ui);cursor:pointer;transition:background-color .2s,color .2s,box-shadow .2s}
+@media (hover:hover) and (pointer:fine){.idiomas button:not([aria-checked=true]):hover{color:var(--tx);background:rgb(var(--ac-rgb) / .08)}}
+.idiomas button[aria-checked=true]{background:var(--pri-bg);color:#fff;box-shadow:var(--sh-ac)}
+.idiomas button:focus-visible{outline:2px solid var(--foco, var(--ac));outline-offset:2px}
+.interr:has(.idiomas){flex-wrap:wrap}
+.interr:has(.idiomas)>span:first-child{flex:1 1 100%}
+.interr .idiomas{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr)}
+@media (max-width:420px){.interr .idiomas button{padding:7px 4px;font-size:12px}}

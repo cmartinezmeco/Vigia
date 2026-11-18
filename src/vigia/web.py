@@ -278,7 +278,8 @@ def construir_html(res: Resultado) -> str:
         for familia, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2")))
     css = (WEB / "app.css").read_text(encoding="utf-8").replace("/*__FUENTE__*/", fuentes)
     return (html.replace("/*__CSS__*/", css)
-                .replace("/*__JS__*/", (WEB / "app.js").read_text(encoding="utf-8").replace("</script", "<\\/script"))
+                .replace("/*__JS__*/", "\n".join((WEB / f).read_text(encoding="utf-8") for f in ("i18n.js", "app.js"))
+                         .replace("</script", "<\\/script"))
                 .replace("/*__DATOS__*/null", carga))
 
 
