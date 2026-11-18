@@ -914,11 +914,12 @@ const rehacer = fn => { const m = $('#vista'); m.classList.remove('vista-entra')
 
 /* ---------- riel de secciones: se monta una vez y solo cambia de estado, para que el indicador se deslice */
 function montarRiel() {
-  $('#riel').innerHTML = `<a class="logo" href="#inicio" aria-label="Vigía · Hoy">${ic('pulso', 20, 2.6)}</a>
+  $('#riel').innerHTML = `<a class="logo" href="#inicio" aria-label="Vigía · Hoy"><span class="logo-svg" data-sin-traducir></span></a>
     <div class="grupo"><i class="ind" aria-hidden="true"></i>${VISTAS.map(([k, n, i]) => `<a href="#${k}" data-v="${k}"><span class="ic">${ic(i, 20, 2)}</span><span class="t">${n}</span><span class="n" hidden></span></a>`).join('')}</div>
     <span class="sep"></span>
     <button type="button" class="ib" id="b-tema"><span class="ic"></span><span class="t"></span></button>
     <a href="#ajustes" class="ib" data-v="ajustes"><span class="ic">${ic('ajustes', 19)}</span><span class="t">Ajustes y ayuda</span></a>`;
+  $('#riel .logo-svg').appendChild(LOGO.fijo());
   $('#b-tema').onclick = () => cambiarTema();
   actualizarRiel();
 }
@@ -1204,6 +1205,131 @@ PANEL.abrir = () => {
   let pend = false; sc.addEventListener('scroll', () => { if (pend) return; pend = true; requestAnimationFrame(() => { ind.style.setProperty('--prog', (sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)).toFixed(3)); pend = false; }); }, { passive: true });
 };
 
+/* ---------- logo: el catalejo en 3D (prototipos/logo/catalejo-clasico.html)
+   Tramos cilíndricos y cónicos vistos en perspectiva, así que gira de verdad sin aplastarse. Se pinta en función
+   del tiempo: LOGO.pintar(svg, t). En reposo (t = 0) es el logo fijo del riel y del favicon; al abrir la app corre
+   una vez: gira hacia nosotros, nos acercamos al ocular y su aro se convierte en el visor con la línea de ventas. */
+const LOGO = (() => {
+  const W = 40, C = 20, D = 45, S = 1.95, L = 14.6, R_VISOR = 11.5, N = 56, BL = '#fff', TR = 1.5, FIN = 7.2;
+  const TRAMOS = [
+    { k: 'ocular', x0: 0, x1: 2.3, r0: .95, r1: .95 },
+    { k: 'tubo1', x0: 2.3, x1: 7.4, r0: 1.45, r1: 1.45, juntas: [4.9] },
+    { k: 'anillo', x0: 7.4, x1: 8.3, r0: 1.95, r1: 1.95, macizo: true },
+    { k: 'tubo2', x0: 8.3, x1: L, r0: 2.1, r1: 2.85, juntas: [11.3], lente: true }];
+  const sum = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], res = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => mul(a, 1 / Math.hypot(...a));
+  const lerp = (a, b, t) => a + (b - a) * t, lerpV = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
+  const slerp = (a, b, t) => { const om = Math.acos(Math.min(1, Math.max(-1, dot(a, b)))); if (om < 1e-4) return lerpV(a, b, t); const s = Math.sin(om); return sum(mul(a, Math.sin((1 - t) * om) / s), mul(b, Math.sin(t * om) / s)); };
+  const tramo = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const suave = x => x * x * (3 - 2 * x), io3 = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, sale = x => 1 - Math.pow(1 - x, 3);
+  const CAM = [0, 0, D], proy = p => { const k = D / (D - p[2]); return [C + S * p[0] * k, C + S * p[1] * k]; };
+  const base = d => { const u = norm(cruz(d, Math.abs(d[2]) > .9 ? [0, 1, 0] : [0, 0, 1])); return [u, cruz(d, u)]; };
+  const circulo = (c, r, u, v) => Array.from({ length: N }, (_, i) => { const a = i / N * 2 * Math.PI; return sum(c, sum(mul(u, r * Math.cos(a)), mul(v, r * Math.sin(a)))); });
+  function envolvente(pts) {
+    pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), inf = [], sup = [];
+    for (const p of pts) { while (inf.length > 1 && x(inf[inf.length - 2], inf[inf.length - 1], p) <= 0) inf.pop(); inf.push(p); }
+    for (const p of pts.slice().reverse()) { while (sup.length > 1 && x(sup[sup.length - 2], sup[sup.length - 1], p) <= 0) sup.pop(); sup.push(p); }
+    return inf.slice(0, -1).concat(sup.slice(0, -1));
+  }
+  const ruta = (pts, cerrar = true) => pts.length ? 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + (cerrar ? 'Z' : '') : '';
+  const mira = (p, n) => dot(n, res(CAM, p)) > 0;
+  const rd = g => g * Math.PI / 180;
+  const D0 = norm([Math.cos(rd(-34)) * .93, Math.sin(rd(-34)) * .93, .37]), D1 = [0, 0, -1];
+  const CENTRO0 = [-.35, .55, 0], CENTRO1 = [0, 0, -L / 2], Z_FINAL = D - D * .95 * S / R_VISOR, Z_GIRO = 26;
+  const SERIE = 'M5.6 14.6l2.4-1 2 .9 2-5.6 2 4.2 2-1.1 2.4.9';
+  const estrella = (x, y, r) => `<path fill="${BL}" d="M${x} ${y - r}l${r * .32} ${r * .68} ${r * .68} ${r * .32}-${r * .68} ${r * .32}-${r * .32} ${r * .68}-${r * .32}-${r * .68}-${r * .68}-${r * .32} ${r * .68}-${r * .32}z"/>`;
+  let n = 0;
+  function nuevo(radio = 0) {
+    const uid = 'lg' + (n++), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', `0 0 ${W} ${W}`); s.setAttribute('aria-hidden', 'true'); s.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    s.dataset.uid = uid;
+    s.innerHTML = `<defs><linearGradient id="f${uid}" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#5B3BFF"/><stop offset=".38" stop-color="#A63BFF"/><stop offset=".72" stop-color="#FF4F87"/><stop offset="1" stop-color="#FF9A5C"/></linearGradient>
+      <radialGradient id="cr${uid}" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#C9B8FF" stop-opacity=".35"/><stop offset="1" stop-color="#6E3BF5" stop-opacity=".55"/></radialGradient>
+      <clipPath id="v${uid}" class="recorte"></clipPath></defs><rect width="${W}" height="${W}" rx="${radio}" fill="url(#f${uid})"/><g class="escena"></g>`;
+    return s;
+  }
+  function pintar(svg, t) {
+    const uid = svg.dataset.uid, fondo = `url(#f${uid})`;
+    const g = io3(tramo(t, .8, 3.3)), a = io3(tramo(t, 3.2, 4.8));
+    const d = norm(slerp(D0, D1, g)), E = sum(sum(lerpV(CENTRO0, CENTRO1, g), mul(d, -L / 2)), [0, 0, Z_GIRO * g + (Z_FINAL - Z_GIRO) * a]);
+    const [u, v] = base(d), otros = 1 - suave(tramo(t, 3.9, 4.6));
+    const piezas = TRAMOS.map(s => { const c0 = sum(E, mul(d, s.x0)), c1 = sum(E, mul(d, s.x1)); return { s, c0, c1, k0: circulo(c0, s.r0, u, v), k1: circulo(c1, s.r1, u, v), z: (c0[2] + c1[2]) / 2 }; }).sort((p, q) => p.z - q.z);
+    const capas = []; let ojo = null;
+    for (const { s, c0, c1, k0, k1 } of piezas) {
+      const esOcular = s.k === 'ocular';
+      let h = `<path d="${ruta(envolvente(k0.concat(k1).map(proy)))}" fill="${s.macizo ? BL : fondo}" stroke="${BL}" stroke-width="${TR}" stroke-linejoin="round"/>`;
+      (s.juntas || []).forEach(x => {
+        const c = sum(E, mul(d, x)), r = lerp(s.r0, s.r1, (x - s.x0) / (s.x1 - s.x0)), arcos = []; let arco = [];
+        for (let i = 0; i <= N; i++) { const an = i / N * 2 * Math.PI, w = sum(mul(u, Math.cos(an)), mul(v, Math.sin(an))), q = sum(c, mul(w, r)); if (dot(w, res(CAM, q)) > 0) arco.push(proy(q)); else if (arco.length) { arcos.push(arco); arco = []; } }
+        if (arco.length) arcos.push(arco);
+        arcos.forEach(ar => h += `<path d="${ruta(ar, false)}" fill="none" stroke="${BL}" stroke-width="${TR * .7}" stroke-linecap="round" opacity=".6"/>`);
+      });
+      if (!esOcular && mira(c1, d)) {
+        h += `<path d="${ruta(k1.map(proy))}" fill="${s.lente ? `url(#cr${uid})` : fondo}" stroke="${BL}" stroke-width="${TR}"/>`;
+        if (s.lente) { const q = proy(sum(c1, sum(mul(u, -.42 * s.r1), mul(v, -.42 * s.r1)))); h += `<circle cx="${q[0].toFixed(2)}" cy="${q[1].toFixed(2)}" r=".55" fill="${BL}" opacity=".9"/>`; }
+      }
+      if (!esOcular && mira(c0, mul(d, -1))) h += `<path d="${ruta(k0.map(proy))}" fill="${fondo}" stroke="${BL}" stroke-width="${TR}"/>`;
+      if (esOcular && mira(c0, mul(d, -1))) ojo = { pts: k0.map(proy), c: proy(c0) };
+      capas.push(`<g opacity="${(esOcular ? 1 : otros).toFixed(3)}">${h}</g>`);
+    }
+    let visor = '';
+    if (ojo) {
+      capas.push(`<path d="${ruta(ojo.pts)}" fill="${fondo}" stroke="${BL}" stroke-width="${lerp(TR, 2.2 * R_VISOR / 8.8, suave(tramo(t, 3.6, 4.8))).toFixed(2)}"/>`);
+      const vis = suave(tramo(t, 4.35, 4.8));
+      if (vis > 0) {
+        const k = Math.max(...ojo.pts.map(q => Math.hypot(q[0] - ojo.c[0], q[1] - ojo.c[1]))) / 8.8, linea = 1 - suave(tramo(t, 4.8, 5.9));
+        const ePico = t < 5.85 ? 0 : t < 6.05 ? lerp(.3, 1.5, sale(tramo(t, 5.85, 6.05))) : lerp(1.5, 1, suave(tramo(t, 6.05, 6.35)));
+        const aro = tramo(t, 6.05, 7), oAro = t < 6.05 ? 0 : aro < .15 ? aro / .15 * .9 : .9 * (1 - (aro - .15) / .85);
+        svg.querySelector('.recorte').innerHTML = `<path d="${ruta(ojo.pts)}"/>`;
+        visor = `<g clip-path="url(#v${uid})" opacity="${vis.toFixed(3)}"><g transform="translate(${ojo.c[0].toFixed(2)} ${ojo.c[1].toFixed(2)}) scale(${k.toFixed(4)}) translate(-12 -12)" fill="none" stroke="${BL}" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="7.2" stroke-width=".9" opacity=".35"/><path stroke-width="1.4" d="M12 3.2v1.7M12 19.1v1.7M3.2 12h1.7M19.1 12h1.7"/>
+          <path d="${SERIE}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${linea.toFixed(3)}" stroke-width="1.7"/>
+          ${ePico ? `<circle cx="12" cy="8.9" r="${(1.15 * ePico).toFixed(3)}" fill="${BL}" stroke="none"/>` : ''}
+          ${oAro > 0 ? `<circle cx="12" cy="8.9" r="${(2 * lerp(.5, 1.9, sale(aro))).toFixed(3)}" stroke-width="1.1" opacity="${oAro.toFixed(3)}"/>` : ''}</g></g>`;
+      }
+    }
+    const est = 1 - suave(tramo(t, .8, 1.3));
+    svg.querySelector('.escena').innerHTML = capas.join('') + visor + (est > 0 ? `<g opacity="${est.toFixed(3)}">${estrella(33.4, 6.6, 2.6)}</g>` : '');
+    return svg;
+  }
+  /* el logo fijo: se calcula una vez y se reutiliza */
+  let fijoHTML = null;
+  const fijo = () => { if (!fijoHTML) fijoHTML = pintar(nuevo(), 0).innerHTML; const s = nuevo(); s.innerHTML = fijoHTML.replaceAll(/lg\d+/g, s.dataset.uid); return s; };
+  /* favicon: el mismo logo, con las esquinas redondeadas */
+  function favicon() {
+    const s = pintar(nuevo(12), 0), l = document.createElement('link');
+    l.rel = 'icon'; l.type = 'image/svg+xml'; l.href = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(s));
+    document.head.appendChild(l);
+  }
+  return { nuevo, pintar, fijo, favicon, FIN };
+})();
+
+/* ---------- arranque animado: la primera vez en cada sesión, el logo corre una vez antes de la portada.
+   Se salta con un clic, con «Saltar» o con Esc; con «reducir movimiento» no aparece. */
+function arranque() {
+  let visto = false; try { visto = sessionStorage.getItem('vigia-arranque') === '1'; sessionStorage.setItem('vigia-arranque', '1'); } catch (e) { }
+  if (visto || !MOV) return;
+  const capa = document.createElement('div'); capa.className = 'arranque'; capa.setAttribute('data-sin-traducir', '');
+  capa.innerHTML = `<div class="arr-marca"><span class="arr-logo"></span><b>Vigía</b></div><span class="arr-lema">${esc(tr('Radar de ventas'))}</span><button type="button" class="btn arr-saltar">${esc(tr('Saltar'))}</button>`;
+  document.body.appendChild(capa); document.body.classList.add('con-arranque');   /* debajo no se pinta ni se anima nada */
+  const svg = LOGO.nuevo(); $('.arr-logo', capa).appendChild(svg); LOGO.pintar(svg, 0);
+  let t0 = null, vivo = true;
+  const cerrar = () => {
+    if (!vivo) return; vivo = false; removeEventListener('keydown', tecla);
+    capa.classList.add('sale'); setTimeout(() => capa.remove(), 600);
+    document.body.classList.remove('con-arranque'); moverInd();
+    const m = $('#vista'); m.classList.remove('vista-entra'); void m.offsetWidth; m.classList.add('vista-entra');   /* la portada entra al irse el logo */
+  };
+  const tecla = ev => { if (ev.key === 'Escape') cerrar(); };
+  addEventListener('keydown', tecla);
+  capa.onclick = cerrar;
+  const paso = now => { if (!vivo) return; t0 = t0 ?? now; const t = Math.min(LOGO.FIN, (now - t0) / 1000); LOGO.pintar(svg, t); if (t < LOGO.FIN) requestAnimationFrame(paso); else setTimeout(cerrar, 500); };
+  requestAnimationFrame(paso);
+}
+
 /* ---------- arranque */
 const RUTAS = { inicio: () => vista(vInicio), alertas: () => vista(vAlertas), red: () => vista(vRed), tareas: () => vista(vTareas), ajustes: () => vista(vAjustes) };
 function vista(fn) { const m = $('#vista'); m.classList.remove('vista-entra'); void m.offsetWidth; m.classList.add('vista-entra'); fn(m); }
@@ -1215,7 +1341,7 @@ montarApp({
       <linearGradient id="gEsc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--baja)"/><stop offset=".5" style="stop-color:var(--neutro)"/><stop offset="1" style="stop-color:var(--sube)"/></linearGradient>
       <linearGradient id="gBajaH" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-baja2)"/><stop offset="1" style="stop-color:var(--g-baja1)"/></linearGradient>
       <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:#0F9A70"/><stop offset="1" style="stop-color:#38C6A0"/></linearGradient></defs></svg>`);
-    montarRiel(); pintarOrnamento(); pintarFiltros();
+    montarRiel(); pintarOrnamento(); pintarFiltros(); LOGO.favicon(); arranque();
     /* paralaje: la variable vive en el propio fondo (no en la raíz, que recalcularía toda la página) y se aplica una vez por fotograma */
     if (MOV) { const en = $('.entorno'); let x = 0, y = 0, pend = false; addEventListener('pointermove', ev => { x = ev.clientX / innerWidth - .5; y = ev.clientY / innerHeight - .5; if (pend) return; pend = true; requestAnimationFrame(() => { en.style.setProperty('--px', x.toFixed(3)); en.style.setProperty('--py', y.toFixed(3)); pend = false; }); }, { passive: true }); }
     document.addEventListener('click', ev => { if (K.verFiltros && !ev.target.closest('.ornamento')) verFiltros(false); });
