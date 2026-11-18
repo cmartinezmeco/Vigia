@@ -558,7 +558,7 @@ function montarBot(o = {}) {
       <div class="bot-sug"></div>
       <form class="bot-form"><label class="oculto" for="bot-in">Pregunta a Vigía</label><input id="bot-in" autocomplete="off" placeholder="${esc(o.placeholder || 'Pregunta o escribe para filtrar…')}"><button class="bot-env" aria-label="Enviar">${ic('enviar', 18)}</button></form>
     </section>
-    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-aro"></span>${iconoBot()}<span class="bot-aviso">${ABIERTAS.length}</span></button>`;
+    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-aro"></span>${iconoBot()}<span class="bot-aviso" hidden>${ABIERTAS.length}</span></button>`;
   document.body.appendChild(raiz);
   const btn = $('.bot-btn', raiz), panel = $('.bot-panel', raiz), msgs = $('.bot-msgs', raiz), inp = $('#bot-in', raiz), sug = $('.bot-sug', raiz);
   const pintarSug = () => { sug.innerHTML = SUG.slice(0, 4).map(x => `<button class="chip-b" data-s="${esc(x)}">${esc(x)}</button>`).join(''); $$('[data-s]', sug).forEach(b => b.onclick = () => preguntar(b.dataset.s)); };
@@ -957,13 +957,13 @@ function moverBaraja(paso) {
 }
 function irBaraja(k) { const N = GUIA_N(); if (k === K.paso) return; const adelante = (k - K.paso + N) % N; if (adelante === 1) return moverBaraja(1); if (adelante === N - 1) return moverBaraja(-1); K.paso = k; ordenarBaraja(); }
 
-/* ---------- Alertas: tarjetas de cristal; se busca y filtra desde la barra de abajo */
+/* ---------- Alertas: tarjetas de cristal; se busca y filtra desde el asistente */
 function vAlertas(m) {
   m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">Alertas</h1><p class="sub" id="al-n"></p></div>
       <div class="acc"><button type="button" class="btn" id="b-filt2">${ic('filtro', 16)} Filtros</button><button type="button" class="btn" id="b-buscar">${ic('lupa', 16)} Buscar</button></div></header>
     <div class="activos" id="activos"></div><div class="mosaico" id="mos"></div>`;
   $('#b-filt2', m).onclick = ev => { ev.stopPropagation(); verFiltros(!K.verFiltros); };
-  $('#b-buscar', m).onclick = () => $('#oq').focus();
+  $('#b-buscar', m).onclick = () => { const b = $('.bot-btn'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); };
   pintarMosaico(true);
 }
 function pintarMosaico(animar) {
