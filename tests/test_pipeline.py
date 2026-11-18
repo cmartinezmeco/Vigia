@@ -78,7 +78,7 @@ def test_no_hay_fuga_de_futuro(datos):
 def test_aplicacion_web_se_genera(resultado, tmp_path):
     ruta = report.generar_panel(resultado, tmp_path / "app.html")
     html = ruta.read_text(encoding="utf-8")
-    assert html.startswith("<!DOCTYPE html>") and '"alertas":[' in html
+    assert html.startswith("<!DOCTYPE html>") and '"top":[' in html
     for marcador in ("/*__DATOS__*/null", "/*__CSS__*/", "/*__JS__*/"):
         assert marcador not in html
 
