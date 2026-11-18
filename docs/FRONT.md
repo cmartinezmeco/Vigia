@@ -40,7 +40,6 @@ que aplica a una herramienta de trabajo (no a una landing):
 
 | Fuente | Qué se tomó |
 |---|---|
-| `frontend-design` (Anthropic) | Decidir paleta, tipografía y layout a partir del tema; un solo gesto memorable y el resto en silencio; evitar los looks por defecto (crema con serif, negro con verde ácido, tarjetas idénticas) |
 | `impeccable` (pbakaus) | Modo «operar»: la estructura es la de una herramienta conocida; el carácter entra por tipo, paleta, densidad y un gesto propio. Una familia tipográfica, escala fija, estados completos, movimiento solo para indicar cambios. Sin rótulos sobre los títulos, sin texto en degradado, sin borde lateral de color en tarjetas |
 | `ui-ux-pro-max` (nextlevelbuilder) | Reglas de gráficos: anomalías como línea con zona resaltada y anotación; mapa de calor con escala divergente y leyenda numérica; nunca distinguir solo por color |
 | `taste-skill` (Leonxlnx) | Poco aplicable: está orientada a landings. Se comparte el criterio de evitar plantillas |
@@ -133,8 +132,8 @@ real con datos reales. No se usó su kit de plantillas ni su generador de págin
 - **Playwright.** `tests/test_e2e.py` recorre todas las vistas en cinco combinaciones de tamaño y tema y un recorrido
   completo de uso (mapa, alertas, filtros, prioridad ajustable, valoración, copilot, buscador, teclado, informe, tema).
   Comprueba errores de consola, desbordes horizontales y que el movimiento solo aparece donde debe. En la primera
-  pasada encontró un desborde de 17 px en el informe en móvil, ya corregido. `scripts/capturas.py` genera las
-  capturas de `docs/capturas/`.
+  pasada encontró un desborde de 17 px en el informe en móvil, ya corregido. `scripts/capturas.py` genera las capturas fijas y
+  `scripts/gifs_readme.py` los GIF del README, en `docs/media/`.
 - **Figma.** El front está reconstruido en Figma con capas editables, sin capturas pegadas:
   [Vigía · radar de ventas (IndesIAhack RBE)](https://www.figma.com/design/2VqCF0VsxFiGIjsjX9FTxh).
   - *Componentes y fundamentos*: 34 variables de color (las de `app.css`), 12 estilos de texto en
