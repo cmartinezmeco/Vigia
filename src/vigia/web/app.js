@@ -774,9 +774,42 @@ function cerrarAlerta() {
 }
 
 /* ---------- rebobinar: controla un mapa (y lo que quiera el estilo) día a día */
+/* Calendario propio (el del navegador no se integra con el estilo): mes a mes, lunes primero, solo días con datos.
+   Se abre sobre el botón de la fecha; Esc o un clic fuera lo cierran; las flechas mueven el día. */
+function calendario(host, boton, o) {
+  if (!host.hidden) return cerrarCal();
+  let vis = dt(o.dia); vis = new Date(Date.UTC(vis.getUTCFullYear(), vis.getUTCMonth(), 1));
+  const idx = d => Math.round((d - F0) / 864e5), dMin = dt(o.min), dMax = dt(o.max);
+  const pintar = foco => {
+    const y = vis.getUTCFullYear(), mm = vis.getUTCMonth(), n = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate(), pre = (vis.getUTCDay() + 6) % 7;
+    const ant = new Date(Date.UTC(y, mm, 0)) >= dMin, sig = new Date(Date.UTC(y, mm + 1, 1)) <= dMax;
+    let dias = '<span></span>'.repeat(pre);
+    for (let d = 1; d <= n; d++) {
+      const i = idx(Date.UTC(y, mm, d)), fuera = i < o.min || i > o.max;
+      dias += `<button type="button" class="${i === o.dia ? 'on ' : ''}${i === D.hoy ? 'hoy' : ''}" data-cd="${i}" ${fuera ? 'disabled' : ''} tabindex="${i === (foco ?? o.dia) ? 0 : -1}" aria-label="${d} ${MESL[mm]} ${y}"${i === o.dia ? ' aria-current="date"' : ''}>${d}</button>`;
+    }
+    host.innerHTML = `<div class="cal-cab"><button type="button" class="cal-nav" data-cm="-1" aria-label="Mes anterior" ${ant ? '' : 'disabled'}>${ic('izq', 15, 2.4)}</button><b>${MESL[mm]} ${y}</b><button type="button" class="cal-nav" data-cm="1" aria-label="Mes siguiente" ${sig ? '' : 'disabled'}>${ic('dcha', 15, 2.4)}</button></div>
+      <div class="cal-sem" aria-hidden="true">${FECHAS_I18N[IDI].ini.map(x => `<span>${x}</span>`).join('')}</div><div class="cal-dias">${dias}</div>
+      <div class="cal-pie"><button type="button" class="chip-b" data-cd="${o.max}">Hoy</button></div>`;
+    $$('[data-cm]', host).forEach(b => b.onclick = ev => { ev.stopPropagation(); vis = new Date(Date.UTC(y, mm + +b.dataset.cm, 1)); pintar(); });
+    $$('[data-cd]', host).forEach(b => b.onclick = ev => { ev.stopPropagation(); o.alElegir(+b.dataset.cd); o.dia = +b.dataset.cd; cerrarCal(); });
+    if (foco != null) { const f = $(`[data-cd="${foco}"]:not(.chip-b)`, host); f && f.focus(); }
+  };
+  const tecla = ev => {
+    if (ev.key === 'Escape') { ev.stopPropagation(); cerrarCal(); boton.focus(); return; }
+    const paso = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[ev.key], b = ev.target.closest('[data-cd]');
+    if (!paso || !b) return; ev.preventDefault();
+    const i = Math.max(o.min, Math.min(o.max, +b.dataset.cd + paso)), d = dt(i);
+    if (d.getUTCMonth() !== vis.getUTCMonth()) vis = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    pintar(i);
+  };
+  const fuera = ev => { if (!host.contains(ev.target) && ev.target !== boton) cerrarCal(); };
+  function cerrarCal() { host.hidden = true; host.innerHTML = ''; boton.setAttribute('aria-expanded', 'false'); host.removeEventListener('keydown', tecla); document.removeEventListener('click', fuera); }
+  host.hidden = false; boton.setAttribute('aria-expanded', 'true'); pintar(o.dia);
+  host.addEventListener('keydown', tecla); setTimeout(() => document.addEventListener('click', fuera));
+}
 /* días por segundo: ×1 = 4, ×2 = 8, ×4 = 16 */
 const VELOCIDADES = [['×1', 250], ['×2', 125], ['×4', 62]];
-const isoDe = i => dt(i).toISOString().slice(0, 10);
 function rebobinador(o) {
   const dMin = D.semA[0];
   const fijar = dia => {
@@ -789,8 +822,7 @@ function rebobinador(o) {
   const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); arrancar(); };
   const velocidad = () => { K.vel = (K.vel + 1) % VELOCIDADES.length; if (K.iv) arrancar(); return VELOCIDADES[K.vel][0]; };
   const mover = n => { parar(); fijar(Math.max(dMin, Math.min(D.hoy, K.dia + n))); };
-  const irA = iso => { const [y, mm, dd] = iso.split('-').map(Number); if (!y) return; mover(Math.round((Date.UTC(y, mm - 1, dd) - F0) / 864e5) - K.dia); };
-  return { fijar, play, parar, velocidad, mover, irA, dMin };
+  return { fijar, play, parar, velocidad, mover, dMin };
 }
 const porMarca = () => ['BK', 'PLK', 'TH'].map(k => { const rs = D.rest.filter(r => r.m === k); return { k, n: MARCA_N[k], locales: rs.length, v: media(rs.map(r => r.m4)), ab: ABIERTAS.filter(a => a.marca === MARCA_N[k]).length }; });
 
@@ -1098,7 +1130,7 @@ function vRed(m) {
           <button type="button" class="paso" id="rb-ant" aria-label="Día anterior (con Mayús, semana anterior)" title="Día anterior · Mayús: semana">${ic('izq', 16, 2.4)}</button>
           <label class="oculto" for="rb">Día que se muestra</label><input type="range" id="rb" min="${D.semA[0]}" max="${D.hoy}" value="${K.dia}">
           <button type="button" class="paso" id="rb-sig" aria-label="Día siguiente (con Mayús, semana siguiente)" title="Día siguiente · Mayús: semana">${ic('dcha', 16, 2.4)}</button>
-          <span class="rb-fecha"><button type="button" class="fecha num" id="rb-f" aria-label="Elegir una fecha" title="Elegir una fecha"></button><input type="date" id="rb-d" tabindex="-1" aria-hidden="true" min="${isoDe(D.semA[0])}" max="${isoDe(D.hoy)}"></span>
+          <span class="rb-fecha"><button type="button" class="fecha num" id="rb-f" aria-label="Elegir una fecha" title="Elegir una fecha" aria-haspopup="dialog" aria-expanded="false"></button><div class="cal" id="rb-cal" role="dialog" aria-label="Elegir una fecha" hidden></div></span>
           <button type="button" class="hoy" id="rb-hoy">Hoy</button></div><span class="asa" aria-hidden="true"></span></section>
       <div class="pila">
         <section class="ventana"><h2 class="h2">Por marca</h2><p class="sub">Ventas de las últimas 4 semanas frente a lo habitual</p><div class="marcas">${porMarca().map(x => gauge({ n: pct(x.v), fmt: 'texto', sinContar: true, cls: x.v < 0 ? 'baja-tx' : 'sube-tx', txt: x.n, sub: `${x.locales} locales · ${x.ab ? x.ab + (x.ab === 1 ? ' abierta' : ' abiertas') : 'sin alertas'}`, f: 1, col: 'url(#gEsc)', marca: (x.v + 5) / 10, ext: ['−5', '+5'], peq: true })).join('')}</div></section>
@@ -1127,8 +1159,7 @@ function vRed(m) {
   $('#rb-vel', m).onclick = ev => { ev.currentTarget.textContent = REB.velocidad(); };
   $('#rb-ant', m).onclick = ev => REB.mover(ev.shiftKey ? -7 : -1);
   $('#rb-sig', m).onclick = ev => REB.mover(ev.shiftKey ? 7 : 1);
-  $('#rb-f', m).onclick = () => { const d = $('#rb-d', m); d.value = isoDe(K.dia); try { d.showPicker(); } catch (e) { d.focus(); d.click(); } };
-  $('#rb-d', m).onchange = ev => REB.irA(ev.target.value);
+  $('#rb-f', m).onclick = ev => { ev.stopPropagation(); calendario($('#rb-cal', m), $('#rb-f', m), { dia: K.dia, min: D.semA[0], max: D.hoy, alElegir: d => REB.mover(d - K.dia) }); };
   $('#rb', m).onkeydown = ev => { if (ev.shiftKey && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); REB.mover(ev.key === 'ArrowLeft' ? -7 : 7); } };
   $('#rb-hoy', m).onclick = () => { REB.parar(); REB.fijar(D.hoy); };
   REB.fijar(K.dia);
