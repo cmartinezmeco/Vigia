@@ -19,6 +19,12 @@ from .config import RAIZ, cargar_config
 
 def main(argv: list[str] | None = None) -> int:
     warnings.filterwarnings("ignore", category=RuntimeWarning)
+    # La consola de Windows usa cp1252 y no sabe escribir «→» ni «·»: sin esto, `vigia ejecutar` falla al informar
+    for flujo in (sys.stdout, sys.stderr):
+        try:
+            flujo.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     p = argparse.ArgumentParser(prog="vigia", description="Vigía · radar de anomalías y cambios de tendencia en ventas")
     p.add_argument("--config", "-c", default=None, help="YAML de configuración (se superpone a config/default.yaml)")
     sub = p.add_subparsers(dest="cmd", required=True)
