@@ -210,7 +210,10 @@ def test_logo_y_arranque(navegador, url):
     pg.wait_for_selector(".arranque .arr-logo svg path", state="attached")   # se redibuja en cada fotograma
     assert pg.locator(".arranque .arr-marca b").inner_text() == "Vigía"
     pg.wait_for_timeout(2500)                                          # gira: el catalejo ya no está en reposo
-    assert pg.locator("#riel .logo svg .escena path").count() > 3        # el riel lleva el catalejo fijo
+    # el catalejo se ve de verdad mientras corre (no basta con que exista: una regla de la escena llegó a ocultarlo)
+    assert pg.evaluate("""(() => { const g = document.querySelector('.arranque .arr-logo .lg-cuadro');
+        return g.children.length > 3 && getComputedStyle(g).visibility === 'visible' && g.getBoundingClientRect().width > 20; })()""")
+    assert pg.locator("#riel .logo svg .lg-cuadro path").count() > 3     # el riel lleva el catalejo fijo
     assert pg.evaluate("document.querySelector('link[rel=icon]').href.startsWith('data:image/svg+xml')")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".arranque", state="detached")

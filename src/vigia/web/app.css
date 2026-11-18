@@ -825,7 +825,7 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .arranque{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;cursor:pointer;background:radial-gradient(120% 90% at 70% 30%,#fff 0%,#F2EEFF 55%,#E7E0FF 100%);transition:opacity .5s var(--curva)}
 [data-tema=oscuro] .arranque{background:radial-gradient(120% 90% at 70% 30%,#1B1946 0%,#141336 50%,#0F0E2A 100%)}
 .arranque.sale{opacity:0;pointer-events:none}
-.con-arranque .entorno,.con-arranque .riel,.con-arranque .escena,.con-arranque .ornamento,.con-arranque .bot{visibility:hidden}
+.con-arranque .entorno,.con-arranque .riel,.con-arranque #vista,.con-arranque .ornamento,.con-arranque .bot{visibility:hidden}
 .con-arranque .entorno *{animation-play-state:paused}
 .arr-marca{display:flex;align-items:center;gap:20px}
 .arr-logo{width:104px;height:104px;border-radius:33px;overflow:hidden;flex:none;box-shadow:var(--sh-ac)}
