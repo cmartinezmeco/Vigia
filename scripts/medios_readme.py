@@ -186,20 +186,84 @@ def grafico(x: float, y: float, w: float, h: float, esperado: list[float], real:
     return g
 
 
+
+# ------------------------------------------------------------------ el logo: el catalejo en 3D, en reposo
+def catalejo(x: float, y: float, lado: float) -> str:
+    """El logo de la app (LOGO en src/vigia/web/app.js) en su postura de reposo, con la misma geometría 3D:
+    tramos cilíndricos y cónicos vistos en perspectiva, pintados de lejos a cerca y rellenos del degradado del fondo."""
+    W, C, D, S, L, N, TR = 40, 20, 45, 1.95, 14.6, 56, 1.5
+    tramos = [(0, 2.3, .95, .95, None), (2.3, 7.4, 1.45, 1.45, [4.9]), (7.4, 8.3, 1.95, 1.95, "macizo"), (8.3, L, 2.1, 2.85, [11.3])]
+    norm = lambda a: [v / math.sqrt(sum(w * w for w in a)) for v in a]
+    sm = lambda a, b: [a[i] + b[i] for i in range(3)]
+    ml = lambda a, k: [v * k for v in a]
+    dt = lambda a, b: sum(a[i] * b[i] for i in range(3))
+    cz = lambda a, b: [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    d = norm([math.cos(math.radians(-34)) * .93, math.sin(math.radians(-34)) * .93, .37])
+    E = sm([-.35, .55, 0], ml(d, -L / 2))
+    u = norm(cz(d, [0, 0, 1])); v = cz(d, u)
+    cam = [0, 0, D]
+    proy = lambda q: (C + S * q[0] * D / (D - q[2]), C + S * q[1] * D / (D - q[2]))
+    circ = lambda c, r: [sm(c, sm(ml(u, r * math.cos(2 * math.pi * i / N)), ml(v, r * math.sin(2 * math.pi * i / N)))) for i in range(N)]
+
+    def envolvente(pts):
+        pts = sorted(pts)
+        x = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+        inf, sup = [], []
+        for q in pts:
+            while len(inf) > 1 and x(inf[-2], inf[-1], q) <= 0: inf.pop()
+            inf.append(q)
+        for q in reversed(pts):
+            while len(sup) > 1 and x(sup[-2], sup[-1], q) <= 0: sup.pop()
+            sup.append(q)
+        return inf[:-1] + sup[:-1]
+
+    ruta = lambda pts, cerrar=True: "M" + "L".join(f"{a:.2f} {b:.2f}" for a, b in pts) + ("Z" if cerrar else "")
+    piezas = []
+    for x0, x1, r0, r1, extra in tramos:
+        c0, c1 = sm(E, ml(d, x0)), sm(E, ml(d, x1))
+        piezas.append(((c0[2] + c1[2]) / 2, x0, x1, r0, r1, extra, c0, c1))
+    g = ""
+    for _, x0, x1, r0, r1, extra, c0, c1 in sorted(piezas):
+        k0, k1 = circ(c0, r0), circ(c1, r1)
+        relleno = "#fff" if extra == "macizo" else "url(#logoF)"
+        g += f'<path d="{ruta(envolvente([proy(q) for q in k0 + k1]))}" fill="{relleno}" stroke="#fff" stroke-width="{TR}" stroke-linejoin="round"/>'
+        for xj in (extra if isinstance(extra, list) else []):
+            c = sm(E, ml(d, xj)); r = r0 + (r1 - r0) * (xj - x0) / (x1 - x0); arcos, arco = [], []
+            for i in range(N + 1):
+                an = 2 * math.pi * i / N; w = sm(ml(u, math.cos(an)), ml(v, math.sin(an))); q = sm(c, ml(w, r))
+                if dt(w, [cam[j] - q[j] for j in range(3)]) > 0: arco.append(proy(q))
+                elif arco: arcos.append(arco); arco = []
+            if arco: arcos.append(arco)
+            g += "".join(f'<path d="{ruta(a, False)}" fill="none" stroke="#fff" stroke-width="{TR * .7}" stroke-linecap="round" opacity=".6"/>' for a in arcos)
+        if dt(d, [cam[j] - c1[j] for j in range(3)]) > 0 and x0 > 0:          # la boca que mira hacia nosotros
+            lente = x1 == L
+            g += f'<path d="{ruta([proy(q) for q in k1])}" fill="{"url(#logoC)" if lente else "url(#logoF)"}" stroke="#fff" stroke-width="{TR}"/>'
+            if lente:
+                q = proy(sm(c1, sm(ml(u, -.42 * r1), ml(v, -.42 * r1))))
+                g += f'<circle cx="{q[0]:.2f}" cy="{q[1]:.2f}" r=".55" fill="#fff" opacity=".9"/>'
+    r = 2.6
+    estrella = (f'<path class="brillo" fill="#fff" d="M33.4 {6.6 - r}l{r * .32:.3f} {r * .68:.3f} {r * .68:.3f} {r * .32:.3f}-{r * .68:.3f} {r * .32:.3f}'
+                f'-{r * .32:.3f} {r * .68:.3f}-{r * .32:.3f}-{r * .68:.3f}-{r * .68:.3f}-{r * .32:.3f} {r * .68:.3f}-{r * .32:.3f}z"/>')
+    return (f'<svg x="{x}" y="{y}" width="{lado}" height="{lado}" viewBox="0 0 {W} {W}">'
+            f'<defs><linearGradient id="logoF" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#5B3BFF"/>'
+            f'<stop offset=".38" stop-color="#A63BFF"/><stop offset=".72" stop-color="#FF4F87"/><stop offset="1" stop-color="#FF9A5C"/></linearGradient>'
+            f'<radialGradient id="logoC" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#C9B8FF" stop-opacity=".35"/>'
+            f'<stop offset="1" stop-color="#6E3BF5" stop-opacity=".55"/></radialGradient></defs>'
+            f'<rect width="{W}" height="{W}" rx="12.5" fill="url(#logoF)"/>{g}{estrella}</svg>')
+
+
 # ------------------------------------------------------------------ 1. cabecera
 def cabecera() -> str:
     W, H = 1280, 420
     c = paisaje(W, H)
     # bloque de marca
     c += pastilla(64, 64, "IndesIAhack 2026 · Reto Restaurant Brands Europe", size=13, color=AC)
-    c += (f'<g transform="translate(64 108)"><rect width="60" height="60" rx="18" fill="url(#marca)"/>'
-          f'<path class="latido" pathLength="1" stroke-dasharray="1" d="M3 12h4l3-7 4 14 3-7h4" transform="translate(9 9) scale(1.75)" '
-          f'fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>')
-    c += t(140, 160, "Vigía", cls="d", size=66, peso=750)
+    c += f'<rect x="64" y="104" width="68" height="68" rx="21" fill="#5B3BFF" opacity=".25" filter="url(#sombra)"/>' + catalejo(64, 104, 68)
+    c += t(148, 160, "Vigía", cls="d", size=66, peso=750)
     c += lineas(66, 222, ["Detecta, prioriza y explica las anomalías y los", "cambios de tendencia en las ventas de unos",
                           "1.300 restaurantes, en el idioma de negocio."], paso=31, size=22, color=TX2, peso=500)
     xc = 64
-    for txt in ("Burger King · Popeyes · Tim Hortons", "España · Portugal · Italia"):
+    for txt in ("Burger King · Popeyes · Tim Hortons", "España · Portugal · Italia", "En 4 idiomas"):
         c += pastilla(xc, 330, txt, size=13.5)
         xc += ancho(txt, 13.5, peso=600) + 24 + 10
     # ventana con una alerta de ejemplo
@@ -228,8 +292,8 @@ def cabecera() -> str:
           + f'<rect x="{vx + 240}" y="{ly - 10}" width="16" height="11" rx="3" fill="{AC}" fill-opacity=".14"/>'
           + t(vx + 264, ly, "Margen normal", size=12.5, color=TX2))
     css = """
-  .latido{animation:latido 9s cubic-bezier(.22,1,.36,1) infinite}
-  @keyframes latido{0%{stroke-dashoffset:1}16%,100%{stroke-dashoffset:0}}
+  .brillo{transform-box:fill-box;transform-origin:center;animation:brillo 4.5s ease-in-out infinite}
+  @keyframes brillo{0%,70%,100%{opacity:1;transform:scale(1)}80%{opacity:.55;transform:scale(.7)}88%{opacity:1;transform:scale(1.15)}}
   .linea{animation:dibuja 9s cubic-bezier(.4,0,.2,1) infinite}
   .zona{animation:aparece 9s ease infinite}
   .aviso{animation:aparece2 9s ease infinite}

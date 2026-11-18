@@ -5,6 +5,7 @@
 
 Cada escena abre outputs/vigia_app.html en Chromium, la recorre como lo haría una persona y guarda los
 fotogramas del screencast del navegador con su marca de tiempo. ffmpeg los une en un GIF con paleta propia.
+El GIF «logo» es la animación del logo al abrir la app, pintada instante a instante con LOGO.pintar(svg, t).
 Para que el GIF pese poco se apagan dos detalles del fondo que cambian todos los píxeles en cada fotograma:
 el grano (casi invisible) y la deriva lenta de las luces. Todo lo demás es la app tal cual.
 """
@@ -24,7 +25,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 APP = RAIZ / "outputs" / "vigia_app.html"
 SALIDA = RAIZ / "docs" / "media"
 ANCHO, ALTO = 1280, 720
-LIMITE_MB = 2.9
+LIMITE_MB = 2.7
 
 
 async def portada(pg: Page) -> None:
@@ -72,10 +73,13 @@ async def detalle(pg: Page) -> None:
     for _ in range(6):
         await pg.mouse.wheel(0, 320)
         await pg.wait_for_timeout(650)
-    indice = pg.locator("#lateral .p-indice a")
-    if await indice.count() > 1:
-        await indice.nth(1).click()
-        await pg.wait_for_timeout(1300)
+    await pg.locator('#lateral [data-ir-sec="plan"]').click()           # «Qué hacer»: se pide un cambio al plan con texto libre
+    await pg.wait_for_timeout(900)
+    await pg.locator("#lateral [data-replan] input").click()
+    await pg.keyboard.type("El gerente está de vacaciones esta semana", delay=35)
+    await pg.wait_for_timeout(300)
+    await pg.keyboard.press("Enter")
+    await pg.wait_for_timeout(1800)
 
 
 async def red(pg: Page) -> None:
@@ -83,12 +87,49 @@ async def red(pg: Page) -> None:
     await pg.wait_for_selector("#mapa-r .m-reg")
     await pg.wait_for_timeout(1200)
     await pg.locator("#rb-play").click()
-    await pg.wait_for_timeout(7000)
+    await pg.wait_for_timeout(2500)
+    await pg.locator("#rb-vel").click()                                   # velocidad ×2
+    await pg.wait_for_timeout(3500)
     await pg.locator("#rb-play").click()
-    await pg.wait_for_timeout(600)
+    await pg.locator("#rb-ant").click()                                   # paso a paso
+    await pg.wait_for_timeout(500)
+    await pg.locator("#rb-ant").click()
+    await pg.wait_for_timeout(800)
 
 
-ESCENAS = [("portada", portada, "claro"), ("briefing", briefing, "claro"), ("detalle", detalle, "claro"), ("red", red, "oscuro")]
+async def grabar_logo(tmp: Path) -> list[tuple[Path, float]]:
+    """La animación del logo al abrir la app, fotograma a fotograma: como el logo se pinta en función del tiempo
+    (LOGO.pintar(svg, t) en app.js), cada instante se pinta y se captura. Sale exacta y a ritmo constante."""
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={"width": 640, "height": 360}, device_scale_factor=2)
+        await ctx.add_init_script("try{sessionStorage.setItem('vigia-arranque', '1')}catch(e){}")
+        pg = await ctx.new_page()
+        await pg.goto(f"{APP.as_uri()}#inicio")
+        await pg.wait_for_selector("#vista > *")
+        await pg.evaluate("""() => { const c = document.createElement('div'); c.className = 'arranque'; c.setAttribute('data-sin-traducir', '');
+            c.innerHTML = '<div class="arr-marca"><span class="arr-logo"></span><b>Vigía</b></div><span class="arr-lema">Radar de ventas</span>';
+            document.body.appendChild(c); document.body.classList.add('con-arranque');
+            window.__logo = LOGO.nuevo(); c.querySelector('.arr-logo').appendChild(window.__logo); }""")
+        await pg.evaluate("document.fonts.ready")
+        caja = await pg.locator(".arranque .arr-marca").bounding_box()
+        lema = await pg.locator(".arranque .arr-lema").bounding_box()
+        x0, y0 = caja["x"] - 40, caja["y"] - 30
+        clip = {"x": x0, "y": y0, "width": caja["width"] + 80, "height": lema["y"] + lema["height"] + 30 - y0}
+        fotos, paso = [], 1 / 15
+        for i in range(int(8.2 / paso)):
+            t = min(i * paso, 7.2)                                        # al final se queda en el visor un segundo
+            await pg.evaluate("t => LOGO.pintar(window.__logo, t)", t)
+            ruta = tmp / f"logo_{i:05d}.png"
+            await pg.screenshot(path=str(ruta), clip=clip)
+            fotos.append((ruta, i * paso))
+        await b.close()
+    return fotos
+
+
+ESCENAS = [("portada", portada, "claro"), ("briefing", briefing, "claro"), ("detalle", detalle, "claro"), ("red", red, "oscuro"),
+           ("logo", None, "claro")]
+OPCIONES = {"logo": {"ancho": 560}}
 
 
 async def grabar(nombre: str, escena, tema: str, tmp: Path) -> list[tuple[Path, float]]:
@@ -124,14 +165,15 @@ async def grabar(nombre: str, escena, tema: str, tmp: Path) -> list[tuple[Path, 
     return fotos
 
 
-def a_gif(fotos: list[tuple[Path, float]], destino: Path, fps: int, colores: int) -> float:
+def a_gif(fotos: list[tuple[Path, float]], destino: Path, fps: int, colores: int, op: dict | None = None) -> float:
+    op = op or {}
     lista = fotos[0][0].parent / f"{destino.stem}.txt"   # la lista va con los fotogramas, en la carpeta temporal
     filas = []
     for (ruta, t), (_, t2) in zip(fotos, fotos[1:] + [(None, fotos[-1][1] + 1.2)]):
         filas += [f"file '{ruta.as_posix()}'", f"duration {max(0.01, t2 - t):.3f}"]
     filas.append(f"file '{fotos[-1][0].as_posix()}'")
     lista.write_text("\n".join(filas), encoding="utf-8")
-    filtro = (f"fps={fps},scale={ANCHO}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors={colores}:stats_mode=diff[p];"
+    filtro = (f"fps={fps},scale={op.get('ancho', ANCHO)}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors={colores}:stats_mode=diff[p];"
               f"[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-vf", filtro,
                     "-loop", "0", str(destino)], check=True)
@@ -150,11 +192,11 @@ def main() -> None:
         for nombre, escena, tema in ESCENAS:
             if pedidas and nombre not in pedidas:
                 continue
-            fotos = asyncio.run(grabar(nombre, escena, tema, tmp))
+            fotos = asyncio.run(grabar_logo(tmp) if escena is None else grabar(nombre, escena, tema, tmp))
             destino = SALIDA / f"{nombre}.gif"
             # se baja la fluidez o la paleta hasta que el GIF quepa en el límite
             for fps, colores in ((15, 192), (12, 160), (10, 128), (8, 96)):
-                mb = a_gif(fotos, destino, fps, colores)
+                mb = a_gif(fotos, destino, fps, colores, OPCIONES.get(nombre))
                 if mb <= LIMITE_MB:
                     break
             print(f"docs/media/{nombre}.gif  {mb:.1f} MB  ({len(fotos)} fotogramas, {fps} fps, {colores} colores)")
