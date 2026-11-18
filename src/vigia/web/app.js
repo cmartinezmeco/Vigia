@@ -1248,7 +1248,7 @@ const LOGO = (() => {
     s.dataset.uid = uid;
     s.innerHTML = `<defs><linearGradient id="f${uid}" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#5B3BFF"/><stop offset=".38" stop-color="#A63BFF"/><stop offset=".72" stop-color="#FF4F87"/><stop offset="1" stop-color="#FF9A5C"/></linearGradient>
       <radialGradient id="cr${uid}" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#C9B8FF" stop-opacity=".35"/><stop offset="1" stop-color="#6E3BF5" stop-opacity=".55"/></radialGradient>
-      <clipPath id="v${uid}" class="recorte"></clipPath></defs><rect width="${W}" height="${W}" rx="${radio}" fill="url(#f${uid})"/><g class="escena"></g>`;
+      <clipPath id="v${uid}" class="lg-recorte"></clipPath></defs><rect width="${W}" height="${W}" rx="${radio}" fill="url(#f${uid})"/><g class="lg-cuadro"></g>`;
     return s;
   }
   function pintar(svg, t) {
@@ -1283,7 +1283,7 @@ const LOGO = (() => {
         const k = Math.max(...ojo.pts.map(q => Math.hypot(q[0] - ojo.c[0], q[1] - ojo.c[1]))) / 8.8, linea = 1 - suave(tramo(t, 4.8, 5.9));
         const ePico = t < 5.85 ? 0 : t < 6.05 ? lerp(.3, 1.5, sale(tramo(t, 5.85, 6.05))) : lerp(1.5, 1, suave(tramo(t, 6.05, 6.35)));
         const aro = tramo(t, 6.05, 7), oAro = t < 6.05 ? 0 : aro < .15 ? aro / .15 * .9 : .9 * (1 - (aro - .15) / .85);
-        svg.querySelector('.recorte').innerHTML = `<path d="${ruta(ojo.pts)}"/>`;
+        svg.querySelector('.lg-recorte').innerHTML = `<path d="${ruta(ojo.pts)}"/>`;
         visor = `<g clip-path="url(#v${uid})" opacity="${vis.toFixed(3)}"><g transform="translate(${ojo.c[0].toFixed(2)} ${ojo.c[1].toFixed(2)}) scale(${k.toFixed(4)}) translate(-12 -12)" fill="none" stroke="${BL}" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="7.2" stroke-width=".9" opacity=".35"/><path stroke-width="1.4" d="M12 3.2v1.7M12 19.1v1.7M3.2 12h1.7M19.1 12h1.7"/>
           <path d="${SERIE}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${linea.toFixed(3)}" stroke-width="1.7"/>
@@ -1292,7 +1292,7 @@ const LOGO = (() => {
       }
     }
     const est = 1 - suave(tramo(t, .8, 1.3));
-    svg.querySelector('.escena').innerHTML = capas.join('') + visor + (est > 0 ? `<g opacity="${est.toFixed(3)}">${estrella(33.4, 6.6, 2.6)}</g>` : '');
+    svg.querySelector('.lg-cuadro').innerHTML = capas.join('') + visor + (est > 0 ? `<g opacity="${est.toFixed(3)}">${estrella(33.4, 6.6, 2.6)}</g>` : '');
     return svg;
   }
   /* el logo fijo: se calcula una vez y se reutiliza */
