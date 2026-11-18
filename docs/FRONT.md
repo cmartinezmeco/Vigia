@@ -35,15 +35,15 @@ enviar un solo fichero.
 
 ## Decisiones de diseño
 
-Antes de construir se revisaron las skills de diseño de frontend más usadas en GitHub, y de cada una se tomó lo
-que aplica a una herramienta de trabajo (no a una landing):
+Criterios de partida, pensados para una herramienta de trabajo (no para una landing):
 
-| Fuente | Qué se tomó |
-|---|---|
-| `frontend-design` (Anthropic) | Decidir paleta, tipografía y layout a partir del tema; un solo gesto memorable y el resto en silencio; evitar los looks por defecto (crema con serif, negro con verde ácido, tarjetas idénticas) |
-| `impeccable` (pbakaus) | Modo «operar»: la estructura es la de una herramienta conocida; el carácter entra por tipo, paleta, densidad y un gesto propio. Una familia tipográfica, escala fija, estados completos, movimiento solo para indicar cambios. Sin rótulos sobre los títulos, sin texto en degradado, sin borde lateral de color en tarjetas |
-| `ui-ux-pro-max` (nextlevelbuilder) | Reglas de gráficos: anomalías como línea con zona resaltada y anotación; mapa de calor con escala divergente y leyenda numérica; nunca distinguir solo por color |
-| `taste-skill` (Leonxlnx) | Poco aplicable: está orientada a landings. Se comparte el criterio de evitar plantillas |
+- Paleta, tipografía y layout que salen del tema; un solo gesto memorable y el resto en silencio; nada de looks por
+  defecto (crema con serif, negro con verde ácido, tarjetas idénticas).
+- Modo «operar»: la estructura es la de una herramienta conocida y el carácter entra por tipo, paleta, densidad y un
+  gesto propio. Una familia tipográfica, escala fija, estados completos, movimiento solo para indicar cambios. Sin
+  rótulos sobre los títulos, sin texto en degradado, sin borde lateral de color en tarjetas.
+- Gráficos: anomalías como línea con zona resaltada y anotación; mapa de calor con escala divergente y leyenda
+  numérica; nunca distinguir solo por color.
 
 Cómo se traduce:
 
@@ -81,11 +81,11 @@ es una posición aproximada, suficiente para ver zonas pero no direcciones.
 El fichero pesa unos 3,6 MB con 48 restaurantes y 2 años diarios. Con más datos se recorta automáticamente el
 histórico embebido (`PUNTOS_MAX` en `web.py`).
 
-## Revisión con skills de diseño
+## Revisiones de diseño
 
 La versión actual pasó tres revisiones, en este orden.
 
-### 1. Emil Kowalski (`emil-design-eng`) e Impeccable
+### 1. Movimiento y detector de Impeccable
 
 Revisión de movimiento según el marco de decisión de Emil Kowalski (¿debe animarse?, ¿con qué propósito?, ¿qué
 curva?, ¿cuánto dura?):
@@ -121,12 +121,11 @@ final de párrafo (`text-wrap: pretty`); saltos de nivel en los encabezados y je
 Queda un aviso, que se mantiene a propósito: el detector ve el mapa de la portada como «ilustración hecha con formas».
 Es un gráfico de datos (contornos reales de países y un punto por restaurante), no una ilustración decorativa.
 
-### 2. Taste Skill
+### 2. Pulido de interacción
 
-Está escrita para webs de marketing, no para herramientas, así que solo se aplicó lo que se traslada:
-los botones responden al pasar y al pulsar, las tarjetas enlazadas suben 2 px, la portada entra una sola vez,
-ninguna tarjeta ni sección aparece con fundido al hacer scroll, no hay violeta, y cada pantalla enseña el producto
-real con datos reales. No se usó su kit de plantillas ni su generador de páginas.
+Los botones responden al pasar y al pulsar, las tarjetas enlazadas suben 2 px, la portada entra una sola vez,
+ninguna tarjeta ni sección aparece con fundido al hacer scroll, no hay violeta y cada pantalla enseña el producto
+real con datos reales.
 
 ### 3. Playwright y Figma
 
