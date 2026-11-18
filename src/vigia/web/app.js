@@ -1,841 +1,1117 @@
-(() => {
+/* Vigía · front Cristal. core (datos, gráficos, panel, bot) + kit (comportamiento) + composición */
+/* ============================================================ Vigía · núcleo común de los prototipos
+   Datos reales (sintéticos) de outputs/vigia_app.html. Sin dependencias.
+   Cada app define su propia estructura y estilo y usa estas piezas. */
 'use strict';
 const D = window.__VIGIA__;
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-if (!D) { $('#vista').innerHTML = '<div class="vacio"><b>No hay datos cargados</b>Ejecuta el análisis para generar esta página.</div>'; return; }
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const MOV = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sinTilde = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/* ------------------------------------------------------------------ utilidades */
-const DIA = 864e5, F0 = Date.parse(D.f0 + 'T00:00:00Z'), N = D.n_dias, HOY = N - 1;
+/* ---------------------------------------------------------------- formato */
+const sep = n => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + sep(v) + ' €';
+const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), s = a >= 1e6 ? (a / 1e6).toFixed(1).replace('.', ',') + ' M€' : a >= 1e3 ? Math.round(a / 1e3) + ' k€' : Math.round(a) + ' €'; return (v < 0 ? '−' : '+') + s; };
+const pct = (v, d = 1) => v == null ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toFixed(d).replace('.', ',') + ' %';
+const coma = (v, d = 2) => (v ?? 0).toFixed(d).replace('.', ',');
+const F0 = Date.parse(D.f0 + 'T00:00:00Z');
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DSEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const dt = i => new Date(F0 + i * 864e5);
+const fecha = (i, largo) => { const d = dt(i); return d.getUTCDate() + ' ' + (largo ? 'de ' + MESL[d.getUTCMonth()] : MES[d.getUTCMonth()]); };
+const mes = i => MES[dt(i).getUTCMonth()];
+const TIPO = { cambio_nivel: 'Cambio de nivel', cambio_tendencia: 'Cambio de tendencia', puntual: 'Día atípico', mercado: 'Movimiento de mercado', vuelta: 'Vuelta a la normalidad', recuperacion: 'Recuperación' };
+const tipoTxt = x => TIPO[x] || x;
+const MARCA = { 'Burger King': 'BK', Popeyes: 'PLK', 'Tim Hortons': 'TH' }, MARCA_N = { BK: 'Burger King', PLK: 'Popeyes', TH: 'Tim Hortons' };
 const PAIS = { ES: 'España', PT: 'Portugal', IT: 'Italia' };
-const dia = i => new Date(F0 + i * DIA);
-const fCorta = i => { const d = dia(i); return d.getUTCDate() + ' ' + MES[d.getUTCMonth()]; };
-const fLarga = i => { const d = dia(i); return d.getUTCDate() + ' ' + MES[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
-const nf = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
-const eur = v => v == null ? 'sin dato' : (v < 0 ? '−' : '') + nf.format(Math.abs(Math.round(v))) + ' €';
-const eurS = v => v == null ? 'sin dato' : (v < 0 ? '−' : '+') + nf.format(Math.abs(Math.round(v))) + ' €';
-const pct = (v, dec = 1) => v == null ? 'sin dato' : (v < 0 ? '−' : '+') + Math.abs(v).toFixed(dec).replace('.', ',') + ' %';
-const pctAbs = v => Math.abs(v).toFixed(1).replace('.', ',') + ' %';
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const norm = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const colImp = v => v < 0 ? 'var(--baja)' : 'var(--sube)';
 
-const AL = D.alertas, POR_ID = new Map(AL.map(a => [a.alerta_id, a]));
-const PRINC = AL.filter(a => !a.agrupada_en);
-const HIJOS = new Map();
-AL.forEach(a => { if (a.agrupada_en) (HIJOS.get(a.agrupada_en) || HIJOS.set(a.agrupada_en, []).get(a.agrupada_en)).push(a); });
-const REST = new Map(D.restaurantes.map(r => [r.id, r]));
-const ABIERTAS = PRINC.filter(a => a.estado === 'abierta');
+/* ---------------------------------------------------------------- estado común */
+const E = { w: { wi: 50, ws: 30, wp: 20 }, tareas: [], hechas: new Set(), valor: {}, escritas: new Set(), dibujadas: new Set(), sonido: false, sel: null, filtro: {}, cp: [] };
 
-const U = D.umbrales, PESO0 = { i: U.peso_impacto, s: U.peso_severidad, p: U.peso_persistencia };
-AL.forEach(a => {
-  a.score0 = a.score; a.prioridad0 = a.prioridad;
-  const b = 100 * Math.pow(a.comp_impacto || 1e-6, PESO0.i) * Math.pow(a.severidad || 1e-6, PESO0.s) * Math.pow(a.persistencia || 1e-6, PESO0.p);
-  a.aj = b > 0 ? a.score / b : 1;
-});
-function aplicarPesos(w) {
-  const t = (w.i + w.s + w.p) || 1, n = { i: w.i / t, s: w.s / t, p: w.p / t };
-  const igual = ['i', 's', 'p'].every(k => Math.abs(n[k] - PESO0[k]) < 0.006);
-  AL.forEach(a => {
-    a.score = igual ? a.score0 : clamp(100 * Math.pow(a.comp_impacto || 1e-6, n.i) * Math.pow(a.severidad || 1e-6, n.s) * Math.pow(a.persistencia || 1e-6, n.p) * a.aj, 0, 100);
-    a.prioridad = igual ? a.prioridad0 : a.score >= U.umbral_alta ? 'Alta' : a.score >= U.umbral_media ? 'Media' : 'Baja';
-  });
-  PRINC.sort((a, b) => b.score - a.score);
-  return igual;
-}
-const media4 = id => { const v = (D.matriz[id] || []).slice(-4).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-const guardado = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
-const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento: no pasa nada */ } };
-const VAL = guardado('vigia-valoraciones', {});
-const VAL_TXT = { util: 'Útil', ruido: 'No era nada', conocida: 'Ya lo sabíamos' };
+/* ---------------------------------------------------------------- datos derivados */
+const TOP = D.top.filter(a => D.win[a.alerta_id]);
+const POR_ID = new Map(TOP.map(a => [a.alerta_id, a]));
+const REST = new Map(D.rest.map(r => [r.id, r]));
+const ABIERTAS = TOP.filter(a => a.estado === 'abierta').sort((a, b) => b.score - a.score);
+const nombreR = rid => rid === '*' ? 'Toda la red (mercado)' : (REST.get(rid) || {}).n || rid;
+const red4 = D.sem.slice(-4).reduce((x, y) => x + y, 0) / 4;
+const caidasAb = ABIERTAS.filter(a => a.impacto_eur < 0);
+const sumCaidas = caidasAb.reduce((x, a) => x + a.impacto_eur, 0);
+const ritmoCaidas = caidasAb.reduce((x, a) => x + (a.impacto_proyectado_4s_eur || 0), 0) / 4;
+const n30 = D.todas.filter(x => x[4] >= D.hoy - 29).length;
+const VB = D.mapa.vb, PX = r => [VB[0] + r.x / 100 * VB[2], VB[1] + r.y / 100 * VB[3]];
 
-const E = { vista: 'hoy', alerta: null, rest: null, servidor: false, ia: false, modelo: '', chat: [],
-  f: { periodo: 90, prioridad: '', tipo: '', dir: '', marca: '', pais: '', canal: '', abiertas: false, sinRevisar: false },
-  rango: 'episodio', rangoR: 180, red: { semanas: Math.min(52, D.n_sem), grupo: 'pais', orden: 'desv', modo: 'matriz' },
-  pesos: guardado('vigia-pesos', null) || { ...PESO0 }, verPesos: false };
-aplicarPesos(E.pesos);
-
-/* ------------------------------------------------------------------ piezas pequeñas */
-const ICONO = {
-  hoy: '<path d="M10 3v2M10 15v2M3 10h2M15 10h2M5.2 5.2l1.4 1.4M13.4 13.4l1.4 1.4M14.8 5.2l-1.4 1.4M6.6 13.4l-1.4 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>',
-  alertas: '<path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12 5 8zM8.3 16a1.8 1.8 0 0 0 3.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
-  red: '<path d="M3.5 4.5h3v3h-3zM8.5 4.5h3v3h-3zM13.5 4.5h3v3h-3zM3.5 9.5h3v3h-3zM8.5 9.5h3v3h-3zM13.5 9.5h3v3h-3zM3.5 14.5h3v1h-3zM8.5 14.5h3v1h-3zM13.5 14.5h3v1h-3z" fill="currentColor"/>',
-  informe: '<path d="M5.5 3.5h6l3 3v10h-9zM11.5 3.5v3h3M7.5 10h5M7.5 13h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>',
-  metodo: '<path d="M4 15.5V9M8 15.5V5M12 15.5v-4M16 15.5V7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
-};
-const svgI = (k, t = 18) => `<svg viewBox="0 0 20 20" width="${t}" height="${t}" aria-hidden="true">${ICONO[k]}</svg>`;
-const prio = a => `<span class="prio ${a.prioridad}" title="Prioridad ${a.prioridad.toLowerCase()}"><i></i><i></i><i></i></span>`;
-const flecha = neg => `<svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="${neg ? 'M5 9 1 2h8z' : 'M5 1 9 8H1z'}" fill="currentColor"/></svg>`;
-const delta = (v, txt) => `<span class="delta ${v < 0 ? 'neg' : 'pos'}">${flecha(v < 0)}${txt}</span>`;
-const seg = (id, ops, valor) => `<div class="seg" role="group" data-seg="${id}">${ops.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(valor)}">${t}</button>`).join('')}</div>`;
-const duracion = a => a.estado === 'abierta' ? `abierta, ${plural(a.dias, 'día', 'días')}` : plural(a.dias, 'día', 'días');
-
-const tip = $('#tip');
-function verTip(html, x, y) {
-  tip.innerHTML = html; tip.hidden = false;
-  const r = tip.getBoundingClientRect();
-  tip.style.left = clamp(x + 14 + r.width > innerWidth ? x - r.width - 12 : x + 14, 6, innerWidth - r.width - 6) + 'px';
-  tip.style.top = clamp(y + 16 + r.height > innerHeight ? y - r.height - 10 : y + 16, 6, innerHeight - r.height - 6) + 'px';
-}
-const sinTip = () => { tip.hidden = true; };
-
-/* ------------------------------------------------------------------ series */
-function serieDe(a) {
-  if (a.serie) return { r: a.serie.r, e: a.serie.e, off: a.serie.i0, s: () => 0.03, cal: null };
-  const S = D.series[a.k], e = S.e.slice();
-  if (a.eo) a.eo.forEach((v, i) => { const t = a.t0 + i; if (t >= 0 && t < e.length) e[t] = v; });
-  return { r: S.r, e, off: 0, s: i => S.s[Math.min(S.s.length - 1, Math.floor(i / 7))] ?? 0.06, cal: D.calendario[a.pais + '|' + a.marca] };
-}
-function serieClave(k, rest) {
-  const S = D.series[k];
-  return { r: S.r, e: S.e, off: 0, s: i => S.s[Math.min(S.s.length - 1, Math.floor(i / 7))] ?? 0.06, cal: D.calendario[rest.pais + '|' + rest.marca] };
-}
-function desvVentana(k, i0, i1) {
-  const S = D.series[k]; if (!S) return null;
-  let r = 0, e = 0;
-  for (let i = Math.max(0, i0); i <= Math.min(N - 1, i1); i++) if (S.r[i] != null && S.e[i] != null) { r += S.r[i]; e += S.e[i]; }
-  return e > 0 ? (r / e - 1) * 100 : null;
-}
-const camino = (arr, off, ini, fin, X, Y) => {
-  let d = '', pluma = false;
-  for (let i = ini; i <= fin; i++) { const v = arr[i - off]; if (v == null) { pluma = false; continue; } d += (pluma ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); pluma = true; }
-  return d;
-};
-
-/* Gráfico principal: real frente a lo habitual, margen normal, periodos en alerta y calendario */
-function grafico(host, o) {
-  const W = Math.max(420, Math.round(host.clientWidth || 880)), H = o.alto || (W < 560 ? 250 : 310), m = { l: 52, r: 12, t: 12, b: 46 };
-  const ini = Math.max(o.ini, o.off, 0), fin = Math.min(o.fin, o.off + o.r.length - 1);
-  const n = fin - ini + 1;
-  if (n < 3) { host.innerHTML = '<div class="vacio">No hay días suficientes para dibujar esta serie.</div>'; return; }
-  const R = i => o.r[i - o.off], Eh = i => o.e[i - o.off];
-  const lo = [], hi = []; let mn = Infinity, mx = -Infinity;
-  for (let i = ini; i <= fin; i++) {
-    const e = Eh(i), s = o.s(i), r = R(i);
-    lo.push(e == null ? null : e * Math.exp(-2.5 * s)); hi.push(e == null ? null : e * Math.exp(2.5 * s));
-    [r, lo.at(-1), hi.at(-1)].forEach(v => { if (v != null) { mn = Math.min(mn, v); mx = Math.max(mx, v); } });
-  }
-  if (!isFinite(mn)) { host.innerHTML = '<div class="vacio">Sin datos en este periodo.</div>'; return; }
-  mn = Math.max(0, mn - (mx - mn) * 0.07); mx += (mx - mn) * 0.07;
-  const X = i => m.l + (W - m.l - m.r) * (i - ini) / (n - 1), Y = v => m.t + (H - m.t - m.b) * (1 - (v - mn) / (mx - mn || 1));
-  const base = H - m.b;
-  let banda = '', tramo = [];
-  const cerrar = () => { if (tramo.length > 1) banda += 'M' + tramo.map(i => X(i).toFixed(1) + ' ' + Y(hi[i - ini]).toFixed(1)).join('L') + 'L' + tramo.slice().reverse().map(i => X(i).toFixed(1) + ' ' + Y(lo[i - ini]).toFixed(1)).join('L') + 'Z'; tramo = []; };
-  for (let i = ini; i <= fin; i++) { if (hi[i - ini] != null) tramo.push(i); else cerrar(); } cerrar();
-  const paso0 = (mx - mn) / 4, mag = Math.pow(10, Math.floor(Math.log10(paso0 || 1))), paso = [1, 2, 2.5, 5, 10].map(k => k * mag).find(p => p >= paso0) || mag * 10;
-  let rej = '';
-  for (let v = Math.ceil(mn / paso) * paso; v <= mx; v += paso) rej += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--linea)"/><text x="${m.l - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--tinta-3)">${nf.format(v)}</text>`;
-  let ejes = '';
-  for (let i = ini; i <= fin; i++) {
-    const d = dia(i), mesIni = d.getUTCDate() === 1, lun = d.getUTCDay() === 1;
-    if ((n > 75 && mesIni) || (n <= 75 && n > 24 && lun) || (n <= 24 && (i - ini) % 3 === 0)) {
-      const txt = n > 75 ? MES[d.getUTCMonth()] + (d.getUTCMonth() === 0 || i - ini < 31 ? ' ' + String(d.getUTCFullYear()).slice(2) : '') : fCorta(i);
-      ejes += `<text x="${X(i).toFixed(1)}" y="${H - 8}" text-anchor="${i > fin - n * 0.04 ? 'end' : 'middle'}" font-size="12" fill="var(--tinta-3)">${txt}</text>`;
+/* En cambios de nivel o tendencia, «lo habitual» dentro del episodio es el nivel previo al cambio */
+const SERIES = new Map();
+function serie(a) {
+  if (SERIES.has(a.alerta_id)) return SERIES.get(a.alerta_id);
+  const W = D.win[a.alerta_id]; if (!W) return null;
+  let S = W;
+  if (/cambio_/.test(a.tipo_alerta)) {
+    const t0 = a.t0 - W.i0, t1 = a.t1 - W.i0, e = W.e.slice();
+    for (let i = Math.max(0, t0); i <= Math.min(e.length - 1, t1); i++) {
+      const xs = []; for (let k = 1; xs.length < 4 && i - 7 * k >= 0; k++) { const j = i - 7 * k; if (j < t0 && W.r[j] != null) xs.push(W.r[j]); }
+      if (xs.length) e[i] = xs.reduce((x, y) => x + y, 0) / xs.length;
     }
+    S = { ...W, e };
   }
-  const zonas = (o.zonas || []).filter(z => z.b >= ini && z.a <= fin).map(z => {
-    const a = X(Math.max(z.a - 0.5, ini)), b = X(Math.min(z.b + 0.5, fin));
-    return `<rect x="${a.toFixed(1)}" y="${m.t}" width="${Math.max(b - a, 3).toFixed(1)}" height="${base - m.t}" fill="var(--baja)" opacity="${z.fuerte ? 0.16 : 0.08}"/>`;
-  }).join('');
-  let cal = '';
-  if (o.cal) {
-    o.cal.campanias.forEach(([a, b]) => { if (b >= ini && a <= fin) cal += `<rect x="${X(Math.max(a, ini)).toFixed(1)}" y="${base + 7}" width="${Math.max(X(Math.min(b, fin)) - X(Math.max(a, ini)), 2).toFixed(1)}" height="4" rx="2" fill="var(--tinta-3)" opacity=".55"/>`; });
-    o.cal.festivos.forEach(([t]) => { if (t >= ini && t <= fin) cal += `<path d="M${X(t).toFixed(1)} ${base + 5}l4 4-4 4-4-4z" fill="var(--tinta-2)"/>`; });
-  }
-  const zf = o.rotular ? (o.zonas || []).find(z => z.fuerte && z.a >= ini && z.a <= fin) : null;
-  const rotulo = zf ? `<text x="${Math.min(X(zf.a) + 6, W - m.r - 96).toFixed(1)}" y="${m.t + 15}" font-size="12" font-weight="600" fill="var(--baja)">Desde el ${fCorta(zf.a)}</text>` : '';
-  host.classList.toggle('trazar', !!o.trazar);
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.etiqueta || 'Ventas diarias reales frente a lo habitual')}">
-    ${rej}${ejes}${zonas}<path d="${banda}" fill="var(--banda)" opacity=".9"/>
-    <path d="${camino(o.e, o.off, ini, fin, X, Y)}" fill="none" stroke="var(--habitual)" stroke-width="1.5" stroke-dasharray="5 4"/>
-    <path class="real" pathLength="1" d="${camino(o.r, o.off, ini, fin, X, Y)}" fill="none" stroke="var(--serie)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${rotulo}${cal}<line class="cruz" y1="${m.t}" y2="${base}" stroke="var(--tinta-3)" visibility="hidden"/>
-    <circle class="pto" r="4.5" fill="var(--serie)" stroke="var(--sup)" stroke-width="2" visibility="hidden"/>
-    <rect class="zona" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${base - m.t + 16}" fill="transparent"/></svg>`;
-  const svg = $('svg', host), cruz = $('.cruz', svg), pto = $('.pto', svg);
-  $('.zona', svg).addEventListener('pointermove', ev => {
-    const b = svg.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * W;
-    const i = clamp(Math.round(ini + (x - m.l) / (W - m.l - m.r) * (n - 1)), ini, fin), r = R(i), e = Eh(i);
-    if (r == null) return;
-    cruz.setAttribute('x1', X(i)); cruz.setAttribute('x2', X(i)); cruz.setAttribute('visibility', 'visible');
-    pto.setAttribute('cx', X(i)); pto.setAttribute('cy', Y(r)); pto.setAttribute('visibility', 'visible');
-    let extra = '';
-    if (o.cal) {
-      const f = o.cal.festivos.find(([t]) => t === i); if (f) extra += `<br>Festivo${f[1] ? ': ' + esc(f[1]) : ''}`;
-      const c = o.cal.campanias.find(([a, b2]) => i >= a && i <= b2); if (c) extra += `<br>${esc(c[2] || 'Campaña activa')}`;
-    }
-    verTip(`<b>${DSEM[dia(i).getUTCDay()]}, ${fLarga(i)}</b><br>Real: ${eur(r)}` + (e != null ? `<br>Lo habitual: ${eur(e)}<br>Diferencia: ${pct((r / e - 1) * 100)}` : '') + extra, ev.clientX, ev.clientY);
-  });
-  svg.addEventListener('pointerleave', () => { sinTip(); cruz.setAttribute('visibility', 'hidden'); pto.setAttribute('visibility', 'hidden'); });
+  SERIES.set(a.alerta_id, S); return S;
 }
+const suave = (arr, k = 3) => arr.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - k); j <= Math.min(arr.length - 1, i + k); j++) if (arr[j] != null) { s += arr[j]; n++; } return n ? s / n : null; });
 
-/* Miniatura sin ejes: para la lista de "qué mirar primero" y para los canales */
-function mini(o, W = 240, H = 62) {
-  const ini = Math.max(o.ini, o.off, 0), fin = Math.min(o.fin, o.off + o.r.length - 1), n = fin - ini + 1;
-  if (n < 3) return '';
-  let mn = Infinity, mx = -Infinity;
-  for (let i = ini; i <= fin; i++) [o.r[i - o.off], o.e[i - o.off]].forEach(v => { if (v != null) { mn = Math.min(mn, v); mx = Math.max(mx, v); } });
-  if (!isFinite(mn)) return '';
-  const X = i => 1 + (W - 2) * (i - ini) / (n - 1), Y = v => 3 + (H - 6) * (1 - (v - mn) / (mx - mn || 1));
-  const zonas = (o.zonas || []).filter(z => z.b >= ini && z.a <= fin).map(z => `<rect x="${X(Math.max(z.a, ini)).toFixed(1)}" y="0" width="${Math.max(X(Math.min(z.b, fin)) - X(Math.max(z.a, ini)), 2).toFixed(1)}" height="${H}" fill="var(--baja)" opacity=".14"/>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none" aria-hidden="true">${zonas}<path d="${camino(o.e, o.off, ini, fin, X, Y)}" fill="none" stroke="var(--habitual)" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><path d="${camino(o.r, o.off, ini, fin, X, Y)}" fill="none" stroke="var(--serie)" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+function repuntuar(lista) {
+  const { wi, ws, wp } = E.w, tt = wi + ws + wp || 1, f = (a, x, y, z) => x * (a.comp_impacto || 0) + y * (a.severidad || 0) + z * (a.persistencia || 0);
+  return lista.map(a => ({ a, sc: Math.min(100, Math.round(a.score * (f(a, wi, ws, wp) / tt) / (f(a, 50, 30, 20) / 100 || 1))) }))
+    .sort((x, y) => y.sc - x.sc || y.a.score - x.a.score);
 }
-const zonaDe = (a, fuerte = true) => ({ a: Math.max(a.t0, 0), b: a.t1, fuerte });
+const scoreDe = a => (repuntuar([a])[0] || {}).sc ?? Math.round(a.score);
+const nivelTxt = sc => sc >= 60 ? 'alta' : sc >= 35 ? 'media' : 'baja';
 
-/* ------------------------------------------------------------------ pulso de la red */
-const mezcla = v => {
-  if (v == null) return null;
-  const m = Math.abs(v), paso = m < 2 ? 0 : m < 5 ? 28 : m < 9 ? 48 : m < 14 ? 68 : m < 20 ? 86 : 100;
-  return paso === 0 ? 'var(--celda)' : `color-mix(in oklab, var(--${v < 0 ? 'baja' : 'sube'}) ${paso}%, var(--celda))`;
-};
-function pulso(host, o) {
-  const ns = D.n_sem, sem = Math.min(o.semanas, ns), w0 = ns - sem;
-  const cw = o.compacto ? 13 : 15, ch = o.compacto ? 13 : 16, g = 2, etq = o.compacto ? 132 : 168, der = 70, cabH = 22;
-  const iniSem = w => N - 7 * (ns - w);
-  const media4 = id => { const v = D.matriz[id].slice(-4).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const nAl = new Map(); PRINC.forEach(a => { if (a.tipo_alerta !== 'mercado' && a.t1 >= iniSem(w0)) nAl.set(a.restaurante_id, (nAl.get(a.restaurante_id) || 0) + 1); });
-  const orden = { desv: (a, b) => (media4(a.id) ?? 99) - (media4(b.id) ?? 99), nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es'), alertas: (a, b) => (nAl.get(b.id) || 0) - (nAl.get(a.id) || 0) }[o.orden];
-  const grupos = new Map();
-  D.restaurantes.forEach(r => { const k = o.grupo === 'pais' ? (PAIS[r.pais] || r.pais) : o.grupo === 'marca' ? r.marca : ''; (grupos.get(k) || grupos.set(k, []).get(k)).push(r); });
-  const W = etq + sem * (cw + g) + der;
-  let y = 18, cuerpo = '', meses = '';
-  for (let w = w0; w < ns; w++) { const d = dia(iniSem(w)); if (d.getUTCDate() <= 7) meses += `<text x="${etq + (w - w0) * (cw + g)}" y="11" font-size="11" fill="var(--tinta-3)">${MES[d.getUTCMonth()]}${d.getUTCMonth() === 0 ? ' ' + String(d.getUTCFullYear()).slice(2) : ''}</text>`; }
-  [...grupos.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([nombre, lista]) => {
-    if (nombre) {
-      cuerpo += `<text x="0" y="${y + 15}" font-size="12.5" font-weight="700" fill="var(--tinta)">${esc(nombre)}</text><text x="${etq - 10}" y="${y + 15}" text-anchor="end" font-size="11.5" fill="var(--tinta-3)">${lista.length}</text>`;
-      const pais = lista[0].pais;
-      if (o.grupo === 'pais') PRINC.filter(a => a.tipo_alerta === 'mercado' && a.pais === pais).forEach(a => {
-        const w = Math.floor((a.t0 - iniSem(0)) / 7); if (w < w0 || w >= ns) return;
-        const x = etq + (w - w0) * (cw + g) + cw / 2;
-        cuerpo += `<path class="mk" data-a="${a.alerta_id}" d="M${x - 4.5} ${y + 8}h9l-4.5 7z" fill="var(--tinta-2)" style="cursor:pointer"/>`;
-      });
-      y += cabH;
-    }
-    lista.slice().sort(orden).forEach(r => {
-      const fila = D.matriz[r.id]; let celdas = '';
-      for (let w = w0; w < ns; w++) {
-        const v = fila[w], x = etq + (w - w0) * (cw + g);
-        celdas += v == null ? `<rect x="${x + 0.5}" y="${y + 0.5}" width="${cw - 1}" height="${ch - 1}" rx="2" fill="none" stroke="var(--linea)"/>`
-          : `<rect class="c" data-w="${w}" x="${x}" y="${y}" width="${cw}" height="${ch}" rx="2" style="fill:${mezcla(v)}"/>`;
-      }
-      PRINC.filter(a => a.restaurante_id === r.id && a.prioridad === 'Alta').forEach(a => {
-        const w = Math.floor((Math.max(a.t0, 0) - iniSem(0)) / 7); if (w < w0 || w >= ns) return;
-        celdas += `<circle cx="${etq + (w - w0) * (cw + g) + cw / 2}" cy="${y + ch / 2}" r="2.3" fill="var(--tinta)" pointer-events="none"/>`;
-      });
-      const m4 = media4(r.id), ab = ABIERTAS.filter(a => a.restaurante_id === r.id).length;
-      cuerpo += `<g class="fila-r" data-r="${r.id}"><rect x="0" y="${y - 1}" width="${W}" height="${ch + 2}" fill="transparent"/>
-        <text class="nom" x="0" y="${y + ch - 3.5}" font-size="${o.compacto ? 11.5 : 12.5}" fill="var(--tinta-2)">${esc(r.nombre)}</text>${celdas}
-        <text x="${etq + sem * (cw + g) + 50}" y="${y + ch - 3.5}" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--tinta)">${m4 == null ? '' : pct(m4, 0)}</text>
-        ${ab ? `<circle cx="${etq + sem * (cw + g) + 61}" cy="${y + ch / 2}" r="4" fill="var(--faro)" stroke="var(--aviso)"/>` : ''}</g>`;
-      y += ch + g;
-    });
-    y += 8;
-  });
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${y}" width="${W}" height="${y}" role="img" aria-label="Desviación semanal de cada restaurante frente a su nivel anterior">${meses}
-    <text x="${etq + sem * (cw + g) + 50}" y="11" text-anchor="end" font-size="11" fill="var(--tinta-3)">4 sem.</text>${cuerpo}</svg>`;
-  const svg = $('svg', host);
-  svg.addEventListener('pointermove', ev => {
-    const c = ev.target.closest('.c'), mk = ev.target.closest('.mk');
-    if (mk) { const a = POR_ID.get(mk.dataset.a); return verTip(`<b>Movimiento de mercado</b><br>${esc(a.titulo)}`, ev.clientX, ev.clientY); }
-    if (!c) return sinTip();
-    const r = REST.get(c.closest('.fila-r').dataset.r), w = +c.dataset.w, v = D.matriz[r.id][w];
-    verTip(`<b>${esc(r.nombre)}</b><br>Semana del ${fCorta(iniSem(w))}<br>${pct(v)} frente a su nivel anterior`, ev.clientX, ev.clientY);
-  });
-  svg.addEventListener('pointerleave', sinTip);
-  svg.addEventListener('click', ev => {
-    const mk = ev.target.closest('.mk'); if (mk) return ir('a-' + mk.dataset.a);
-    const f = ev.target.closest('.fila-r'); if (f) ir('r-' + f.dataset.r);
-  });
-}
-const ESCALA = `<div class="escala"><span>−20 % o menos</span><span class="tramo">${[-25, -16, -11, -7, -3, 0, 3, 7, 11, 16, 25].map(v => `<i style="background:${mezcla(v)}"></i>`).join('')}</span><span>+20 % o más</span>
-  <span class="marca-a"><i></i>empieza una alerta de prioridad alta</span><span class="marca-a"><i class="ab"></i>tiene una alerta abierta</span></div>`;
-
-/* ------------------------------------------------------------------ mapa de la red */
-const colorPunto = v => v == null ? 'var(--tinta-3)' : Math.abs(v) < 2 ? 'var(--punto)' : `color-mix(in oklab, var(--${v < 0 ? 'baja' : 'sube'}) ${Math.abs(v) < 5 ? 45 : Math.abs(v) < 10 ? 72 : 100}%, var(--punto))`;
-function mapa(host, o = {}) {
-  const M = D.mapa, P = (lat, lon) => [(lon - M.lon0) * M.c * M.k, (M.lat1 - lat) * M.k];
-  const rs = D.restaurantes.filter(r => r.lat != null).map(r => { const [x, y] = P(r.lat, r.lon); return { r, x, y, v: media4(r.id), ab: ABIERTAS.filter(a => a.restaurante_id === r.id).length }; });
-  if (!rs.length) { host.innerHTML = '<div class="vacio"><b>No hay ubicaciones</b>El maestro de restaurantes no trae provincia ni coordenadas reconocibles.</div>'; return; }
-  let x0 = Math.min(...rs.map(d => d.x)), x1 = Math.max(...rs.map(d => d.x)), y0 = Math.min(...rs.map(d => d.y)), y1 = Math.max(...rs.map(d => d.y));
-  const mg = Math.max(34, (x1 - x0) * 0.07); x0 -= mg; x1 += mg; y0 -= mg; y1 += mg;
-  const asp = o.aspecto || 1.5; let w = x1 - x0, h = y1 - y0;
-  if (w / h < asp) { const nw = h * asp; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / asp; y0 -= (nh - h) / 2; h = nh; }
-  const u = w / 100, vmax = Math.max(...rs.map(d => d.r.vol || 1)), propios = new Set(rs.map(d => d.r.pais));
-  const rad = d => u * (o.escala || 1) * (0.62 + 0.85 * Math.sqrt((d.r.vol || 1) / vmax)) * (o.foco ? (d.r.id === o.foco ? 1.5 : 0.75) : 1);
-  rs.sort((a, b) => (a.r.id === o.foco) - (b.r.id === o.foco) || a.ab - b.ab || (b.v ?? 0) - (a.v ?? 0));
-  host.classList.add('mapa');
-  host.innerHTML = `<svg viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="Mapa de restaurantes coloreados por su desviación de las últimas cuatro semanas">
-    ${M.paises.map(p => `<path class="pais ${propios.has(p.iso) ? 'propio' : ''}" d="${p.d}"/>`).join('')}
-    ${rs.map(d => (d.ab && !o.foco) || d.r.id === o.foco ? `<circle class="anillo" cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="${rad(d).toFixed(2)}" stroke-width="${(u * 0.32).toFixed(2)}"><animate attributeName="r" values="${rad(d).toFixed(2)};${(rad(d) * 2.8).toFixed(2)}" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".95;0" dur="2.4s" repeatCount="indefinite"/></circle>` : '').join('')}
-    ${rs.map(d => `<circle class="r" data-r="${d.r.id}" cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="${rad(d).toFixed(2)}" style="fill:${colorPunto(d.v)}" stroke="${d.ab ? 'var(--faro)' : 'var(--sup)'}" stroke-width="${(u * (d.ab ? 0.34 : 0.22)).toFixed(2)}" opacity="${o.foco && d.r.id !== o.foco ? 0.4 : 1}"/>`).join('')}</svg>
-    ${o.sinLeyenda ? '' : `<div class="mapa-ley"><span><i style="background:var(--baja)"></i>vende por debajo de su nivel</span><span><i style="background:var(--punto)"></i>en su nivel</span><span><i style="background:var(--sube)"></i>por encima</span><span><i class="an"></i>tiene una alerta abierta</span><span>El tamaño indica las ventas del local.</span></div>`}`;
-  const svg = $('svg', host);
-  svg.addEventListener('pointermove', ev => {
-    const c = ev.target.closest('.r'); if (!c) return sinTip();
-    const d = rs.find(x => x.r.id === c.dataset.r);
-    verTip(`<b>${esc(d.r.nombre)}</b><br>${esc(d.r.marca)}, ${esc(d.r.provincia)}<br>Últimas 4 semanas: ${d.v == null ? 'sin dato' : pct(d.v)}${d.ab ? `<br>${plural(d.ab, 'alerta abierta', 'alertas abiertas')}` : ''}`, ev.clientX, ev.clientY);
-  });
-  svg.addEventListener('pointerleave', sinTip);
-  svg.addEventListener('click', ev => { const c = ev.target.closest('.r'); if (c) ir('r-' + c.dataset.r); });
-}
-
-/* Ventas semanales de toda la red frente a lo habitual */
-function redSemanal(n = 26) {
-  const ks = D.restaurantes.map(r => r.id + '|TOTAL').filter(k => D.series[k]), out = [];
-  for (let w = n - 1; w >= 0; w--) {
-    const b = HOY - 7 * w, a = b - 6; let r = 0, e = 0;
-    if (a < 0) continue;
-    ks.forEach(k => { const S = D.series[k]; for (let i = a; i <= b; i++) if (S.r[i] != null && S.e[i] != null) { r += S.r[i]; e += S.e[i]; } });
-    out.push({ a, r, e, p: e > 0 ? (r / e - 1) * 100 : 0 });
-  }
-  return out;
-}
-function barrasRed(host, sem) {
-  const W = Math.max(320, Math.round(host.clientWidth || 520)), H = 96, tope = Math.max(1.2, ...sem.map(s => Math.abs(s.p))), bw = (W - 4) / sem.length, y0 = H / 2 + 2, esc2 = (H / 2 - 8) / tope;
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Desviación semanal de las ventas de toda la red frente a lo habitual">
-    <line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--linea)"/>
-    ${sem.map((s, i) => { const h = Math.max(1.5, Math.abs(s.p) * esc2); return `<rect class="b" data-i="${i}" x="${(2 + i * bw + 1).toFixed(1)}" y="${(s.p < 0 ? y0 : y0 - h).toFixed(1)}" width="${Math.max(bw - 2, 2).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="var(--${s.p < 0 ? 'baja' : 'sube'})" opacity="${i >= sem.length - 4 ? 1 : 0.62}"/><rect data-i="${i}" x="${(2 + i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent"/>`; }).join('')}</svg>`;
-  const svg = $('svg', host);
-  svg.addEventListener('pointermove', ev => { const b = ev.target.closest('[data-i]'); if (!b) return sinTip(); const x = sem[+b.dataset.i]; verTip(`<b>Semana del ${fCorta(x.a)}</b><br>Vendido: ${eur(x.r)}<br>Lo habitual: ${eur(x.e)}<br>Diferencia: ${pct(x.p)}`, ev.clientX, ev.clientY); });
-  svg.addEventListener('pointerleave', sinTip);
-}
-
-/* Lo que se ha dejado de vender (o se ha vendido de más), acumulado día a día */
-function acumulado(host, a) {
-  const s = serieDe(a), t0 = Math.max(a.t0, s.off, 0), pts = []; let ac = 0;
-  for (let i = t0; i <= Math.min(a.t1, s.off + s.r.length - 1); i++) { const r = s.r[i - s.off], e = s.e[i - s.off]; if (r != null && e != null) ac += r - e; pts.push([i, ac]); }
-  if (pts.length < 4) { host.innerHTML = ''; return; }
-  if (ac && Math.abs(a.impacto_eur / ac - 1) < 0.15) { const k = a.impacto_eur / ac; pts.forEach(p => { p[1] *= k; }); ac = a.impacto_eur; }
-  const proy = a.estado === 'abierta' && a.impacto_proyectado_4s_eur != null ? a.impacto_proyectado_4s_eur : null;
-  const W = Math.max(280, Math.round(host.clientWidth || 380)), H = 170, m = { l: 8, r: 8, t: 22, b: 22 }, fin = pts.at(-1)[0] + (proy != null ? 28 : 0);
-  const vals = [0, ...pts.map(p => p[1]), proy != null ? ac + proy : 0], mn = Math.min(...vals), mx = Math.max(...vals);
-  const X = i => m.l + (W - m.l - m.r) * (i - t0) / Math.max(fin - t0, 1), Y = v => m.t + (H - m.t - m.b) * (1 - (v - mn) / (mx - mn || 1));
-  const col = ac < 0 ? 'var(--baja)' : 'var(--sube)', linea = pts.map((p, k) => (k ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('');
-  const ux = X(pts.at(-1)[0]), uy = Y(ac), derecha = ux > W * 0.6;
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Diferencia acumulada frente a lo habitual durante el episodio">
-    <path d="${linea}L${ux.toFixed(1)} ${Y(0).toFixed(1)}L${X(t0).toFixed(1)} ${Y(0).toFixed(1)}Z" fill="${col}" opacity=".16"/>
-    <line x1="${m.l}" x2="${W - m.r}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--linea-2)"/>
-    <path d="${linea}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
-    ${proy != null ? `<path d="M${ux.toFixed(1)} ${uy.toFixed(1)}L${X(fin).toFixed(1)} ${Y(ac + proy).toFixed(1)}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 4"/>` : ''}
-    <circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="4" fill="${col}" stroke="var(--sup)" stroke-width="2"/>
-    <text x="${(ux + (derecha && proy == null ? -8 : 8)).toFixed(1)}" y="${(uy + (ac < 0 ? -9 : 16)).toFixed(1)}" text-anchor="${derecha && proy == null ? 'end' : 'start'}" font-size="13" font-weight="700" fill="var(--tinta)">${eur(ac)}</text>
-    <text x="${m.l}" y="${H - 5}" font-size="12" fill="var(--tinta-3)">${fCorta(t0)}</text><text x="${ux.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="12" fill="var(--tinta-3)">${fCorta(pts.at(-1)[0])}</text>
-    <rect class="zona" x="${m.l}" y="0" width="${ux - m.l}" height="${H}" fill="transparent"/></svg>`;
-  const svg = $('svg', host);
-  $('.zona', svg).addEventListener('pointermove', ev => { const b = svg.getBoundingClientRect(), x = (ev.clientX - b.left) / b.width * W; const k = clamp(Math.round((x - m.l) / Math.max(ux - m.l, 1) * (pts.length - 1)), 0, pts.length - 1); verTip(`<b>${fLarga(pts[k][0])}</b><br>Acumulado: ${eur(pts[k][1])}`, ev.clientX, ev.clientY); });
-  svg.addEventListener('pointerleave', sinTip);
-}
-
-/* Qué días de la semana fallan: media real frente a lo habitual dentro del episodio */
-function porDiaSemana(host, a) {
-  const s = serieDe(a), R = Array(7).fill(0), Eh = Array(7).fill(0), n = Array(7).fill(0);
-  for (let i = Math.max(a.t0, s.off, 0); i <= Math.min(a.t1, s.off + s.r.length - 1); i++) { const r = s.r[i - s.off], e = s.e[i - s.off]; if (r == null || e == null) continue; const d = (dia(i).getUTCDay() + 6) % 7; R[d] += r; Eh[d] += e; n[d]++; }
-  if (n.some(x => !x)) { host.innerHTML = ''; return; }
-  const W = Math.max(280, Math.round(host.clientWidth || 380)), H = 170, m = { t: 8, b: 40 }, g = W / 7, tope = Math.max(...R.map((r, d) => Math.max(r, Eh[d]) / n[d])), Y = v => m.t + (H - m.t - m.b) * (1 - v / tope), bw = Math.min(22, g * 0.3);
-  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Venta media por día de la semana durante el episodio, real frente a lo habitual">
-    ${R.map((r, d) => { const rv = r / n[d], ev = Eh[d] / n[d], cx = g * d + g / 2, p = (rv / ev - 1) * 100;
-      return `<g data-d="${d}"><rect x="${(g * d).toFixed(1)}" y="0" width="${g.toFixed(1)}" height="${H}" fill="transparent"/>
-        <rect x="${(cx - bw - 1).toFixed(1)}" y="${Y(ev).toFixed(1)}" width="${bw}" height="${(H - m.b - Y(ev)).toFixed(1)}" rx="3" fill="var(--habitual)" opacity=".45"/>
-        <rect x="${(cx + 1).toFixed(1)}" y="${Y(rv).toFixed(1)}" width="${bw}" height="${(H - m.b - Y(rv)).toFixed(1)}" rx="3" fill="var(--serie)"/>
-        <text x="${cx.toFixed(1)}" y="${H - 23}" text-anchor="middle" font-size="12" fill="var(--tinta-2)">${DSEM[(d + 1) % 7].slice(0, 3)}</text>
-        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tinta)">${pct(p, 0)}</text></g>`; }).join('')}
-    <line x1="0" x2="${W}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--linea-2)"/></svg>`;
-  const svg = $('svg', host);
-  svg.addEventListener('pointermove', ev => { const gd = ev.target.closest('[data-d]'); if (!gd) return sinTip(); const d = +gd.dataset.d; verTip(`<b>${DSEM[(d + 1) % 7]}</b> (${plural(n[d], 'día', 'días')})<br>Media real: ${eur(R[d] / n[d])}<br>Lo habitual: ${eur(Eh[d] / n[d])}`, ev.clientX, ev.clientY); });
-  svg.addEventListener('pointerleave', sinTip);
-}
-
-/* ------------------------------------------------------------------ navegación */
-const TITULO = { hoy: 'Qué mirar hoy', alertas: 'Alertas', red: 'Pulso de la red', informe: 'Informe de la semana', metodo: 'Cómo funciona y cuánto acierta' };
-function ir(h) { if (location.hash === '#' + h) pintar(); else location.hash = h; }
-function leerHash() {
-  const h = location.hash.slice(1);
-  if (h.startsWith('a-') && POR_ID.has(h.slice(2))) { let a = POR_ID.get(h.slice(2)); if (a.agrupada_en && POR_ID.has(a.agrupada_en)) a = POR_ID.get(a.agrupada_en); E.vista = 'alertas'; E.alerta = a.alerta_id; if (a.t1 < N - E.f.periodo && E.f.periodo) E.f.periodo = 0; }
-  else if (h.startsWith('r-') && REST.has(h.slice(2))) { E.vista = 'rest'; E.rest = h.slice(2); }
-  else E.vista = TITULO[h] ? h : 'hoy';
-}
-function pintarNav() {
-  $('#nav').innerHTML = [['hoy', 'Hoy'], ['alertas', 'Alertas'], ['red', 'Red'], ['informe', 'Informe'], ['metodo', 'Método']].map(([k, t]) =>
-    `<a href="#${k}" ${E.vista === k || (k === 'red' && E.vista === 'rest') ? 'aria-current="page"' : ''}>${svgI(k)}<span>${t}</span>${k === 'alertas' && ABIERTAS.length ? `<span class="cuenta" title="Alertas abiertas">${ABIERTAS.length}</span>` : ''}</a>`).join('');
-}
-function pintar() {
-  sinTip(); leerHash(); pintarNav();
-  const v = $('#vista'), clave = E.vista + (E.vista === 'rest' ? E.rest : ''), llega = clave !== E.claveVista;
-  E.claveVista = clave; v.classList.toggle('llega', llega); if (llega) E.trazar = true;
-  $('#titulo-vista').textContent = E.vista === 'rest' ? REST.get(E.rest).nombre : TITULO[E.vista];
-  ({ hoy: vistaHoy, alertas: vistaAlertas, red: vistaRed, informe: vistaInforme, metodo: vistaMetodo, rest: vistaRest })[E.vista](v);
-  if (E.vista !== 'alertas') v.scrollTop = 0;
-}
-
-/* ------------------------------------------------------------------ vista: hoy */
-function vistaHoy(v) {
-  const rec30 = PRINC.filter(a => a.t1 >= N - 30), nuevas7 = PRINC.filter(a => a.td >= N - 7);
-  const caidas = rec30.filter(a => a.direccion === 'caída' && a.tipo_alerta !== 'mercado');
-  const suma = caidas.reduce((s, a) => s + a.impacto_eur, 0), nRest = new Set(caidas.map(a => a.restaurante_id)).size;
-  const altas = rec30.filter(a => a.prioridad === 'Alta').length;
-  const primero = rec30.filter(a => a.tipo_alerta !== 'recuperacion' && VAL[a.alerta_id] !== 'ruido')
-    .sort((a, b) => (b.estado === 'abierta') - (a.estado === 'abierta') || b.score - a.score).slice(0, 6);
-  const titular = ABIERTAS.length
-    ? `${plural(ABIERTAS.length, 'alerta sigue abierta', 'alertas siguen abiertas')} y ${nuevas7.length === 1 ? 'una es' : nuevas7.length + ' son'} de esta semana`
-    : nuevas7.length ? `${plural(nuevas7.length, 'alerta nueva', 'alertas nuevas')} esta semana, ninguna sigue abierta` : 'Semana tranquila: ninguna alerta nueva ni abierta';
-  const porCanal = new Map(), porMarca = new Map();
-  caidas.forEach(a => { porCanal.set(a.canal, (porCanal.get(a.canal) || 0) + a.impacto_eur); const k = `${a.marca}, ${PAIS[a.pais] || a.pais}`; porMarca.set(k, (porMarca.get(k) || 0) + a.impacto_eur); });
-  const barras = m => { const xs = [...m.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5), top = Math.abs(xs[0]?.[1] || 1); return xs.map(([k, val]) => `<span>${esc(k)}</span><span class="pista"><i style="width:${(Math.abs(val) / top * 100).toFixed(0)}%"></i></span><span class="v">${eur(val)}</span>`).join(''); };
-  const mercado = PRINC.filter(a => a.tipo_alerta === 'mercado' && a.t1 >= N - 120).sort((a, b) => b.t0 - a.t0).slice(0, 4);
-  const sem = redSemanal(26), u4 = sem.slice(-4), r4 = u4.reduce((x, y) => x + y.r, 0), e4 = u4.reduce((x, y) => x + y.e, 0), p4 = e4 ? (r4 / e4 - 1) * 100 : 0;
-  v.innerHTML = `<div class="hoy">
-    <section class="hero">
-      <div class="hero-txt">${D.sinteticos ? '<span class="sint">Datos sintéticos de demostración</span>' : ''}
-        <h2>${titular}</h2>
-        <p>En los últimos 30 días hay ${plural(rec30.length, 'alerta', 'alertas')}, ${altas} de prioridad alta, en ${plural(nRest, 'restaurante', 'restaurantes')}. Datos hasta el ${fLarga(HOY)}.</p>
-        <div class="hero-kpis"><div><b>${ABIERTAS.length}</b><span>${ABIERTAS.length === 1 ? 'alerta abierta' : 'alertas abiertas'} ahora mismo</span></div>
-          <div><b>${eur(suma)}</b><span>caídas detectadas en 30 días</span></div>
-          <div><b>${pct(p4)}</b><span>toda la red frente a lo habitual, 4 semanas</span></div></div>
-        <div class="hero-red"><h3><span>Toda la red, semana a semana, frente a lo habitual</span><b>${eur(r4)} en 4 semanas</b></h3><div id="red-sem"></div></div>
-      </div>
-      <div class="hero-mapa"><div id="mapa-hero"></div></div>
-    </section>
-    <div class="col">
-      <section class="bloque"><div class="cab"><h3 class="sec">Qué mirar primero</h3><span class="apunte">abiertas primero, luego por prioridad</span></div>
-        ${primero.length ? primero.map((a, i) => { const s = serieDe(a); return `<button class="pr-fila" data-ir="a-${a.alerta_id}">
-          <span class="n">${i + 1}</span><span class="t">${esc(a.titulo)}</span><span class="imp">${delta(a.impacto_eur, eur(a.impacto_eur))}</span>
-          <span class="m">${prio(a)}<span>Prioridad ${a.prioridad.toLowerCase()}</span><span class="punto-sep">${esc(a.tipo_negocio)}</span><span class="punto-sep">${duracion(a)}</span></span>
-          <span class="spark">${mini({ ...s, ini: Math.max(a.t0, 0) - 42, fin: Math.min(a.t1 + 10, HOY), zonas: [zonaDe(a)] }, 120, 30)}</span></button>`; }).join('') : '<div class="vacio"><b>Nada pendiente este mes</b>Amplía el periodo en Alertas para ver el histórico.</div>'}
-        <div class="pie-bloque"><button class="enlace" data-ir="alertas">Ver las ${rec30.length} alertas del mes</button></div></section>
-      ${caidas.length ? `<section class="bloque"><div class="cab"><h3 class="sec">Dónde se concentran las caídas</h3><span class="apunte">últimos 30 días</span></div>
-        <div class="conc"><h4>Por canal</h4>${barras(porCanal)}<h4>Por marca y país</h4>${barras(porMarca)}</div></section>` : ''}
-    </div>
-    <div class="col">
-      <section class="bloque"><div class="cab"><h3 class="sec">Pulso de la red</h3><button class="enlace" data-ir="red">Abrir la red completa</button></div>
-        <p class="apunte" style="padding:0 18px 10px">Cada fila es un restaurante y cada celda una semana, comparada con su propio nivel anterior. Últimos 6 meses.</p>
-        <div class="pulso" id="pulso"></div>${ESCALA}</section>
-      ${mercado.length ? `<section class="bloque"><div class="cab"><h3 class="sec">Movimientos de todo el mercado</h3><span class="apunte">una alerta por país, no una por restaurante</span></div>
-        <div class="mer">${mercado.map(a => `<button data-ir="a-${a.alerta_id}"><span>${esc(a.titulo)}</span>${delta(a.impacto_eur, eur(a.impacto_eur))}</button>`).join('')}</div></section>` : ''}
-    </div></div>`;
-  pulso($('#pulso'), { semanas: 26, grupo: 'pais', orden: 'desv', compacto: true });
-  mapa($('#mapa-hero'), { aspecto: 1.42 }); barrasRed($('#red-sem'), sem);
-}
-
-/* ------------------------------------------------------------------ vista: alertas */
-function filtradas() {
-  const f = E.f;
-  return PRINC.filter(a => (!f.periodo || a.t1 >= N - f.periodo) && (!f.prioridad || a.prioridad === f.prioridad) && (!f.tipo || a.tipo_negocio === f.tipo)
-    && (!f.dir || a.direccion === f.dir) && (!f.marca || a.marca === f.marca) && (!f.pais || a.pais === f.pais) && (!f.canal || a.canal === f.canal)
-    && (!f.abiertas || a.estado === 'abierta') && (!f.sinRevisar || !VAL[a.alerta_id]));
-}
-const opciones = (campo, todas, etq = x => x) => `<option value="">${todas}</option>` + [...new Set(PRINC.map(a => a[campo]).filter(Boolean))].sort().map(x => `<option value="${esc(x)}" ${E.f[{ tipo_negocio: 'tipo' }[campo] || campo] === x ? 'selected' : ''}>${esc(etq(x))}</option>`).join('');
-function vistaAlertas(v) {
-  const xs = filtradas();
-  if (!xs.some(a => a.alerta_id === E.alerta)) E.alerta = xs[0]?.alerta_id || null;
-  const scroll = $('.filas')?.scrollTop || 0;
-  v.innerHTML = `<div class="filtros">
-      ${seg('periodo', [[30, '30 días'], [90, '90 días'], [0, 'Todo']], E.f.periodo)}
-      ${seg('dir', [['', 'Todas'], ['caída', 'Caídas'], ['subida', 'Subidas']], E.f.dir)}
-      <label class="oculto" for="f-prioridad">Prioridad</label><select id="f-prioridad" data-f="prioridad"><option value="">Cualquier prioridad</option>${['Alta', 'Media', 'Baja'].map(p => `<option ${E.f.prioridad === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
-      <label class="oculto" for="f-tipo">Tipo</label><select id="f-tipo" data-f="tipo">${opciones('tipo_negocio', 'Cualquier tipo')}</select>
-      <label class="oculto" for="f-marca">Marca</label><select id="f-marca" data-f="marca">${opciones('marca', 'Todas las marcas')}</select>
-      <label class="oculto" for="f-pais">País</label><select id="f-pais" data-f="pais">${opciones('pais', 'Todos los países', p => PAIS[p] || p)}</select>
-      <label class="oculto" for="f-canal">Canal</label><select id="f-canal" data-f="canal">${opciones('canal', 'Todos los canales')}</select>
-      <button class="btn" type="button" data-conmuta="abiertas" aria-pressed="${E.f.abiertas}">Solo abiertas</button>
-      <button class="btn" type="button" data-conmuta="sinRevisar" aria-pressed="${E.f.sinRevisar}">Sin valorar</button>
-      <span class="sep"></span><button class="btn" type="button" id="btn-pesos" aria-pressed="${E.verPesos}">Ajustar prioridad</button>
-    </div>
-    ${E.verPesos ? `<section class="bloque pesos"><div><h3>Qué significa prioritario lo decides tú</h3><p>Mueve los pesos y la lista se reordena al momento. Los cambios se guardan en este navegador.</p><p style="margin-top:8px"><button class="enlace" id="pesos-reset">Volver a los pesos originales</button></p></div>
-      <div class="ctrl">${[['i', 'Euros en juego'], ['s', 'Cuánto se sale de lo normal'], ['p', 'Cuánto dura']].map(([k, t]) => `<label for="peso-${k}">${t}</label><input type="range" id="peso-${k}" data-peso="${k}" min="0" max="100" step="5" value="${Math.round(E.pesos[k] * 100)}"><output id="out-${k}">${Math.round(E.pesos[k] / (E.pesos.i + E.pesos.s + E.pesos.p || 1) * 100)} %</output>`).join('')}</div></section>` : ''}
-    <div class="al"><div class="bloque lista"><div class="lista-cab"><span>${plural(xs.length, 'alerta', 'alertas')}, ${eur(xs.filter(a => a.direccion === 'caída').reduce((s, a) => s + a.impacto_eur, 0))} en caídas</span><span>por prioridad</span></div>
-      <div class="filas" id="filas">${xs.length ? xs.map(filaAlerta).join('') : '<div class="vacio"><b>Ninguna alerta con estos filtros</b>Amplía el periodo o quita algún filtro.</div>'}</div></div>
-      <article class="bloque detalle" id="detalle"></article></div>`;
-  $('#filas').scrollTop = scroll;
-  detalleAlerta();
-}
-const filaAlerta = a => `<button class="fila" data-al="${a.alerta_id}" aria-current="${a.alerta_id === E.alerta}">
-  <span class="p">${prio(a)}<span class="punt">${Math.round(a.score)}</span></span><span class="t">${esc(a.titulo)}</span>
-  <span class="imp">${delta(a.impacto_eur, eur(a.impacto_eur))}</span>
-  <span class="sp">${mini({ ...serieDe(a), ini: Math.max(a.t0, 0) - 35, fin: Math.min(a.t1 + 7, HOY), zonas: [zonaDe(a)] }, 84, 22)}</span>
-  <span class="m"><span>${esc(a.tipo_negocio)}</span><span class="punto-sep ${a.estado === 'abierta' ? 'ab' : ''}">${duracion(a)}</span>${VAL[a.alerta_id] ? `<span class="punto-sep val">${VAL_TXT[VAL[a.alerta_id]]}</span>` : ''}</span></button>`;
-
-function detalleAlerta() {
-  const el = $('#detalle'), a = POR_ID.get(E.alerta);
-  if (!a) { el.innerHTML = '<div class="vacio"><b>Selecciona una alerta</b>El detalle aparece aquí.</div>'; return; }
-  const merc = a.tipo_alerta === 'mercado', cambio = a.desviacion_actual_pct != null, r = REST.get(a.restaurante_id);
-  const hechos = [
-    ['Vendido en el periodo', eur(a.real_eur), 'lo habitual: ' + eur(a.esperado_eur)],
-    ['Diferencia', eurS(a.impacto_eur), pct(a.desviacion_pct) + ' sobre lo habitual'],
-    cambio ? ['Nivel actual', pct(a.desviacion_actual_pct), 'frente a su nivel anterior'] : null,
-    a.impacto_proyectado_4s_eur != null ? ['Si sigue igual', eurS(a.impacto_proyectado_4s_eur), 'en las próximas 4 semanas'] : null,
-  ].filter(Boolean);
-  const pal = [['Tickets', a.tickets_pct], ['Ticket medio', a.ticket_medio_pct], merc ? null : ['Restaurantes comparables', a.comparables_pct]].filter(Boolean);
-  const tope = Math.max(10, ...pal.map(p => Math.abs(p[1] || 0)));
-  const med = [['Euros en juego', a.comp_impacto], ['Se sale de lo normal', a.severidad], ['Duración', a.persistencia]];
-  let canales = '';
-  if (!merc && r) {
-    const hijos = new Map((HIJOS.get(a.alerta_id) || []).map(h => [h.canal, h]));
-    const lista = (a.canal === 'Todos los canales' ? r.canales : ['TOTAL', ...r.canales.filter(c => c !== a.canal)]).map(c => {
-      const k = r.id + '|' + c, d = desvVentana(k, a.t0, a.t1), s = serieClave(k, r), h = hijos.get(c);
-      return `<button class="mini" data-ir="r-${r.id}" title="Abrir la ficha del restaurante"><span class="mt"><span>${c === 'TOTAL' ? 'Todo el restaurante' : esc(c)}</span>${d == null ? '' : delta(d, pctAbs(d))}</span>
-        ${mini({ ...s, ini: Math.max(a.t0, 0) - 56, fin: Math.min(a.t1 + 14, HOY), zonas: [zonaDe(a, !!h || c === 'TOTAL')] })}</button>`;
-    }).join('');
-    canales = `<section><h3 class="sec">${a.canal === 'Todos los canales' ? 'Cómo va cada canal en el mismo periodo' : 'El resto del restaurante en el mismo periodo'}</h3><div class="multi">${lista}</div></section>`;
-  }
-  el.innerHTML = `
-    <div class="d-meta"><span class="prio-txt">${prio(a)}Prioridad ${a.prioridad.toLowerCase()}, ${Math.round(a.score)} de 100</span>
-      <span class="chip">${esc(a.tipo_negocio)}</span><span class="chip">${esc(a.canal)}</span>
-      <span class="chip ${a.estado === 'abierta' ? 'abierta' : ''}">${a.estado === 'abierta' ? 'Abierta' : 'Cerrada'}</span><span class="chip">${a.alerta_id}</span></div>
-    <h2>${esc(a.titulo)}</h2>
-    ${r ? `<p class="apunte"><button class="enlace" data-ir="r-${r.id}">${esc(r.nombre)}</button>, ${esc(r.marca)}, ${esc(PAIS[r.pais] || r.pais)}, ${esc(r.provincia)}. ${esc(r.tipologia)}.</p>` : ''}
-    <div><p class="d-texto" id="d-texto">${esc(a.explicacion)}</p>${E.ia ? '<p class="ia-nota"><button class="enlace" id="btn-ia">Redactar con IA</button></p>' : ''}</div>
-    <div class="revisar"><h3>Qué revisar</h3>${esc(a.recomendacion)}</div>
-    <dl class="hechos">${hechos.map(h => `<div><dt>${h[0]}</dt><dd>${h[1]}<small>${esc(h[2])}</small></dd></div>`).join('')}</dl>
-    <section class="graf"><div class="graf-cab"><h3 class="sec">Ventas diarias frente a lo habitual</h3>${merc ? '' : seg('rango', [['episodio', 'El episodio'], ['180', '6 meses'], ['todo', 'Todo']], E.rango)}</div>
-      <div id="graf"></div>
-      <div class="leyenda"><span><i></i>Ventas reales</span><span><i class="h"></i>Lo habitual</span><span><i class="b"></i>Margen normal</span><span><i class="a"></i>Periodo en alerta</span>${merc ? '' : '<span><i class="f"></i>Festivo</span><span><i class="c"></i>Campaña</span>'}</div></section>
-    ${!merc && a.dias >= 5 ? `<section><h3 class="sec">Recorrido del episodio</h3><div class="rec">
-        <div><b>Empezó el ${fCorta(Math.max(a.t0, 0))}</b><span>${a.direccion === 'caída' ? 'Las ventas empiezan a quedar por debajo' : 'Las ventas empiezan a quedar por encima'}</span></div>
-        <div><b>Vigía avisó el ${fCorta(Math.max(a.td, 0))}</b><span>${a.td - a.t0 <= 0 ? 'El mismo día' : 'A los ' + plural(a.td - a.t0, 'día', 'días')}, al confirmar que no era ruido</span></div>
-        ${a.estado === 'abierta' ? `<div class="ahora"><b>Hoy, ${fCorta(HOY)}</b><span>Sigue abierta, ${plural(a.dias, 'día', 'días')}</span></div>` : `<div class="fin"><b>Terminó el ${fCorta(a.t1)}</b><span>${a.dias >= U.max_dias_cambio ? 'Pasa a considerarse su nivel normal' : 'Duró ' + plural(a.dias, 'día', 'días')}</span></div>`}</div></section>
-    <div class="dos">
-      <section class="sub-graf"><h3 class="sec">${a.direccion === 'caída' ? 'Lo que se ha dejado de vender' : 'Lo que se ha vendido de más'}</h3><p class="apunte">Diferencia acumulada frente a lo habitual, día a día.${a.estado === 'abierta' && a.impacto_proyectado_4s_eur != null ? ` La línea discontinua llega a ${eur(a.impacto_eur + a.impacto_proyectado_4s_eur)} si sigue igual 4 semanas más.` : ''}</p><div id="g-acum"></div></section>
-      <section class="sub-graf"><h3 class="sec">Qué días de la semana</h3><p class="apunte">Venta media real (color) frente a lo habitual (gris) durante el episodio.</p><div id="g-sem"></div></section>
-    </div>` : ''}
-    <div class="dos">
-      <section><h3 class="sec">De dónde viene</h3><div class="pal">${pal.map(([t, val]) => { const w = Math.abs(val || 0) / tope * 50; return `<span>${t}</span><span class="eje"><i style="${val < 0 ? `right:50%;width:${w}%;background:var(--baja)` : `left:50%;width:${w}%;background:var(--sube)`}"></i></span><span class="v">${pct(val)}</span>`; }).join('')}</div>
-        <p class="apunte" style="margin-top:8px">${merc ? 'Ventas = tickets × ticket medio.' : 'Ventas = tickets × ticket medio. Lo de los comparables ya está descontado de la alerta.'}</p></section>
-      <section><h3 class="sec">Por qué tiene esta prioridad</h3><div class="med">${med.map(([t, val]) => `<span>${t}</span><span class="pista"><i style="width:${Math.round((val || 0) * 100)}%"></i></span><span>${Math.round((val || 0) * 100)} de 100</span>`).join('')}</div>
-        <p style="margin-top:10px;font-size:13.5px"><b>Confianza ${a.confianza.toLowerCase()}.</b> ${esc(a.confianza_motivo ? a.confianza_motivo.charAt(0).toUpperCase() + a.confianza_motivo.slice(1) + '.' : 'Señal moderada.')}</p>
-        <p class="apunte" style="margin-top:4px">${a.alertas_previas_12m ? `Esta serie tuvo ${plural(a.alertas_previas_12m, 'alerta', 'alertas')} más en los 12 meses anteriores.` : 'Es la primera alerta de esta serie en 12 meses.'}</p></section>
-    </div>
-    ${canales}
-    <details class="tabla"><summary>Ver los días del episodio en tabla</summary><div class="tabla-scroll" id="tabla"></div></details>
-    <div class="valorar"><p>¿Te ha servido esta alerta?</p>
-      ${Object.entries(VAL_TXT).map(([k, t]) => `<button class="btn" type="button" data-val="${k}" aria-pressed="${VAL[a.alerta_id] === k}">${t}</button>`).join('')}
-      <button class="btn" type="button" id="btn-preg" style="margin-left:auto">Preguntar por esta alerta</button></div>`;
-  pintarGrafAlerta(a);
-  if ($('#g-acum')) { acumulado($('#g-acum'), a); porDiaSemana($('#g-sem'), a); }
-  const s = serieDe(a); let filas = '';
-  for (let i = Math.max(a.t0 - 7, s.off, 0); i <= Math.min(a.t1 + 7, s.off + s.r.length - 1); i++) {
-    const rr = s.r[i - s.off], e = s.e[i - s.off];
-    filas += `<tr><td>${fLarga(i)}${i >= a.t0 && i <= a.t1 ? ', en alerta' : ''}</td><td class="num">${eur(rr)}</td><td class="num">${eur(e)}</td><td class="num">${rr != null && e ? pct((rr / e - 1) * 100) : ''}</td></tr>`;
-  }
-  $('#tabla').innerHTML = `<table><thead><tr><th>Día</th><th class="num">Real</th><th class="num">Lo habitual</th><th class="num">Diferencia</th></tr></thead><tbody>${filas}</tbody></table>`;
-}
-function pintarGrafAlerta(a) {
-  const s = serieDe(a), t0 = Math.max(a.t0, 0);
-  const [ini, fin] = a.serie ? [s.off, s.off + s.r.length - 1] : E.rango === 'todo' ? [0, HOY] : E.rango === '180' ? [Math.max(0, Math.min(t0 - 30, HOY - 180)), HOY] : [t0 - 63, Math.min(a.t1 + 21, HOY)];
-  const otras = a.k ? PRINC.filter(b => b.k === a.k && b.alerta_id !== a.alerta_id).map(b => zonaDe(b, false)) : [];
-  grafico($('#graf'), { ...s, ini, fin, zonas: [...otras, zonaDe(a)], rotular: true, trazar: E.trazar });
-  E.trazar = false;
-}
-
-/* ------------------------------------------------------------------ vista: red */
-function vistaRed(v) {
-  const esMapa = E.red.modo === 'mapa';
-  v.innerHTML = `<section class="bloque"><div class="cab"><h2 class="sec">${esMapa ? 'Dónde está cada restaurante y cómo va' : 'Cada restaurante, semana a semana'}</h2>
-      ${seg('modo', [['matriz', 'Semanas'], ['mapa', 'Mapa']], E.red.modo)}
-      ${esMapa ? '' : seg('semanas', [[26, '6 meses'], [Math.min(52, D.n_sem), 'Un año']], E.red.semanas) + seg('grupo', [['pais', 'Por país'], ['marca', 'Por marca'], ['', 'Sin agrupar']], E.red.grupo)
-        + `<label class="oculto" for="red-orden">Orden</label><select id="red-orden" data-red="orden"><option value="desv" ${E.red.orden === 'desv' ? 'selected' : ''}>Primero los que más caen</option><option value="alertas" ${E.red.orden === 'alertas' ? 'selected' : ''}>Primero los que más alertas tienen</option><option value="nombre" ${E.red.orden === 'nombre' ? 'selected' : ''}>Por nombre</option></select>`}</div>
-    <p class="apunte" style="padding:0 18px 12px;max-width:68ch">${esMapa ? 'Cada punto es un restaurante. El color indica cuánto ha vendido en las últimas 4 semanas frente a su propio nivel anterior, descontados festivos, campañas y mercado. Pulsa un punto para abrir el restaurante.' : 'El color indica cuánto vendió el restaurante esa semana frente a su propio nivel de las semanas anteriores, una vez descontados festivos, campañas y lo que hicieron los restaurantes comparables. El triángulo sobre un país marca un movimiento de todo el mercado. Pulsa una fila para abrir el restaurante.'}</p>
-    ${esMapa ? '<div id="mapa-red"></div>' : '<div class="pulso" id="pulso"></div>' + ESCALA}</section>`;
-  if (esMapa) mapa($('#mapa-red'), { aspecto: 2.1, escala: 0.62 }); else pulso($('#pulso'), { ...E.red, compacto: false });
-}
-
-/* ------------------------------------------------------------------ vista: restaurante */
-function vistaRest(v) {
-  const r = REST.get(E.rest), mias = PRINC.filter(a => a.restaurante_id === r.id).sort((a, b) => b.t0 - a.t0);
-  const todas = AL.filter(a => a.restaurante_id === r.id);
-  const ab = mias.filter(a => a.estado === 'abierta').length, ca = mias.filter(a => a.direccion === 'caída').reduce((s, a) => s + a.impacto_eur, 0);
-  const m4 = D.matriz[r.id].slice(-4).filter(x => x != null), ult = m4.length ? m4.reduce((a, b) => a + b, 0) / m4.length : null;
-  v.innerHTML = `<div class="rest">
-    <div class="r-cab"><div><h2>${esc(r.nombre)}</h2><p>${esc(r.marca)}, ${esc(PAIS[r.pais] || r.pais)}, ${esc(r.provincia)} (zona ${esc(r.zona)}). ${esc(r.tipologia)}.${r.apertura ? ' Abrió el ' + fLarga(Math.round((Date.parse(r.apertura) - F0) / DIA)) + '.' : ''}${r.cierre ? ' Cerró el ' + fLarga(Math.round((Date.parse(r.cierre) - F0) / DIA)) + '.' : ''}</p></div>
-      <div id="mapa-loc" style="width:230px;margin-left:auto" class="bloque"></div></div>
-    <dl class="hechos"><div><dt>Últimas 4 semanas</dt><dd>${ult == null ? 'sin dato' : pct(ult)}<small>frente a su nivel anterior</small></dd></div>
-      <div><dt>Alertas abiertas</dt><dd>${ab}<small>${plural(mias.length, 'alerta', 'alertas')} en el periodo cargado</small></dd></div>
-      <div><dt>Caídas acumuladas</dt><dd>${eur(ca)}<small>suma de las alertas de caída</small></dd></div>
-      <div><dt>Canales</dt><dd>${r.canales.length}<small>${esc(r.canales.join(', '))}</small></dd></div></dl>
-    <section class="bloque"><div class="cab"><h3 class="sec">Ventas diarias de todo el restaurante</h3>${seg('rangoR', [[90, '3 meses'], [180, '6 meses'], [0, 'Todo']], E.rangoR)}</div>
-      <div class="pad"><div class="graf"><div id="graf"></div><div class="leyenda"><span><i></i>Ventas reales</span><span><i class="h"></i>Lo habitual</span><span><i class="b"></i>Margen normal</span><span><i class="a"></i>Periodos en alerta</span><span><i class="f"></i>Festivo</span><span><i class="c"></i>Campaña</span></div></div></div></section>
-    <section class="bloque"><div class="cab"><h3 class="sec">Canal por canal</h3><span class="apunte">últimos 6 meses, con la desviación de las 4 últimas semanas</span></div>
-      <div class="pad"><div class="multi">${r.canales.map(c => { const k = r.id + '|' + c, d = desvVentana(k, HOY - 27, HOY); return `<div class="mini"><span class="mt"><span>${esc(c)}</span>${d == null ? '' : delta(d, pctAbs(d))}</span>${mini({ ...serieClave(k, r), ini: HOY - 180, fin: HOY, zonas: todas.filter(a => a.k === k).map(a => zonaDe(a)) })}</div>`; }).join('')}</div></div></section>
-    <section class="bloque"><div class="cab"><h3 class="sec">Historial de alertas</h3></div><div class="pad">${mias.length ? `<div style="overflow-x:auto"><table><thead><tr><th>Empezó</th><th>Alerta</th><th>Tipo</th><th class="num">Diferencia</th><th>Prioridad</th></tr></thead><tbody>
-      ${mias.map(a => `<tr class="clic" data-ir="a-${a.alerta_id}"><td style="white-space:nowrap">${fLarga(Math.max(a.t0, 0))}</td><td>${esc(a.titulo)}</td><td>${esc(a.tipo_negocio)}</td><td class="num">${eurS(a.impacto_eur)}</td><td style="white-space:nowrap">${prio(a)} ${a.prioridad}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vacio"><b>Sin alertas en el periodo cargado</b>Este restaurante se ha comportado dentro de lo habitual.</div>'}</div></section></div>`;
-  pintarGrafRest();
-  if (r.lat != null) mapa($('#mapa-loc'), { foco: r.id, sinLeyenda: true, aspecto: 1.7 }); else $('#mapa-loc').remove();
-}
-function pintarGrafRest() {
-  const r = REST.get(E.rest), k = r.id + '|TOTAL';
-  grafico($('#graf'), { ...serieClave(k, r), ini: E.rangoR ? HOY - E.rangoR : 0, fin: HOY, zonas: PRINC.filter(a => a.restaurante_id === r.id).map(a => zonaDe(a, a.k === k)), alto: 280, trazar: E.trazar });
-  E.trazar = false;
-}
-
-/* ------------------------------------------------------------------ vista: informe semanal */
-const dosFrases = t => { const m = String(t).match(/^(.*?[.!?])\s+(.*?[.!?])(\s|$)/); return m ? m[1] + ' ' + m[2] : t; };
-function datosInforme() {
-  const ini = HOY - 6, vivo = a => a.tipo_alerta !== 'recuperacion';
-  const activas = PRINC.filter(a => a.t1 >= ini && vivo(a)), nuevas = activas.filter(a => a.td >= ini);
-  const propias = activas.filter(a => a.tipo_alerta !== 'mercado');
-  const top = propias.slice().sort((a, b) => (b.estado === 'abierta') - (a.estado === 'abierta') || b.score - a.score).slice(0, 5);
-  const caidas = propias.filter(a => a.direccion === 'caída'), suma = caidas.reduce((x, a) => x + a.impacto_eur, 0);
-  const grupos = new Map();
-  propias.forEach(a => { const k = `${a.marca}, ${PAIS[a.pais] || a.pais}`, g = grupos.get(k) || grupos.set(k, { n: 0, r: new Set(), c: 0, ab: 0 }).get(k); g.n++; g.r.add(a.restaurante_id); if (a.direccion === 'caída') g.c += a.impacto_eur; if (a.estado === 'abierta') g.ab++; });
-  const resumen = activas.length
-    ? `Esta semana hay ${plural(activas.length, 'alerta activa', 'alertas activas')} en ${plural(new Set(propias.map(a => a.restaurante_id)).size, 'restaurante', 'restaurantes')}; ${nuevas.length === 1 ? 'una es nueva' : nuevas.length + ' son nuevas'} y ${ABIERTAS.length === 1 ? 'una sigue abierta' : ABIERTAS.length + ' siguen abiertas'}. Las caídas en curso acumulan ${eur(suma)} frente a lo habitual.`
-    : 'Semana tranquila: no hay alertas activas. La red se ha comportado dentro de lo habitual.';
-  return { ini, activas, nuevas, top, suma, grupos: [...grupos.entries()].sort((a, b) => a[1].c - b[1].c), resumen, mercado: activas.filter(a => a.tipo_alerta === 'mercado') };
-}
-function textoInforme() {
-  const I = datosInforme(), L = [`VIGÍA. Informe de la semana del ${fLarga(I.ini)} al ${fLarga(HOY)}`, '', I.resumen, ''];
-  if (I.top.length) L.push('PRIORIDADES', ...I.top.flatMap((a, i) => [`${i + 1}. ${a.titulo} (${eur(a.impacto_eur)}, prioridad ${a.prioridad.toLowerCase()})`, `   Qué revisar: ${a.recomendacion}`]), '');
-  if (I.mercado.length) L.push('MERCADO', ...I.mercado.map(a => `- ${a.titulo} (${eur(a.impacto_eur)})`), '');
-  if (I.grupos.length) L.push('POR MARCA Y PAÍS', ...I.grupos.map(([k, g]) => `- ${k}: ${plural(g.n, 'alerta', 'alertas')} en ${plural(g.r.size, 'restaurante', 'restaurantes')}, caídas ${eur(g.c)}`));
-  return L.join('\n');
-}
-function vistaInforme(v) {
-  const I = datosInforme();
-  v.innerHTML = `<article class="informe">
-    <header><div><h2>Informe de la semana</h2><p>Del ${fLarga(I.ini)} al ${fLarga(HOY)}. ${D.restaurantes.length} restaurantes.${D.sinteticos ? ' Datos sintéticos de demostración.' : ''}</p></div>
-      <div class="no-imprimir" style="display:flex;gap:8px;flex:none"><button class="btn" id="inf-copiar" type="button">Copiar como texto</button><button class="btn" id="inf-imprimir" type="button">Imprimir</button></div></header>
-    <p class="lead">${esc(I.resumen)}</p>
-    ${I.top.length ? `<h3>Las ${I.top.length === 1 ? 'prioridad' : I.top.length + ' prioridades'} de la semana</h3>
-      ${I.top.map((a, i) => `<div class="item"><span class="n">${i + 1}</span><h4><button class="enlace" data-ir="a-${a.alerta_id}" style="font-weight:700;text-align:left">${esc(a.titulo)}</button></h4>
-        <div><p>${esc(dosFrases(a.explicacion))}</p><p><b>Qué revisar.</b> ${esc(a.recomendacion)}</p></div>
-        <div class="g"><span>${eur(a.impacto_eur)}</span>${mini({ ...serieDe(a), ini: Math.max(a.t0, 0) - 42, fin: Math.min(a.t1 + 7, HOY), zonas: [zonaDe(a)] }, 200, 54)}</div></div>`).join('')}` : ''}
-    ${I.mercado.length ? `<h3>Movimientos de todo el mercado</h3><p style="color:var(--tinta-2);max-width:66ch">No son de un local concreto: conviene buscar la causa común.</p><ul style="margin-top:8px">${I.mercado.map(a => `<li style="padding:8px 0;border-top:1px solid var(--linea)">${esc(a.titulo)} <b>(${eur(a.impacto_eur)})</b></li>`).join('')}</ul>` : ''}
-    ${I.grupos.length ? `<h3>Por marca y país</h3><div style="overflow-x:auto"><table><thead><tr><th>Marca y país</th><th class="num">Alertas activas</th><th class="num">Abiertas</th><th class="num">Restaurantes</th><th class="num">Caídas acumuladas</th></tr></thead><tbody>
-      ${I.grupos.map(([k, g]) => `<tr><td>${esc(k)}</td><td class="num">${g.n}</td><td class="num">${g.ab}</td><td class="num">${g.r.size}</td><td class="num">${eur(g.c)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p class="pie">Generado por Vigía a partir de la tabla de alertas. Las cifras comparan lo vendido con lo habitual de cada restaurante y canal, descontando calendario y mercado. Las causas no se conocen: «qué revisar» son hipótesis.</p></article>`;
-}
-
-/* ------------------------------------------------------------------ vista: método */
-function vistaMetodo(v) {
-  const M = D.metricas, U = D.umbrales, p = x => Math.round(x * 100) + ' %';
-  const barra = (t, val, txt) => `<span>${t}</span><span class="pista"><i style="width:${Math.round(val * 100)}%"></i></span><span>${txt}</span>`;
-  let calidad;
-  if (M) {
-    const fam = { puntual: 'Días atípicos', cambios: 'Cambios de nivel y tendencia', mercado: 'Mercado' }, tk = M.top_k || {}, te = M.por_tipo_evento || {};
-    calidad = `${D.sinteticos ? '<p class="aviso-sint">Medido contra las ' + M.n_eventos + ' anomalías inyectadas en datos sintéticos generados por el propio proyecto. No predice el resultado con datos reales.</p>' : ''}
-      <div class="pad"><div class="med">${barra('Precisión', M.global.precision, p(M.global.precision))}${barra('Cobertura', M.global.recall, p(M.global.recall))}${barra('F1', M.global.f1, M.global.f1.toFixed(2).replace('.', ','))}</div>
-      <p class="apunte" style="margin:6px 0 16px">Precisión: de cada 100 alertas, cuántas eran reales. Cobertura: de cada 100 anomalías reales, cuántas se avisaron.</p>
-      <h3 class="sub">F1 por tipo de alerta</h3><div class="med">${Object.entries(M.por_familia).map(([k, x]) => barra(fam[k] || k, x.f1, x.f1.toFixed(2).replace('.', ','))).join('')}</div>
-      <h3 class="sub">Aciertos entre las primeras alertas del ranking</h3><div class="med">${Object.entries(tk).map(([k, x]) => barra('Primeras ' + k, x.precision_at_k, p(x.precision_at_k))).join('')}</div>
-      <h3 class="sub">Días hasta el aviso</h3><p style="font-size:14px;margin-top:4px">${['cambio_nivel', 'cambio_tendencia'].filter(k => te[k]?.retraso_mediano_dias != null).map(k => `${k === 'cambio_nivel' ? 'Cambio de nivel' : 'Cambio de tendencia'}: ${te[k].retraso_mediano_dias} días (mediana)`).join('. ')}.</p></div>`;
-  } else calidad = '<div class="vacio"><b>Este conjunto de datos no trae anomalías etiquetadas</b>La calidad se valida revisando con negocio las primeras alertas del ranking y usando las valoraciones de cada alerta.</div>';
-  const nVal = Object.keys(VAL).length, nUtil = Object.values(VAL).filter(x => x === 'util').length;
-  v.innerHTML = `<div class="metodo">
-    <section class="bloque"><div class="cab"><h2 class="sec">Cómo decide Vigía</h2></div><ol class="capas">
-      <li><b>Calcula lo habitual de cada restaurante y canal</b><span>La mediana de los mismos días de la semana anteriores. Un sábado se compara con sábados.</span></li>
-      <li><b>Descuenta el calendario</b><span>Festivos, vacaciones escolares, eventos y campañas tienen su efecto normal. No generan alerta por sí solos.</span></li>
-      <li><b>Descuenta lo que le pasa a todos</b><span>Si todo el país cae el mismo día, es una alerta de mercado y no una por restaurante.</span></li>
-      <li><b>Mide cuánto se sale de lo normal</b><span>Cada local tiene su propia variación. Un ${U.desviacion_min_pct.toFixed(0)} % es mucho en uno estable y poco en uno irregular.</span></li>
-      <li><b>Distingue un mal día de un cambio</b><span>Un día atípico, un salto que se mantiene, o una deriva lenta que solo se ve sumando semanas.</span></li>
-      <li><b>Ordena por lo que importa</b><span>Euros en juego (${p(U.peso_impacto)}), cuánto se sale de lo normal (${p(U.peso_severidad)}) y duración (${p(U.peso_persistencia)}).</span></li></ol></section>
-    <section class="bloque"><div class="cab"><h2 class="sec">Cuánto acierta</h2></div>${calidad}</section>
-    <section class="bloque"><div class="cab"><h2 class="sec">Efecto habitual del calendario sobre las ventas</h2></div><div class="pad" style="overflow-x:auto"><table><thead><tr><th>Canal</th><th class="num">Festivo</th><th class="num">No lectivo</th><th class="num">Evento</th><th class="num">Campaña</th></tr></thead><tbody>
-      ${Object.entries(D.efectos).map(([c, e]) => `<tr><td>${c === 'TOTAL' ? 'Todo el restaurante' : esc(c)}</td>${['festivo', 'no_lectivo', 'evento', 'campania'].map(k => `<td class="num">${pct(e[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
-      <p class="apunte" style="margin-top:8px">Estimado con los propios datos. Es lo que Vigía descuenta antes de decidir si un día es raro.</p></div></section>
-    <section class="bloque"><div class="cab"><h2 class="sec">Tus valoraciones</h2></div><div class="pad"><p style="font-size:14px">${nVal ? `Has valorado ${plural(nVal, 'alerta', 'alertas')}; ${nUtil} como útiles.` : 'Todavía no has valorado ninguna alerta.'} Cada valoración sirve para ajustar los umbrales por marca y canal.</p>
-      <table style="margin-top:10px"><tbody><tr><td>Un día cuenta como atípico a partir de</td><td class="num">${U.desviacion_min_pct.toFixed(0)} % de desviación</td></tr><tr><td>Un cambio sostenido, a partir de</td><td class="num">${U.cambio_min_pct.toFixed(0)} % durante ${U.persistencia_min_dias} días</td></tr><tr><td>Un cambio pasa a ser lo normal a los</td><td class="num">${U.max_dias_cambio} días</td></tr><tr><td>Prioridad alta desde</td><td class="num">${U.umbral_alta} puntos</td></tr></tbody></table></div></section>
-    <section class="bloque"><div class="cab"><h2 class="sec">Vocabulario</h2></div><dl class="glos">
-      <dt>Lo habitual</dt><dd>Lo que ese restaurante y canal suele vender ese día, ya ajustado por calendario y mercado.</dd>
-      <dt>Día atípico</dt><dd>Uno o pocos días muy lejos de lo habitual.</dd>
-      <dt>Cambio de nivel</dt><dd>Las ventas saltan a otro nivel y se quedan ahí.</dd>
-      <dt>Cambio de tendencia</dt><dd>Las ventas se alejan poco a poco, semana tras semana.</dd>
-      <dt>Palanca</dt><dd>Si el cambio viene de que entran menos clientes (tickets) o de que gastan menos (ticket medio).</dd>
-      <dt>Confianza</dt><dd>Cuánto se puede descartar que sea ruido: duración, coincidencia de dos métodos y cercanía a festivos.</dd></dl></section></div>`;
-}
-
-/* ------------------------------------------------------------------ copilot */
-function seleccionar(q0) {
-  const q = norm(q0); let xs = PRINC;
-  const m = q.match(/\ba\d{5}\b/); if (m && POR_ID.has(m[0].toUpperCase())) return [POR_ID.get(m[0].toUpperCase())];
-  for (const campo of ['restaurante', 'restaurante_id', 'provincia', 'marca', 'zona']) {
-    const vals = [...new Set(xs.map(a => a[campo]).filter(x => x && String(x).length >= 3 && q.includes(norm(x))))];
-    if (vals.length) xs = xs.filter(a => vals.includes(a[campo]));
-  }
-  if (q.includes('burger') || /\bbk\b/.test(q)) xs = xs.filter(a => a.marca === 'Burger King');
-  const canales = [...new Set(xs.map(a => a.canal))].filter(c => c !== 'Todos los canales' && q.includes(norm(c)));
-  if (canales.length) xs = xs.filter(a => canales.includes(a.canal));
-  for (const [p, k] of [['ES', 'espana'], ['PT', 'portugal'], ['IT', 'italia']]) if (q.includes(k)) xs = xs.filter(a => a.pais === p);
-  if (['abiert', 'ahora', 'activa', 'sigue', 'en curso'].some(k => q.includes(k)) && xs.some(a => a.estado === 'abierta')) xs = xs.filter(a => a.estado === 'abierta');
-  if (['caida', 'caen', 'cae ', 'baja', 'pierd', 'peor'].some(k => q.includes(k))) xs = xs.filter(a => a.direccion === 'caída');
-  else if (['subida', 'suben', 'sube ', 'crec', 'mejor'].some(k => q.includes(k))) xs = xs.filter(a => a.direccion === 'subida');
-  if (q.includes('tendencia') || q.includes('gradual') || q.includes('poco a poco')) xs = xs.filter(a => a.tipo_alerta === 'cambio_tendencia');
-  else if (q.includes('nivel') || q.includes('sostenid')) xs = xs.filter(a => ['cambio_nivel', 'cambio_tendencia'].includes(a.tipo_alerta));
-  else if (q.includes('mercado') || q.includes('general')) xs = xs.filter(a => a.tipo_alerta === 'mercado');
-  else if (q.includes('puntual') || q.includes('atipic')) xs = xs.filter(a => a.tipo_alerta === 'puntual');
-  const hasta = HOY, d = q.match(/ultim[oa]s? (\d+) dias/);
-  let dias = d ? +d[1] : q.includes('semana') ? 14 : ['reciente', 'primero', 'hoy'].some(k => q.includes(k)) ? 30 : null;
-  if (['historico', 'todo el periodo', 'siempre'].some(k => q.includes(k))) dias = 0;
-  if (dias == null) dias = xs.some(a => a.t1 >= hasta - 90) ? 90 : 0;
-  if (dias) xs = xs.filter(a => a.t1 >= hasta - dias);
-  const out = xs.slice().sort((a, b) => b.score - a.score).slice(0, 12); out.dias = dias;
-  return out;
-}
-function responderLocal(q) {
-  const sel = seleccionar(q);
-  if (!sel.length) return { texto: 'No hay alertas que encajen con esa pregunta. Prueba a nombrar un restaurante, un canal, un país o un tipo de alerta.', origen: 'plantilla', alertas: [] };
-  if (sel.length === 1) { const a = sel[0]; return { texto: `${a.alerta_id}, prioridad ${a.prioridad.toLowerCase()}. ${a.explicacion}\n\nQué revisar: ${a.recomendacion}`, origen: 'plantilla', alertas: [a.alerta_id] }; }
-  const lin = [`${sel.dias ? 'En los últimos ' + sel.dias + ' días' : 'En todo el periodo cargado'} hay ${sel.length} alertas que encajan; juntas suman ${eur(sel.reduce((s, a) => s + a.impacto_eur, 0))} frente a lo habitual.`, ''];
-  sel.slice(0, 5).forEach((a, i) => lin.push(`${i + 1}. ${a.alerta_id} (prioridad ${a.prioridad.toLowerCase()}). ${a.titulo}: ${eur(a.impacto_eur)}`));
-  if (sel.length > 5) lin.push(`Hay ${sel.length - 5} más en la lista de alertas.`);
-  lin.push('', `Por dónde empezar (${sel[0].alerta_id}): ${sel[0].recomendacion}`);
-  return { texto: lin.join('\n'), origen: 'plantilla', alertas: sel.map(a => a.alerta_id) };
-}
-const tarjetas = m => { const ids = (m.alertas || []).filter(id => POR_ID.has(id)).slice(0, 3); return ids.length > 1 || (ids.length === 1 && !m.texto.includes('Qué revisar')) ? `<div class="msg-cards">${ids.map(id => { const a = POR_ID.get(id); return `<button type="button" data-ir="a-${id}"><b>${esc(a.titulo)}</b><span class="s">${mini({ ...serieDe(a), ini: Math.max(a.t0, 0) - 35, fin: Math.min(a.t1 + 7, HOY), zonas: [zonaDe(a)] }, 84, 34)}</span><small>${eur(a.impacto_eur)}, ${duracion(a)}</small></button>`; }).join('')}</div>` : ''; };
-function escribir(m) {
-  const el = $$('#chat .msg.bot').at(-1); if (!el) return;
-  const fin = () => { m.nuevo = false; pintarChat(); };
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fin();
-  const completo = m.texto, paso = Math.max(6, Math.ceil(completo.length / 26)); let n = 0;
-  el.textContent = '';
-  const t = setInterval(() => { n += paso; el.textContent = completo.slice(0, n); $('#chat').scrollTop = $('#chat').scrollHeight; if (n >= completo.length || !el.isConnected) { clearInterval(t); if (el.isConnected) fin(); else m.nuevo = false; } }, 16);
-}
-function pintarChat() {
-  const c = $('#chat');
-  c.innerHTML = E.chat.length ? E.chat.map(m => {
-    if (m.rol === 'yo') return `<div class="msg yo">${esc(m.texto)}</div>`;
-    if (m.espera) return '<div class="msg bot espera">Consultando la tabla de alertas</div>';
-    const txt = esc(m.texto).replace(/\bA\d{5}\b/g, id => POR_ID.has(id) ? `<button class="aid" data-ir="a-${id}">${id}</button>` : id);
-    const usadas = m.origen === 'ia' ? (m.alertas || []).filter(id => !m.texto.includes(id)).slice(0, 6) : [];
-    return `<div class="msg bot">${txt}${usadas.length ? `<span class="usadas">${usadas.map(id => `<button class="chip accion" data-ir="a-${id}">${id}</button>`).join('')}</span>` : ''}<span class="origen">${m.origen === 'ia' ? 'Redactado con IA generativa. Cada cifra se ha comprobado contra la tabla de alertas.' : 'Respuesta estándar a partir de la tabla de alertas, sin IA generativa.'}${m.aviso ? ' ' + esc(m.aviso) : ''}</span></div>` + (m.nuevo ? '' : tarjetas(m));
-  }).join('') : '<div class="msg bot">Pregúntame por un restaurante, un canal, un país o un periodo. Respondo solo con lo que hay en la tabla de alertas: no calculo cifras nuevas ni afirmo causas.</div>';
-  c.scrollTop = c.scrollHeight;
-  const a = E.vista === 'alertas' && POR_ID.get(E.alerta);
-  const sug = ['¿Qué tengo que mirar primero esta semana?', '¿Qué pasa con Delivery en España?', '¿Quién pierde ventas poco a poco?', 'Resume las alertas abiertas'];
-  if (a) sug.unshift(`Explícame la alerta ${a.alerta_id}`);
-  $('#sugerencias').innerHTML = sug.slice(0, 4).map(s => `<button type="button">${esc(s)}</button>`).join('');
-}
-async function preguntar(q) {
-  q = q.trim(); if (!q) return;
-  E.chat.push({ rol: 'yo', texto: q }, { rol: 'bot', espera: true }); pintarChat();
-  let r;
-  if (E.servidor) {
-    try { const res = await fetch('/api/copilot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pregunta: q }) }); r = await res.json(); if (!res.ok || !r.texto) throw new Error(r.error || 'respuesta vacía'); }
-    catch { r = { ...responderLocal(q), aviso: 'No se pudo contactar con el servidor.' }; }
-  } else r = responderLocal(q);
-  E.chat.pop(); const m = { rol: 'bot', ...r, nuevo: true }; E.chat.push(m); pintarChat(); escribir(m);
-}
-function abrirCopilot(abrir = true) {
-  $('#copilot').hidden = !abrir; $('#app').classList.toggle('con-copilot', abrir);
-  if (abrir) { pintarChat(); $('#copilot-entrada').focus(); }
-  dispatchEvent(new Event('resize'));
-}
-function modoCopilot() {
-  $('#copilot-modo').textContent = E.ia ? `IA generativa${E.modelo ? ' (' + E.modelo + ')' : ''}. Cada cifra se comprueba contra la tabla de alertas.`
-    : E.servidor ? 'Servidor activo, IA generativa sin configurar. Respuestas estándar a partir de la tabla de alertas.'
-      : 'Respuestas estándar a partir de la tabla de alertas. La IA generativa se activa arrancando el servidor de Vigía.';
-}
-
-/* ------------------------------------------------------------------ buscador */
-function buscar(q) {
-  const n = norm(q).trim(), out = [];
-  if (!n) { ABIERTAS.slice(0, 6).forEach(a => out.push({ h: 'a-' + a.alerta_id, t: a.titulo, s: 'alerta abierta' })); return out; }
-  D.restaurantes.forEach(r => { if (norm(r.nombre + ' ' + r.provincia + ' ' + r.id + ' ' + r.marca).includes(n)) out.push({ h: 'r-' + r.id, t: r.nombre, s: `${r.marca}, ${r.provincia}` }); });
-  PRINC.forEach(a => { if (norm(a.alerta_id + ' ' + a.titulo).includes(n)) out.push({ h: 'a-' + a.alerta_id, t: a.titulo, s: a.alerta_id }); });
-  return out.slice(0, 12);
-}
-function pintarPaleta() {
-  const xs = buscar($('#paleta-entrada').value);
-  $('#paleta-lista').innerHTML = xs.length ? xs.map((x, i) => `<li role="option" data-ir="${x.h}" aria-selected="${i === 0}"><span>${esc(x.t)}</span><small>${esc(x.s)}</small></li>`).join('') : '<li class="nada">Nada con ese nombre. Prueba con una provincia o un número de alerta.</li>';
-}
-
-/* ------------------------------------------------------------------ tema */
-const temaActual = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-function pintarTema() { $('#btn-tema').innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M10 2.5a7.5 7.5 0 1 0 7.5 7.5A6 6 0 0 1 10 2.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>${temaActual() === 'dark' ? 'Tema claro' : 'Tema oscuro'}`; }
-
-/* ------------------------------------------------------------------ eventos */
-document.addEventListener('click', ev => {
-  const t = ev.target;
-  const irA = t.closest('[data-ir]');
-  if (irA) { if ($('#paleta').open) $('#paleta').close(); if (innerWidth < 1380 && t.closest('.copilot')) abrirCopilot(false); ir(irA.dataset.ir); return; }
-  const fila = t.closest('.fila[data-al]');
-  if (fila) { E.alerta = fila.dataset.al; E.rango = 'episodio'; $$('.fila').forEach(f => f.setAttribute('aria-current', f.dataset.al === E.alerta)); detalleAlerta(); history.replaceState(null, '', '#a-' + E.alerta); if ($('#vista').clientWidth < 916) $('#detalle').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!$('#copilot').hidden) pintarChat(); return; }
-  const sb = t.closest('.seg button');
-  if (sb) {
-    const id = sb.parentElement.dataset.seg, val = sb.dataset.v;
-    if (id === 'rango') { E.rango = val; $$('button', sb.parentElement).forEach(b => b.setAttribute('aria-pressed', b === sb)); pintarGrafAlerta(POR_ID.get(E.alerta)); }
-    else if (id === 'rangoR') { E.rangoR = +val; $$('button', sb.parentElement).forEach(b => b.setAttribute('aria-pressed', b === sb)); pintarGrafRest(); }
-    else if (id === 'semanas') { E.red.semanas = +val; pintar(); }
-    else if (id === 'grupo') { E.red.grupo = val; pintar(); }
-    else if (id === 'modo') { E.red.modo = val; pintar(); }
-    else { E.f[id] = id === 'periodo' ? +val : val; pintar(); }
-    return;
-  }
-  const con = t.closest('[data-conmuta]'); if (con) { E.f[con.dataset.conmuta] = !E.f[con.dataset.conmuta]; pintar(); return; }
-  const val = t.closest('[data-val]');
-  if (val) {
-    const v = VAL[E.alerta] === val.dataset.val ? '' : val.dataset.val;
-    if (v) VAL[E.alerta] = v; else delete VAL[E.alerta];
-    guardar('vigia-valoraciones', VAL);
-    if (E.servidor) fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alerta_id: E.alerta, valor: v }) }).catch(() => {});
-    $$('[data-val]').forEach(b => b.setAttribute('aria-pressed', VAL[E.alerta] === b.dataset.val));
-    const f = $(`.fila[data-al="${E.alerta}"]`); if (f) f.outerHTML = filaAlerta(POR_ID.get(E.alerta));
-    return;
-  }
-  if (t.closest('#btn-preg')) { abrirCopilot(true); preguntar(`Explícame la alerta ${E.alerta}`); return; }
-  if (t.closest('#btn-ia')) {
-    const b = t.closest('#btn-ia'), id = E.alerta; b.textContent = 'Redactando…'; b.disabled = true;
-    fetch('/api/explicar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alerta_id: id }) }).then(r => r.json()).then(r => {
-      if (id !== E.alerta) return;
-      if (r.origen === 'ia') { $('#d-texto').textContent = r.texto; b.parentElement.textContent = 'Redactado con IA generativa. Cada cifra se ha comprobado contra la tabla de alertas.'; }
-      else b.parentElement.textContent = r.aviso || 'La IA no está disponible; se mantiene la explicación estándar.';
-    }).catch(() => { b.parentElement.textContent = 'No se pudo contactar con el servidor; se mantiene la explicación estándar.'; });
-    return;
-  }
-  const sug = t.closest('.sugerencias button'); if (sug) { preguntar(sug.textContent); return; }
-  if (t.closest('#btn-pesos')) { E.verPesos = !E.verPesos; pintar(); return; }
-  if (t.closest('#pesos-reset')) { E.pesos = { ...PESO0 }; aplicarPesos(E.pesos); guardar('vigia-pesos', null); pintar(); return; }
-  if (t.closest('#inf-copiar')) { const b = t.closest('#inf-copiar'); navigator.clipboard.writeText(textoInforme()).then(() => { b.textContent = 'Copiado'; }, () => { b.textContent = 'No se pudo copiar'; }); setTimeout(() => { b.textContent = 'Copiar como texto'; }, 2200); return; }
-  if (t.closest('#inf-imprimir')) { try { window.print(); } catch { t.closest('#inf-imprimir').textContent = 'Usa Ctrl P'; } return; }
-});
-document.addEventListener('input', ev => {
-  const r = ev.target.closest('input[data-peso]'); if (!r) return;
-  E.pesos[r.dataset.peso] = +r.value / 100;
-  const tot = E.pesos.i + E.pesos.s + E.pesos.p || 1;
-  ['i', 's', 'p'].forEach(k => { $('#out-' + k).textContent = Math.round(E.pesos[k] / tot * 100) + ' %'; });
-  aplicarPesos(E.pesos); guardar('vigia-pesos', E.pesos);
-  const xs = filtradas(); $('#filas').innerHTML = xs.map(filaAlerta).join('');
-});
-document.addEventListener('change', ev => {
-  const s = ev.target.closest('select[data-f]'); if (s) { E.f[s.dataset.f] = s.value; pintar(); return; }
-  const r = ev.target.closest('select[data-red]'); if (r) { E.red.orden = r.value; pintar(); return; }
-  if (ev.target.closest('input[data-peso]')) { pintarNav(); detalleAlerta(); }
-});
-$('#btn-copilot').addEventListener('click', () => abrirCopilot($('#copilot').hidden));
-$('#copilot-cerrar').addEventListener('click', () => abrirCopilot(false));
-$('#copilot-form').addEventListener('submit', ev => { ev.preventDefault(); const e = $('#copilot-entrada'); preguntar(e.value); e.value = ''; e.style.height = ''; });
-$('#copilot-entrada').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('#copilot-form').requestSubmit(); } });
-$('#copilot-entrada').addEventListener('input', ev => { ev.target.style.height = ''; ev.target.style.height = Math.min(ev.target.scrollHeight, 120) + 'px'; });
-$('#btn-tema').addEventListener('click', () => { const t = temaActual() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; guardar('vigia-tema', t); pintarTema(); });
-const abrirPaleta = () => { const p = $('#paleta'); if (!p.open) { p.showModal(); $('#paleta-entrada').value = ''; pintarPaleta(); } };
-$('#btn-buscar').addEventListener('click', abrirPaleta);
-$('#paleta-entrada').addEventListener('input', pintarPaleta);
-$('#paleta').addEventListener('click', ev => { if (ev.target === $('#paleta')) $('#paleta').close(); });
-$('#paleta-entrada').addEventListener('keydown', ev => {
-  const items = $$('#paleta-lista li[data-ir]'), i = items.findIndex(x => x.getAttribute('aria-selected') === 'true');
-  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); if (!items.length) return; const j = (i + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((x, k) => x.setAttribute('aria-selected', k === j)); items[j].scrollIntoView({ block: 'nearest' }); }
-  else if (ev.key === 'Enter' && items[i]) { ev.preventDefault(); $('#paleta').close(); ir(items[i].dataset.ir); }
-});
-document.addEventListener('keydown', ev => {
-  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); abrirPaleta(); return; }
-  if (ev.key === 'Escape' && !$('#copilot').hidden && !$('#paleta').open) { abrirCopilot(false); return; }
-  if (E.vista === 'alertas' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && ['j', 'k', 'ArrowDown', 'ArrowUp'].includes(ev.key) && !$('#paleta').open) {
-    const fs = $$('.fila[data-al]'), i = fs.findIndex(f => f.dataset.al === E.alerta), j = clamp(i + (ev.key === 'j' || ev.key === 'ArrowDown' ? 1 : -1), 0, fs.length - 1);
-    if (fs[j] && j !== i) { ev.preventDefault(); fs[j].click(); fs[j].scrollIntoView({ block: 'nearest' }); }
-  }
-});
-addEventListener('hashchange', pintar);
-let tRed; addEventListener('resize', () => { clearTimeout(tRed); tRed = setTimeout(() => { if (E.vista === 'alertas' && POR_ID.get(E.alerta) && $('#graf')) pintarGrafAlerta(POR_ID.get(E.alerta)); else if (E.vista === 'rest') pintarGrafRest(); }, 150); });
-document.addEventListener('scroll', sinTip, true);
-
-/* ------------------------------------------------------------------ arranque */
-const t0 = guardado('vigia-tema', null); if (t0) document.documentElement.dataset.theme = t0;
-$('#rail-datos').innerHTML = `<b>${D.restaurantes.length} restaurantes</b><br>Datos hasta el ${fLarga(HOY)}${D.sinteticos ? '<br><span class="sint">Datos sintéticos</span>' : ''}`;
-pintarTema(); modoCopilot(); pintar();
-if (location.protocol.startsWith('http')) fetch('/api/estado').then(r => r.ok ? r.json() : null).then(s => {
-  if (!s || !s.servidor) return;
-  E.servidor = true; E.ia = !!s.ia; E.modelo = s.modelo || ''; modoCopilot();
-  if (E.ia && E.vista === 'alertas') detalleAlerta();
-}).catch(() => {});
+/* Regiones (provincias) y niveles país → región → local. Con 1.300 locales el mapa trabaja con esto. */
+const media = xs => { const v = xs.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const REGIONES = (() => {
+  const m = new Map();
+  D.rest.forEach(r => { const k = r.pais + '|' + r.prov; if (!m.has(k)) m.set(k, { id: k, pais: r.pais, n: r.prov, locales: [] }); m.get(k).locales.push(r); });
+  return [...m.values()].map(g => {
+    const pts = g.locales.map(PX), ab = g.locales.reduce((s, r) => s + r.ab, 0);
+    const mats = g.locales.map(r => D.mat.find(x => x.id === r.id)).filter(Boolean);
+    return { ...g, x: media(pts.map(p => p[0])), y: media(pts.map(p => p[1])), k: g.locales.length, ab, vol: g.locales.reduce((s, r) => s + r.vol, 0), m4: media(g.locales.map(r => r.m4)), v: D.sem.map((_, i) => media(mats.map(f => f.v[i]))) };
+  }).sort((a, b) => (a.m4 ?? 0) - (b.m4 ?? 0));
 })();
+const PAISES = ['ES', 'IT', 'PT'].map(p => {
+  const rs = REGIONES.filter(g => g.pais === p), locs = D.mat.filter(f => f.pais === p);
+  return { id: p, n: PAIS[p], regiones: rs, k: locs.length, ab: rs.reduce((s, g) => s + g.ab, 0), m4: media(locs.map(f => f.m4)), v: D.sem.map((_, i) => media(locs.map(f => f.v[i]))) };
+});
+
+/* Color divergente que sigue al estilo activo (variables --baja, --sube y --neutro) */
+function tono(v) {
+  if (v == null) return 'var(--vacio, transparent)';
+  const a = Math.abs(v); if (a < 2) return 'var(--neutro)';
+  const p = a < 4 ? 25 : a < 7 ? 45 : a < 10 ? 65 : a < 15 ? 84 : 100;
+  return `color-mix(in oklab, var(--${v < 0 ? 'baja' : 'sube'}) ${p}%, var(--neutro))`;
+}
+const ESCALA = [-16, -12, -8, -5, 0, 5, 8, 12, 16].map(tono);
+
+/* ---------------------------------------------------------------- piezas visuales */
+const IC = {
+  inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  alertas: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>',
+  red: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  tareas: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 10l2 2 4-4M8 16h8"/>',
+  ajustes: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  chispa: '<path d="M12 3l1.9 5.8L20 10l-5 3.6L16.8 20 12 16.4 7.2 20 9 13.6 4 10l6.1-1.2z"/>',
+  ok: '<path d="M5 12l5 5L20 7"/>', cerrar: '<path d="M6 6l12 12M18 6L6 18"/>', abajo: '<path d="M6 9l6 6 6-6"/>', dcha: '<path d="M9 6l6 6-6 6"/>', izq: '<path d="M15 6l-6 6 6 6"/>',
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', filtro: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>', play: '<path d="M7 4l13 8-13 8z"/>', pausa: '<path d="M7 4h4v16H7zM14 4h4v16h-4z"/>',
+  luna: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>', sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  enviar: '<path d="M4 12l16-8-6 16-2-7z"/>', mas: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', ayuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17v.5"/>',
+  baja: '<path d="M12 5v14M5 12l7 7 7-7"/>', sube: '<path d="M12 19V5M5 12l7-7 7 7"/>', reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  pulso: '<path d="M3 12h4l3-7 4 14 3-7h4"/>', volver: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', mapa: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>', capas: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+};
+const ic = (k, s = 18, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+
+/* Anillo de prioridad con el número dentro */
+function anillo(sc, size = 46, grosor = 5, col) {
+  const r = (size - grosor) / 2, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, sc / 100));
+  const color = col || (sc >= 60 ? 'var(--anillo-alta, var(--baja))' : sc >= 35 ? 'var(--anillo-media, var(--ac))' : 'var(--anillo-baja, var(--tx3))');
+  return `<span class="anillo-p" style="width:${size}px;height:${size}px" aria-label="Prioridad ${sc} de 100"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--pista, rgba(127,127,127,.18))" stroke-width="${grosor}"/><circle class="arco" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${grosor}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}" style="--c:${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg><b>${sc}</b></span>`;
+}
+
+function linea(arr, W, H, lo, hi, pad = 0) {
+  const n = arr.length, sx = (W - 2 * pad) / Math.max(1, n - 1); let d = '', pen = false;
+  for (let i = 0; i < n; i++) { const v = arr[i]; if (v == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + (pad + i * sx).toFixed(1) + ' ' + (H - pad - (v - lo) / (hi - lo || 1) * (H - 2 * pad)).toFixed(1); pen = true; }
+  return d;
+}
+let _gid = 0;
+function spark(a, W = 110, H = 34) {
+  const S0 = serie(a); if (!S0) return '';
+  const r = suave(S0.r), e = suave(S0.e), N = r.length, xs = r.concat(e).filter(v => v != null), lo = Math.min(...xs) * .9, hi = Math.max(...xs) * 1.04, sx = W / (N - 1);
+  const zx = Math.max(0, a.t0 - S0.i0) * sx, zr = Math.min(N - 1, a.t1 - S0.i0) * sx, id = 'sp' + (++_gid), col = colImp(a.impacto_eur), dl = linea(r, W, H, lo, hi, 1);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><rect x="${zx.toFixed(1)}" y="0" width="${Math.max(0, zr - zx).toFixed(1)}" height="${H}" fill="${col}" opacity=".08"/><path d="${dl}L${W - 1} ${H}L1 ${H}Z" fill="url(#${id})"/><path d="${linea(e, W, H, lo, hi, 1)}" fill="none" stroke="var(--tx3)" stroke-width="1" stroke-dasharray="2 3"/><path d="${dl}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+
+const tip = (() => { let el; const g = () => el || (el = $('#tip')); return { ver(html, x, y) { const t = g(); t.innerHTML = html; t.classList.add('on'); const w = t.offsetWidth, h = t.offsetHeight; t.style.left = Math.min(innerWidth - w - 8, x + 14) + 'px'; t.style.top = Math.max(8, y - h - 12) + 'px'; }, fuera() { g().classList.remove('on'); } }; })();
+
+function contar(root) {
+  $$('[data-cuenta]', root).forEach(el => {
+    const v = +el.dataset.cuenta, f = el.dataset.fmt, fmt = x => f === 'eur' ? eur(x) : f === 'eurk' ? eurK(x) : f === 'pct' ? pct(x) : f === 'dec' ? coma(x) : Math.round(x).toString();
+    if (!MOV) { el.textContent = fmt(v); return; }
+    const t0 = performance.now(), dur = 1000;
+    const paso = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = fmt(v * e); if (k < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  });
+}
+
+/* Gráfico de área con degradado. modo: 'semanal' (suavizado) o 'diario'. */
+function area(host, a, o = {}) {
+  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, W = Math.max(280, Math.round((host.clientWidth || 640) - 44));
+  const r = modo === 'semanal' ? suave(S.r) : S.r, e = modo === 'semanal' ? suave(S.e) : S.e, N = r.length;
+  const k = (modo === 'semanal' ? .7 : 1.4) * (S.sd || 0), sup = e.map(v => v == null ? null : v + k), inf = e.map(v => v == null ? null : Math.max(0, v - k));
+  const hi = Math.max(...r.concat(sup).filter(v => v != null)) * 1.1, lo = 0;
+  const X = i => i * W / (N - 1), Y = v => H - (v - lo) / (hi - lo) * H;
+  let banda = ''; for (let i = 0; i < N; i++) if (sup[i] != null) banda += (banda ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(sup[i]).toFixed(1);
+  for (let i = N - 1; i >= 0; i--) if (inf[i] != null) banda += 'L' + X(i).toFixed(1) + ' ' + Y(inf[i]).toFixed(1); banda += 'Z';
+  const t0 = Math.max(0, a.t0 - S.i0), td = Math.min(N - 1, a.td - S.i0), t1 = Math.min(N - 1, a.t1 - S.i0);
+  const paso = Math.pow(10, Math.floor(Math.log10(hi / 3))), st = paso * Math.ceil(hi / 4 / paso);
+  let ejes = ''; for (let v = st; v < hi; v += st) ejes += `<div class="g-rej" style="top:${Y(v)}px"></div><div class="g-y" style="top:${Y(v)}px">${v.toLocaleString('es-ES')}</div>`;
+  for (let i = 0; i < N; i++) if (dt(S.i0 + i).getUTCDate() === 1) ejes += `<div class="g-x" style="left:${X(i)}px;${X(i) > W - 24 ? 'transform:translateX(-100%)' : ''}">${mes(S.i0 + i)}</div>`;
+  { const filas = [-1e9, -1e9]; (o.sinFest ? [] : D.fest).map(f => [f[0] + D.i0 - S.i0, f[1]]).filter(f => f[0] >= 0 && f[0] < N).sort((p, q) => p[0] - q[0]).forEach(f => {
+      const w = f[1].length * 6 + 18, x = X(f[0]), ini = Math.max(0, Math.min(W - w, x - w / 2)), fila = filas.findIndex(fin => ini > fin + 6);
+      if (fila < 0) return; filas[fila] = ini + w;
+      ejes += `<div class="g-fest" style="left:${ini.toFixed(0)}px;bottom:${4 + fila * 24}px;transform:none" title="${esc(f[1])}"><i style="left:${(x - ini).toFixed(0)}px"></i>${esc(f[1])}</div>`; }); }
+  const id = 'ga' + (++_gid), col = colImp(a.impacto_eur), dr = linea(r, W, H, lo, hi), clave = a.alerta_id + modo + (o.clave || '');
+  const dibujar = MOV && !E.dibujadas.has(clave); E.dibujadas.add(clave);
+  host.innerHTML = `<div class="graf${dibujar ? ' crece' : ''}" style="height:${H}px">${ejes}
+    <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none" role="img" aria-label="Ventas ${modo === 'semanal' ? 'suavizadas' : 'diarias'} frente a lo habitual">
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--area1, ${col})" stop-opacity=".55"/><stop offset=".7" stop-color="var(--area2, ${col})" stop-opacity=".08"/><stop offset="1" stop-color="var(--area2, ${col})" stop-opacity="0"/></linearGradient>
+      <linearGradient id="${id}z" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".16"/><stop offset="1" stop-color="${col}" stop-opacity=".02"/></linearGradient></defs>
+      <rect x="${X(t0)}" y="0" width="${Math.max(0, X(t1) - X(t0))}" height="${H}" fill="url(#${id}z)"/>
+      <path d="${banda}" fill="var(--banda)"/>
+      <path class="g-area" d="${dr}L${W} ${H}L0 ${H}Z" fill="url(#${id})"/>
+      ${(() => { let d = ''; for (let i = t0; i <= t1; i++) if (r[i] != null && e[i] != null) d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(r[i]).toFixed(1); for (let i = t1; i >= t0; i--) if (r[i] != null && e[i] != null) d += 'L' + X(i).toFixed(1) + ' ' + Y(e[i]).toFixed(1); return d ? `<path class="g-brecha" d="${d}Z" fill="${col}"/>` : ''; })()}
+      <path d="${linea(e, W, H, lo, hi)}" fill="none" stroke="var(--tx3)" stroke-width="1.5" stroke-dasharray="5 5"/>
+      <path class="g-linea" pathLength="1" d="${dr}" fill="none" stroke="var(--linea, var(--tx))" stroke-width="${modo === 'semanal' ? 2.6 : 1.8}" stroke-linejoin="round" stroke-linecap="round"/>
+      <line x1="${X(td)}" x2="${X(td)}" y1="0" y2="${H}" stroke="var(--tx)" stroke-width="1" stroke-dasharray="2 3"/>
+    </svg>
+    ${(() => {
+      const w0 = 74, wd = 150, x0 = X(t0), xd = X(td), l0 = x0 - w0 < 0 ? 'der' : 'izq', ld = xd + wd > W ? 'izq' : 'der';
+      const caja = (x, w, l) => l === 'izq' ? [x - w, x] : [x, x + w], b0 = caja(x0, w0, l0), bd = caja(xd, wd, ld);
+      const choca = b0[0] < bd[1] + 8 && bd[0] < b0[1] + 8;
+      const et = (x, l, html) => `<div class="g-anot ${l}" style="left:${x.toFixed(0)}px">${html}</div>`;
+      const tD = `<b>${fecha(a.td)} · Vigía avisa</b>${a.td - a.t0} días después`;
+      return choca ? et(xd, ld, `<b><span style="color:${col}">${fecha(a.t0)} empieza</span></b>${tD}`)
+        : et(x0, l0, `<b style="color:${col}">${fecha(a.t0)}</b>empieza`) + et(xd, ld, tD);
+    })()}
+    <div class="g-guia"></div><div class="g-bola"></div></div>`;
+  const g = $('.graf', host), guia = $('.g-guia', g), bola = $('.g-bola', g);
+  g.addEventListener('pointermove', ev => {
+    const b = g.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - b.left) / W * (N - 1))));
+    if (r[i] == null) return; g.classList.add('activo');
+    guia.style.left = X(i) + 'px'; bola.style.left = X(i) + 'px'; bola.style.top = Y(r[i]) + 'px';
+    const d = dt(S.i0 + i), dif = e[i] ? (r[i] / e[i] - 1) * 100 : null;
+    tip.ver(`<b>${modo === 'semanal' ? 'Semana en torno al ' : DSEM[d.getUTCDay()] + ' '}${fecha(S.i0 + i)}</b><br>Real ${eur(r[i])}${modo === 'semanal' ? '/día' : ''}<br>Lo habitual ${eur(e[i])}${dif != null ? '<br><b>' + pct(dif) + '</b>' : ''}`, ev.clientX, ev.clientY);
+  });
+  g.addEventListener('pointerleave', () => { tip.fuera(); g.classList.remove('activo'); });
+}
+
+/* Lo perdido acumulado (escalado al impacto oficial) + proyección */
+function acumulado(host, a, H = 120) {
+  const S = serie(a), off = Math.max(0, a.t0 - S.i0), fin0 = Math.min(S.r.length - 1, a.t1 - S.i0);
+  let c = 0; const acc = []; for (let i = off; i <= fin0; i++) { if (S.r[i] != null && S.e[i] != null) c += S.r[i] - S.e[i]; acc.push(c); }
+  if (c && a.impacto_eur) { const f = a.impacto_eur / c; for (let i = 0; i < acc.length; i++) acc[i] *= f; c = a.impacto_eur; }
+  const proy = a.estado === 'abierta' ? (a.impacto_proyectado_4s_eur || 0) : 0, tot = acc.length + (proy ? 28 : 0), fin = c + proy;
+  const W = Math.max(240, host.clientWidth || 380), lo = Math.min(0, fin, ...acc) * 1.12, hi = Math.max(0, fin, ...acc) * 1.12 || 1;
+  const sx = W / (tot - 1), Y = v => H - (v - lo) / (hi - lo) * H, id = 'ac' + (++_gid), col = colImp(c);
+  let d = ''; acc.forEach((v, i) => d += (i ? 'L' : 'M') + (i * sx).toFixed(1) + ' ' + Y(v).toFixed(1));
+  const xa = (acc.length - 1) * sx;
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Diferencia acumulada"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".05"/><stop offset="1" stop-color="${col}" stop-opacity=".35"/></linearGradient></defs><path d="${d}L${xa} ${Y(0)}L0 ${Y(0)}Z" fill="url(#${id})"/><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ln2)"/><path class="g-linea" pathLength="1" d="${d}" fill="none" stroke="${col}" stroke-width="2.4"/>${proy ? `<path d="M${xa} ${Y(c)}L${W} ${Y(fin)}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${xa}" cy="${Y(c)}" r="4.5" fill="${col}"/>` : ''}</svg>`;
+  return { c, fin, proy };
+}
+
+/* ---------------------------------------------------------------- mapa por regiones con zoom
+   Vista general: una burbuja por región (tamaño = nº de locales, color = desviación, halo = alertas abiertas).
+   Al pulsar una región, el mapa se acerca y aparecen sus locales. */
+function mapaRed(host, o = {}) {
+  const st = { foco: null, vb: VB.slice(), valorLoc: o.valorLoc || (r => r.m4), valorReg: o.valorReg || (g => g.m4), abLoc: o.abLoc || (r => r.ab > 0), abReg: o.abReg || (g => g.ab > 0) };
+  host.classList.add('mapa-red');
+  const kmax = Math.max(...REGIONES.map(g => g.k));
+  host.innerHTML = `<svg class="m-svg" viewBox="${VB.join(' ')}" role="img" aria-label="Mapa de la red por regiones">
+      <defs><radialGradient id="halo-${host.id}"><stop offset="0" stop-color="var(--halo, var(--baja))" stop-opacity=".55"/><stop offset="1" stop-color="var(--halo, var(--baja))" stop-opacity="0"/></radialGradient></defs>
+      <path class="m-otros" d="${D.mapa.otros}"/><path class="m-propios" d="${D.mapa.propios}"/>
+      <g class="m-halos"></g><g class="m-locs"></g><g class="m-regs"></g></svg>
+    <div class="m-barra"><button class="m-volver" hidden>${ic('izq', 15)} Toda la red</button><span class="m-tit"></span></div>`;
+  const svg = $('.m-svg', host), gR = $('.m-regs', host), gL = $('.m-locs', host), gH = $('.m-halos', host);
+  const esc1 = () => st.vb[2] / VB[2];
+  function pintar(anim) {
+    host.classList.toggle('sin-anim', !anim); host.classList.toggle('con-foco', !!st.foco);
+    const s = esc1(), foco = st.foco, now = performance.now(), fP = `animation-delay:-${(now % 2400).toFixed(0)}ms`, fH = `animation-delay:-${(now % 3200).toFixed(0)}ms`;
+    gH.innerHTML = REGIONES.filter(g => st.abReg(g) && (!foco || foco === g.id)).map(g => `<circle class="m-halo" style="${fH}" cx="${g.x}" cy="${g.y}" r="${(22 + 14 * Math.sqrt(g.k / kmax)) * s * 1.6}" fill="url(#halo-${host.id})"/>`).join('');
+    gR.innerHTML = foco ? '' : REGIONES.map((g, i) => {
+      const rr = (11 + 16 * Math.sqrt(g.k / kmax)), v = st.valorReg(g);
+      return `<g class="m-reg" data-g="${g.id}" tabindex="0" role="button" aria-label="${esc(g.n)}: ${g.k} locales, ${pct(v)}" style="--d:${i * 30}ms">
+        <circle class="m-burb" cx="${g.x}" cy="${g.y}" r="${rr}" fill="${tono(v)}"/>
+        ${st.abReg(g) ? `<circle class="m-pulso" style="${fP}" cx="${g.x}" cy="${g.y}" r="${rr}"/>` : ''}
+        <text x="${g.x}" y="${g.y + 4}" class="m-num">${g.k}</text>
+        <text x="${g.x}" y="${g.y + rr + 14}" class="m-nom">${esc(g.n)}</text></g>`;
+    }).join('');
+    gL.innerHTML = !foco ? '' : REGIONES.find(g => g.id === foco).locales.map((r, i) => {
+      const [x, y] = PX(r), v = st.valorLoc(r), rr = 6.5 * s * 1.7;
+      return `<g class="m-loc" data-r="${r.id}" style="--d:${i * 40}ms">${st.abLoc(r) ? `<circle class="m-pulso" style="${fP}" cx="${x}" cy="${y}" r="${rr}"/>` : ''}<circle class="m-punto" cx="${x}" cy="${y}" r="${rr}" fill="${tono(v)}" stroke-width="${1.5 * s}"/><text x="${x}" y="${y - rr - 4 * s}" class="m-nomloc" style="font-size:${11 * s * 1.05}px;stroke-width:${3 * s}px">${esc(r.n.replace(/^(BK|PLK|TH) /, ''))}</text></g>`;
+    }).join('');
+    $('.m-volver', host).hidden = !foco;
+    $('.m-tit', host).textContent = foco ? REGIONES.find(g => g.id === foco).n + ' · ' + REGIONES.find(g => g.id === foco).k + ' locales' : (o.titulo || REGIONES.length + ' regiones · ' + D.rest.length + ' locales');
+  }
+  function animarVB(dest) {
+    const ini = st.vb.slice(), t0 = performance.now(), dur = MOV ? 650 : 1;
+    const paso = now => { const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; st.vb = ini.map((v, i) => v + (dest[i] - v) * e); svg.setAttribute('viewBox', st.vb.map(v => v.toFixed(2)).join(' ')); if (k < 1) requestAnimationFrame(paso); else pintar(true); };
+    requestAnimationFrame(paso);
+  }
+  function enfocar(id) {
+    tip.fuera(); st.foco = id; const g = REGIONES.find(x => x.id === id), pts = g.locales.map(PX);
+    const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+    let w = Math.max(70, (x1 - x0) * 2.2), h = w * VB[3] / VB[2]; h = Math.max(h, (y1 - y0) * 2.2); w = h * VB[2] / VB[3];
+    gR.innerHTML = ''; animarVB([(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h]); o.alEnfocar && o.alEnfocar(g);
+  }
+  function general() { tip.fuera(); st.foco = null; gL.innerHTML = ''; animarVB(VB.slice()); o.alEnfocar && o.alEnfocar(null); }
+  host.addEventListener('click', ev => {
+    const g = ev.target.closest('.m-reg'), l = ev.target.closest('.m-loc');
+    if (g) enfocar(g.dataset.g); else if (l) o.alLocal && o.alLocal(REST.get(l.dataset.r));
+    else if (ev.target.closest('.m-volver')) general();
+  });
+  host.addEventListener('keydown', ev => { const g = ev.target.closest('.m-reg'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); enfocar(g.dataset.g); } });
+  host.addEventListener('pointermove', ev => {
+    const g = ev.target.closest('.m-reg'), l = ev.target.closest('.m-loc');
+    if (g) { const x = REGIONES.find(r => r.id === g.dataset.g); tip.ver(`<b>${esc(x.n)}</b> · ${PAIS[x.pais]}<br>${x.k} locales · ${pct(st.valorReg(x))}<br>${x.ab ? x.ab + ' con alerta abierta' : 'sin alertas abiertas'}<br><small>Pulsa para acercarte</small>`, ev.clientX, ev.clientY); }
+    else if (l) { const r = REST.get(l.dataset.r); tip.ver(`<b>${esc(r.n)}</b><br>${MARCA_N[r.m]} · ${esc(r.tip)}<br>${pct(st.valorLoc(r))}${r.ab ? '<br>Alerta abierta' : ''}`, ev.clientX, ev.clientY); }
+    else tip.fuera();
+  });
+  host.addEventListener('pointerleave', () => tip.fuera());
+  pintar(true);
+  return { pintar, enfocar, general, set(k, f) { st[k] = f; pintar(false); }, estado: st };
+}
+
+/* ---------------------------------------------------------------- matriz por niveles (país → región → local) */
+function matrizNiveles(host, o = {}) {
+  const abiertos = new Set(o.abiertos || ['ES']);
+  const marcasMes = {}; let prev = ''; D.semA.forEach((a, i) => { const m = mes(a); if (m !== prev) { marcasMes[i] = m; prev = m; } });
+  const celdas = (v, nivel) => v.map((x, i) => `<i data-i="${i}" data-v="${x == null ? '' : x.toFixed(1)}" style="background:${tono(x)}"></i>`).join('');
+  const fila = (cls, id, nombre, extra, v, m4, ab, plegable, abierto) => `<div class="mn-f ${cls}${abierto ? ' abierto' : ''}" data-id="${id}" ${plegable ? 'role="button" tabindex="0" aria-expanded="' + abierto + '"' : ''}>
+      <span class="mn-n">${plegable ? `<span class="mn-flecha">${ic('dcha', 13, 2.4)}</span>` : '<span class="mn-flecha"></span>'}<span class="mn-t">${esc(nombre)}</span><small>${extra}</small></span>
+      ${celdas(v)}<span class="mn-p ${(m4 ?? 0) < -3 ? 'baja-tx' : (m4 ?? 0) > 3 ? 'sube-tx' : ''}">${pct(m4, 1)}</span><span class="mn-ab">${ab ? `<b>${ab}</b>` : ''}</span></div>`;
+  function pintar() {
+    let h = `<div class="mn-f mn-cab"><span class="mn-n">${o.cab || 'País · región · local'}</span>${D.sem.map((_, i) => `<span>${marcasMes[i] || ''}</span>`).join('')}<span class="mn-p">4 sem.</span><span class="mn-ab" title="Alertas abiertas">${ic('alertas', 12)}</span></div>`;
+    PAISES.forEach(p => {
+      h += fila('mn-pais', p.id, p.n, p.k + ' locales', p.v, p.m4, p.ab, true, abiertos.has(p.id));
+      if (!abiertos.has(p.id)) return;
+      p.regiones.forEach(g => {
+        h += fila('mn-reg', g.id, g.n, g.k + ' loc.', g.v, g.m4, g.ab, true, abiertos.has(g.id));
+        if (!abiertos.has(g.id)) return;
+        g.locales.map(r => D.mat.find(x => x.id === r.id)).filter(Boolean).sort((a, b) => (a.m4 ?? 0) - (b.m4 ?? 0)).forEach(f => { h += fila('mn-loc', f.id, f.n, MARCA_N[f.m], f.v, f.m4, f.ab, false, false); });
+      });
+    });
+    host.innerHTML = h;
+  }
+  const alternar = id => { abiertos.has(id) ? abiertos.delete(id) : abiertos.add(id); pintar(); };
+  host.classList.add('matriz-niv');
+  host.addEventListener('click', ev => { const f = ev.target.closest('.mn-f[role=button]'); if (f) alternar(f.dataset.id); else { const l = ev.target.closest('.mn-loc'); if (l && o.alLocal) o.alLocal(REST.get(l.dataset.id)); } });
+  host.addEventListener('keydown', ev => { const f = ev.target.closest('.mn-f[role=button]'); if (f && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); alternar(f.dataset.id); setTimeout(() => $(`.mn-f[data-id="${f.dataset.id}"]`, host)?.focus(), 0); } });
+  host.addEventListener('pointermove', ev => { const c = ev.target.closest('i[data-i]'); if (!c) return tip.fuera(); const f = c.closest('.mn-f'), n = $('.mn-t', f).textContent; tip.ver(`<b>${esc(n)}</b><br>Semana del ${fecha(D.semA[+c.dataset.i])}<br>${c.dataset.v === '' ? 'sin dato' : pct(+c.dataset.v) + ' frente a su nivel'}`, ev.clientX, ev.clientY); });
+  host.addEventListener('pointerleave', () => tip.fuera());
+  pintar();
+  return { pintar };
+}
+
+/* Barras semanales de toda la red */
+function barrasRed(host, o = {}) {
+  const tope = Math.max(...D.sem.map(Math.abs));
+  host.innerHTML = `<div class="barras">${D.sem.map((p, i) => {
+    const op = o.foco == null ? (i >= D.sem.length - 4 ? 1 : .6) : (i === o.foco ? 1 : .3);
+    return `<div class="bw" data-i="${i}"><div>${p > 0 ? `<b style="height:${(p / tope * 100).toFixed(0)}%;background:var(--sube);opacity:${op};animation-delay:${i * 16}ms"></b>` : ''}</div><div>${p < 0 ? `<b style="height:${(-p / tope * 100).toFixed(0)}%;background:var(--baja);opacity:${op};animation-delay:${i * 16}ms"></b>` : ''}</div></div>`;
+  }).join('')}</div>`;
+  host.onpointermove = ev => { const b = ev.target.closest('.bw'); if (!b) return tip.fuera(); const i = +b.dataset.i; tip.ver(`<b>Semana del ${fecha(D.semA[i])}</b><br>${eur(D.semR[i])} vendidos<br>${pct(D.sem[i])} frente a lo habitual`, ev.clientX, ev.clientY); };
+  host.onpointerleave = () => tip.fuera();
+}
+
+/* ---------------------------------------------------------------- contexto, plan de la IA y textos */
+function contexto(a) {
+  const out = [];
+  out.push(['Restaurantes comparables', a.comparables_pct == null ? 'sin dato' : pct(a.comparables_pct) + ', ya descontado']);
+  const fest = D.fest.map(f => [f[0] + D.i0, f[1]]).filter(f => f[0] >= a.t0 && f[0] <= a.t1).map(f => f[1]);
+  out.push(['Festivos en el periodo', fest.length ? fest.join(', ') + ', ajustado' : 'ninguno']);
+  const camp = D.camp.map(c => [c[0] + D.i0, c[1] + D.i0, c[2]]).filter(c => c[1] >= a.t0 && c[0] <= a.t1).map(c => c[2]);
+  out.push(['Campañas activas', camp.length ? camp.join(', ') + ', descontada' : 'ninguna']);
+  out.push(['Estacionalidad', 'incluida en lo habitual']);
+  out.push(['Otros canales del local', a.canales_afectados ? 'también: ' + a.canales_afectados : (a.canal === 'Todos los canales' ? 'afecta al total del local' : 'sin ninguna alerta')]);
+  return out;
+}
+function planIA(a) {
+  const pasos = [
+    { k: 'asignar', t: `Asignar a la responsable de la zona ${a.zona}`, d: 'Recibe el resumen con las cifras y el gráfico.' },
+    { k: 'revisar', t: a.recomendacion.replace(/\.$/, ''), d: 'Tarea para esta semana, con el gerente del local.' },
+    { k: 'seguir', t: 'Volver a mirarlo en 7 días', d: a.estado === 'abierta' ? 'Si no recupera al menos la mitad, sube a la dirección de zona.' : 'Comprobar que se mantiene en su nivel.' },
+  ];
+  return pasos;
+}
+function correo(a) { return `Asunto: ${a.titulo}\n\nHola:\n\n${a.explicacion}\n\n¿Puedes revisar esta semana lo siguiente? ${a.recomendacion}\n\nGracias.`; }
+function textoInforme() {
+  const lin = [`Resumen de la semana del ${fecha(D.semA[D.semA.length - 1])} al ${fecha(D.hoy)}`, '',
+    `La red vendió ${eur(D.semR[D.semR.length - 1])} esta semana, ${pct(D.sem[D.sem.length - 1])} frente a lo habitual (${pct(red4)} en cuatro semanas).`,
+    `Hay ${ABIERTAS.length} alertas abiertas; las caídas acumulan ${eur(sumCaidas)}.`, '', 'Prioridades:'];
+  ABIERTAS.forEach((a, i) => lin.push(`${i + 1}. ${a.titulo}. ${eur(a.impacto_eur)}. Qué revisar: ${a.recomendacion}`));
+  return lin.join('\n');
+}
+
+/* ---------------------------------------------------------------- filtros en lenguaje natural */
+const PROVS = [...new Set(D.rest.map(r => r.prov))];
+function filtroNatural(q) {
+  const s = sinTilde(q), f = {}, partes = [];
+  if (/\bbk\b|burger/.test(s)) { f.marca = 'BK'; partes.push('Burger King'); }
+  if (/popeyes|\bplk\b/.test(s)) { f.marca = 'PLK'; partes.push('Popeyes'); }
+  if (/tim|hortons|\bth\b/.test(s)) { f.marca = 'TH'; partes.push('Tim Hortons'); }
+  if (/espana|spain/.test(s)) { f.pais = 'ES'; partes.push('España'); }
+  if (/italia|italy/.test(s)) { f.pais = 'IT'; partes.push('Italia'); }
+  if (/portugal/.test(s)) { f.pais = 'PT'; partes.push('Portugal'); }
+  const pv = PROVS.find(p => s.includes(sinTilde(p))); if (pv) { f.prov = pv; partes.push(pv); }
+  if (/drive/.test(s)) { f.canal = 'Drive'; partes.push('Drive'); } else if (/sala/.test(s)) { f.canal = 'Sala'; partes.push('Sala'); } else if (/delivery|domicilio/.test(s)) { f.canal = 'Delivery'; partes.push('Delivery'); } else if (/llevar/.test(s)) { f.canal = 'Para llevar'; partes.push('Para llevar'); }
+  if (/caen|caida|baja|pierde|menos/.test(s)) { f.dir = -1; partes.push('que caen'); }
+  if (/suben|subida|mejora|crece|mas/.test(s) && !f.dir) { f.dir = 1; partes.push('que suben'); }
+  if (/abiert/.test(s)) { f.estado = 'abierta'; partes.push('abiertas'); }
+  if (/cerrad/.test(s)) { f.estado = 'cerrada'; partes.push('cerradas'); }
+  if (/tendencia|poco a poco/.test(s)) { f.tipo = 'cambio_tendencia'; partes.push('cambio de tendencia'); }
+  if (/nivel/.test(s)) { f.tipo = 'cambio_nivel'; partes.push('cambio de nivel'); }
+  if (/alta|urgente/.test(s)) { f.prio = 'alta'; partes.push('prioridad alta'); }
+  f.txt = partes.join(' · ');
+  return f;
+}
+function aplicarFiltro(lista, f) {
+  return lista.filter(a => (!f.marca || MARCA[a.marca] === f.marca) && (!f.pais || a.pais === f.pais) && (!f.prov || a.provincia === f.prov) && (!f.canal || a.canal === f.canal)
+    && (!f.dir || Math.sign(a.impacto_eur) === f.dir) && (!f.estado || (f.estado === 'abierta') === (a.estado === 'abierta')) && (!f.tipo || a.tipo_alerta === f.tipo) && (!f.prio || scoreDe(a) >= 60));
+}
+
+/* ---------------------------------------------------------------- copilot (local, sin red) */
+const SUG = ['¿Qué tengo que mirar primero?', '¿Qué pasa con el Delivery en España?', '¿Quién está mejorando?', '¿Quién pierde ventas poco a poco?', 'Resume la semana para mi jefe', 'Simula 4 semanas más'];
+const abiertasEn = dia => D.todas.filter(x => x[4] <= dia && x[3] >= dia).map(x => ({ id: x[0], rid: x[1], t0: x[2], t1: x[3], td: x[4], sc: x[5], dir: x[7], imp: x[8], tipo: x[9], canal: x[10] }));
+function responder(q, actual) {
+  const s = sinTilde(q), id = (q.match(/A\d{5}/) || [])[0];
+  if (/correo|gerente|email/.test(s)) { const a = POR_ID.get(id) || actual || ABIERTAS[0]; return { txt: 'Te dejo un borrador:\n\n' + correo(a), cards: [], copiar: correo(a) }; }
+  if (/por que|causa|motivo/.test(s) && (actual || POR_ID.get(id))) { const a = POR_ID.get(id) || actual; return { txt: `Lo que encaja con los datos: la variación viene sobre todo de ${Math.abs(a.tickets_pct ?? 0) > Math.abs(a.ticket_medio_pct ?? 0) ? `el número de tickets (${pct(a.tickets_pct)}), no del gasto por cliente (${pct(a.ticket_medio_pct)})` : `el ticket medio (${pct(a.ticket_medio_pct)}), no del número de clientes (${pct(a.tickets_pct)})`}. Los locales comparables se movieron ${pct(a.comparables_pct)} y eso ya está descontado. Por dónde empezar: ${a.recomendacion}`, cards: [] }; }
+  if (/antes|historial|otras veces/.test(s) && actual) return { txt: `${actual.restaurante} ha tenido ${actual.alertas_previas_12m} alertas en los últimos 12 meses.`, cards: TOP.filter(a => a.restaurante_id === actual.restaurante_id && a !== actual) };
+  if (id && POR_ID.get(id)) { const a = POR_ID.get(id); return { txt: a.explicacion + '\n\nQué revisar: ' + a.recomendacion, cards: [a] }; }
+  const rest = D.rest.find(r => s.includes(sinTilde(r.n)));
+  if (rest) {
+    const al = TOP.filter(a => a.restaurante_id === rest.id), ab = al.filter(a => a.estado === 'abierta');
+    return { txt: `${rest.n} (${MARCA_N[rest.m]}, ${rest.prov}) va ${pct(rest.m4)} frente a su nivel en las últimas 4 semanas. ` + (ab.length ? `Tiene ${ab.length === 1 ? 'una alerta abierta' : ab.length + ' alertas abiertas'}:` : al.length ? 'No tiene alertas abiertas; estas son las últimas importantes:' : 'No tiene alertas prioritarias recientes.'), cards: (ab.length ? ab : al).slice(0, 3) };
+  }
+  const reg = REGIONES.find(g => s.includes(sinTilde(g.n)));
+  if (reg && !/delivery|sala|drive|llevar/.test(s)) return { txt: `${reg.n}: ${reg.k} locales, ${pct(reg.m4)} frente a su nivel en 4 semanas. ${reg.ab ? reg.ab + ' con alerta abierta.' : 'Ninguno con alerta abierta.'}`, cards: TOP.filter(a => a.provincia === reg.n).slice(0, 3) };
+  if (/primero|urgente|mirar|prioridad|hoy/.test(s)) return { txt: `Empieza por estas ${ABIERTAS.length}, ordenadas por prioridad. La primera, ${ABIERTAS[0].restaurante} (${ABIERTAS[0].canal}), lleva ${ABIERTAS[0].dias} días y acumula ${eur(ABIERTAS[0].impacto_eur)}.`, cards: ABIERTAS };
+  if (/delivery|sala|drive|llevar/.test(s)) {
+    const canal = /delivery/.test(s) ? 'Delivery' : /sala/.test(s) ? 'Sala' : /drive/.test(s) ? 'Drive' : 'Para llevar';
+    const pais = /portugal/.test(s) ? 'PT' : /italia/.test(s) ? 'IT' : /espana/.test(s) ? 'ES' : null;
+    const ab = abiertasEn(D.hoy).filter(a => a.canal === canal && (!pais || (REST.get(a.rid) || {}).pais === pais));
+    return { txt: ab.length ? `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ${ab.length === 1 ? 'hay una alerta abierta' : 'hay ' + ab.length + ' alertas abiertas'}.` : `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ahora mismo no hay ninguna alerta abierta. El canal está en su nivel.`, cards: TOP.filter(a => a.canal === canal && a.estado === 'abierta' && (!pais || a.pais === pais)) };
+  }
+  if (/mejora|sube|subida|positiv|crece/.test(s)) { const r = D.rest.slice().sort((a, b) => (b.m4 ?? 0) - (a.m4 ?? 0)).slice(0, 3); return { txt: `Los que más mejoran en 4 semanas: ${r.map(x => `${x.n} (${pct(x.m4)})`).join(', ')}.`, cards: TOP.filter(a => a.impacto_eur > 0 && a.estado === 'abierta') }; }
+  if (/poco a poco|tendencia|lento|gradual/.test(s)) { const c = TOP.filter(a => a.tipo_alerta === 'cambio_tendencia'); return { txt: `${c.length} restaurantes pierden ventas poco a poco (cambio de tendencia) entre las alertas prioritarias. Son las más difíciles de ver a ojo:`, cards: c.slice(0, 4) }; }
+  if (/semana|resum|jefe|informe/.test(s)) return { txt: textoInforme(), cards: [], copiar: textoInforme() };
+  if (/simula|esperar|no hacemos/.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
+  return { txt: 'Puedo responder sobre alertas, restaurantes, regiones, canales o la red completa. Prueba con una de estas:', cards: [], sug: true };
+}
+
+/* ---------------------------------------------------------------- tareas, avisos, celebración */
+function aviso(txt, deshacer, icono = 'ok') {
+  const el = document.createElement('div'); el.className = 'aviso'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="av-ic">${ic(icono, 15, 2.6)}</span><span>${esc(txt)}</span>${deshacer ? '<button>Deshacer</button>' : ''}`;
+  $('#avisos').appendChild(el);
+  const quitar = () => { el.classList.add('sale'); setTimeout(() => el.remove(), 260); };
+  if (deshacer) $('button', el).onclick = () => { deshacer(); quitar(); };
+  setTimeout(quitar, 4200);
+}
+let _ac;
+function sonido(tipo = 'ok') {
+  if (!E.sonido) return;
+  try {
+    _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+    const notas = tipo === 'fin' ? [660, 880, 1320] : [740, 1100];
+    notas.forEach((f, i) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, _ac.currentTime + i * .09); g.gain.linearRampToValueAtTime(.12, _ac.currentTime + i * .09 + .015); g.gain.exponentialRampToValueAtTime(.0001, _ac.currentTime + i * .09 + .35); o.connect(g).connect(_ac.destination); o.start(_ac.currentTime + i * .09); o.stop(_ac.currentTime + i * .09 + .4); });
+  } catch (e) { }
+}
+function confeti(colores) {
+  if (!MOV) return;
+  const cv = document.createElement('canvas'); cv.className = 'confeti'; cv.width = innerWidth; cv.height = innerHeight; document.body.appendChild(cv);
+  const cx = cv.getContext('2d'), cols = colores || ['#FF5C8A', '#6E5BFF', '#FFB86B', '#3DD6B0', '#3D7BFF'];
+  const ps = Array.from({ length: 140 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .55, vx: (Math.random() - .5) * 14, vy: -Math.random() * 15 - 6, r: Math.random() * 6 + 3, c: cols[Math.floor(Math.random() * cols.length)], g: Math.random() * Math.PI, vg: (Math.random() - .5) * .3 }));
+  const t0 = performance.now();
+  const paso = now => {
+    cx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.vy += .42; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.g += p.vg; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.g); cx.fillStyle = p.c; cx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); cx.restore(); });
+    if (now - t0 < 2600) requestAnimationFrame(paso); else cv.remove();
+  };
+  requestAnimationFrame(paso);
+}
+const ESTADOS_T = [['pend', 'Pendiente'], ['curso', 'En curso'], ['hecho', 'Hecho']];
+function nuevaTarea(a, txt, estado = 'pend') {
+  const t = { id: 't' + Date.now() + Math.random().toString(36).slice(2, 5), alerta: a.alerta_id, txt, estado, quien: 'Zona ' + a.zona, cuando: fecha(D.hoy) };
+  E.tareas.push(t); return t;
+}
+function progresoTareas() { const n = E.tareas.length, h = E.tareas.filter(t => t.estado === 'hecho').length; return { n, h }; }
+
+/* Transición entre vistas con la View Transitions API cuando existe */
+function vt(fn) { if (MOV && document.startViewTransition) return document.startViewTransition(fn); fn(); return null; }
+
+/* ---------------------------------------------------------------- panel de alerta (contenido común)
+   Todas las secciones abiertas, con índice para saltar y cabeceras que pliegan. */
+const SECCIONES = [['resumen', 'Resumen'], ['grafico', 'Ventas'], ['plan', 'Qué hacer'], ['ruido', 'Por qué no es ruido'], ['prioridad', 'Prioridad'], ['impacto', 'Impacto'], ['pregunta', 'Pregunta'], ['fuentes', 'Fuentes']];
+function htmlPanel(a) {
+  const sc = scoreDe(a), c = colImp(a.impacto_eur), ab = a.estado === 'abierta', plan = planIA(a);
+  const sec = (id, tit, cuerpo, extra = '') => `<section class="p-sec" id="ps-${id}" data-sec="${id}"><button class="p-cab" aria-expanded="true" aria-controls="pc-${id}"><span>${tit}</span><span class="p-chev">${ic('abajo', 16, 2.2)}</span></button><div class="p-cuerpo" id="pc-${id}"><div class="p-in">${extra ? `<div class="p-herr">${extra}</div>` : ''}${cuerpo}</div></div></section>`;
+  return `
+  <header class="p-head">
+    <div class="p-top">${anillo(sc, 64, 6)}<div class="p-meta">
+      <div class="p-chips"><span class="chip">${tipoTxt(a.tipo_alerta)}</span><span class="chip">${esc(a.canal)}</span>${ab ? `<span class="chip ab">Abierta · ${a.dias} días</span>` : `<span class="chip">Cerrada · ${a.dias} días</span>`}<span class="chip ${a.confianza === 'Alta' ? 'ok' : ''}">${a.confianza === 'Alta' ? ic('ok', 12, 2.8) : ''} Confianza ${String(a.confianza).toLowerCase()}</span></div>
+      <h2 class="p-tit">${esc(a.titulo)}</h2>
+      <div class="p-lugar">${esc(a.restaurante)} · ${esc(a.marca)} · ${esc(a.provincia)}, ${PAIS[a.pais]} · zona ${esc(a.zona)}</div></div>
+      <button class="p-cerrar" data-cerrar aria-label="Cerrar">${ic('cerrar', 20)}</button></div>
+    <nav class="p-indice" aria-label="Secciones de la alerta">${SECCIONES.map(([k, n], i) => `<a href="#ps-${k}" data-ir-sec="${k}" class="${i === 0 ? 'on' : ''}">${n}</a>`).join('')}</nav>
+  </header>
+  <div class="p-scroll">
+    ${sec('resumen', 'Resumen', `
+      <div class="p-ia"><span class="ia-et">${ic('chispa', 14)} Explicación de la IA · cifras comprobadas</span><p class="p-expl"></p></div>
+      <div class="p-hechos">
+        <div><small>Diferencia</small><b class="num" style="color:${c}" data-cuenta="${a.impacto_eur}" data-fmt="eur">${eur(a.impacto_eur)}</b><small>${pct(a.desviacion_pct)} sobre lo habitual</small></div>
+        <div><small>${ab ? 'Si sigue igual, 4 semanas' : 'Nivel en el episodio'}</small><b class="num">${ab ? eur(a.impacto_proyectado_4s_eur) : pct(a.desviacion_actual_pct)}</b><small>${ab ? 'más a sumar' : 'frente a su nivel anterior'}</small></div>
+        <div><small>Palanca</small><b class="num">${pct(a.tickets_pct)}</b><small>tickets · ticket medio ${pct(a.ticket_medio_pct)}</small></div>
+        <div><small>Vendido</small><b class="num">${eurK(a.real_eur).replace('+', '')}</b><small>habitual ${eurK(a.esperado_eur).replace('+', '')}</small></div>
+      </div>`)}
+    ${sec('grafico', 'Ventas frente a lo habitual', `<div class="g-host" data-graf></div>
+      <div class="g-ley"><span><i class="l-real"></i>Ventas</span><span><i class="l-esp"></i>Lo habitual</span><span><i class="l-banda"></i>Margen normal</span><span><i class="l-zona" style="background:${c}"></i>En alerta</span></div>`,
+      `<span class="p-seg" role="group" aria-label="Detalle del gráfico"><button data-modo="semanal" class="on">Semanal</button><button data-modo="diario">Diario</button></span>`)}
+    ${sec('plan', 'Qué hacer', `
+      <div class="p-acciones"><button class="btn pri" data-acc="plan">${ic('chispa', 15)} Aceptar el plan de la IA</button>
+        <div class="menu"><button class="btn" data-menu aria-haspopup="true" aria-expanded="false">Otras acciones ${ic('abajo', 14, 2.4)}</button>
+          <div class="menu-lista" role="menu"><button role="menuitem" data-acc="asignar">Asignar a la zona ${esc(a.zona)}</button><button role="menuitem" data-acc="correo">Redactar correo al gerente</button><button role="menuitem" data-acc="tarea">Crear tarea suelta</button><button role="menuitem" data-acc="posponer">Posponer 7 días</button><button role="menuitem" data-acc="explicada">Tenía explicación</button></div></div></div>
+      <ol class="p-plan">${plan.map((p, i) => `<li data-paso="${p.k}"><span class="pp-n">${i + 1}</span><span><b>${esc(p.t)}</b><small>${esc(p.d)}</small></span><span class="pp-ok">${ic('ok', 14, 3)}</span></li>`).join('')}</ol>`)}
+    ${sec('ruido', 'Por qué no es ruido', `<ul class="p-lista">${contexto(a).map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('')}</ul><p class="p-nota">${esc(a.confianza_motivo || '')}</p>`)}
+    ${sec('prioridad', 'Por qué tiene esta prioridad', `<div data-desglose></div>
+      <details class="p-pesos"><summary>Ajustar los pesos</summary><div class="pesos">${[['wi', 'Euros en juego'], ['ws', 'Severidad'], ['wp', 'Duración']].map(([k, n]) => `<label><span>${n}<b class="num" data-vw="${k}">${E.w[k]}</b></span><input type="range" min="0" max="100" value="${E.w[k]}" data-w="${k}"></label>`).join('')}</div></details>`)}
+    ${sec('impacto', 'Impacto', `<div class="p-dos"><div><small class="et">${a.impacto_eur < 0 ? 'Lo que se ha dejado de vender' : 'Lo que se ha vendido de más'}</small><div data-acum></div><div class="p-acum-pie"></div></div>
+      ${ab ? `<div class="p-sim"><small class="et">¿Cuánto cuesta esperar?</small><p>Si se corrige dentro de <b class="num" data-sim-n>4 semanas</b></p><input type="range" min="1" max="12" value="4" data-sim aria-label="Semanas"><b class="p-sim-v num" data-sim-v></b><small data-sim-d></small></div>`
+        : `<div class="p-sim"><small class="et">Cómo terminó</small><p>Duró ${a.dias} días y se cerró el ${fecha(a.t1, true)}. Vigía avisó ${a.td - a.t0} días después de empezar.</p></div>`}</div>`)}
+    ${sec('pregunta', 'Pregunta sobre esta alerta', `<div class="p-sug">${['¿Por qué puede ser?', '¿Ha pasado antes aquí?', 'Redacta un correo al gerente'].map(x => `<button class="chip-b" data-pq="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="p-resp"></div>`)}
+    ${sec('fuentes', 'De dónde sale cada cifra', `<div class="p-fuentes"><p><b>Diferencia.</b> Suma de real − esperado del ${fecha(a.t0)} al ${fecha(a.t1)}: ${eur(a.real_eur)} frente a ${eur(a.esperado_eur)}. <code>prioritize.py · impacto_eur</code></p><p><b>Palanca.</b> Ventas = tickets × ticket medio en el mismo periodo. <code>prioritize.py · palanca</code></p><p><b>Proyección.</b> Desviación actual aplicada a lo habitual de las próximas 4 semanas. <code>prioritize.py · impacto_proyectado_4s</code></p><p><b>Detección.</b> Nivel reciente frente al previo, por día de la semana, confirmado por un segundo modelo. <code>detect.py</code></p></div>`)}
+    <div class="p-valor"><b>¿Te ha servido?</b>${[['real', 'Sí, era real'], ['explicada', 'Tenía explicación'], ['falsa', 'Falsa alarma']].map(([k, n]) => `<button class="chip-b ${E.valor[a.alerta_id] === k ? 'on' : ''}" data-val="${k}">${n}</button>`).join('')}</div>
+  </div>`;
+}
+function desglose(host, a) {
+  const { wi, ws, wp } = E.w, tt = wi + ws + wp || 1, sc = scoreDe(a);
+  const ci = wi * a.comp_impacto / tt, cs = ws * a.severidad / tt, cp = wp * a.persistencia / tt, s = ci + cs + cp || 1;
+  const p = [ci / s * sc, cs / s * sc, cp / s * sc];
+  host.innerHTML = `<div class="dg-barra"><i style="width:${p[0].toFixed(1)}%;background:var(--d1)"></i><i style="width:${p[1].toFixed(1)}%;background:var(--d2)"></i><i style="width:${p[2].toFixed(1)}%;background:var(--d3)"></i></div>
+    <ul class="p-lista"><li><span><i class="dg-c" style="background:var(--d1)"></i>Euros en juego · peso ${wi}</span><b class="num">+${p[0].toFixed(0)}</b></li><li><span><i class="dg-c" style="background:var(--d2)"></i>Severidad · peso ${ws}</span><b class="num">+${p[1].toFixed(0)}</b></li><li><span><i class="dg-c" style="background:var(--d3)"></i>Duración · peso ${wp}</span><b class="num">+${p[2].toFixed(0)}</b></li><li><span><b>Total</b></span><b class="num">${sc} de 100 · prioridad ${nivelTxt(sc)}</b></li></ul>`;
+}
+/* Conecta el panel: escritura de la IA, gráfico, índice con scrollspy, plegado, acciones */
+function activarPanel(root, a, cb = {}) {
+  const p = $('.p-expl', root), texto = a.explicacion || '';
+  if (MOV && !E.escritas.has(a.alerta_id)) {
+    E.escritas.add(a.alerta_id); p.classList.add('escribe'); let i = 0; const paso = Math.max(3, Math.round(texto.length / 50));
+    const tick = () => { i = Math.min(texto.length, i + paso); p.textContent = texto.slice(0, i); if (i < texto.length && p.isConnected) requestAnimationFrame(tick); else p.classList.remove('escribe'); };
+    setTimeout(() => requestAnimationFrame(tick), 250);
+  } else p.textContent = texto;
+  let modo = 'semanal';
+  const pintarG = () => area($('[data-graf]', root), a, { modo, H: 240 });
+  requestAnimationFrame(pintarG);
+  $$('[data-modo]', root).forEach(b => b.onclick = ev => { ev.stopPropagation(); modo = b.dataset.modo; $$('[data-modo]', root).forEach(x => x.classList.toggle('on', x === b)); pintarG(); });
+  const acc = () => { const r = acumulado($('[data-acum]', root), a); $('.p-acum-pie', root).innerHTML = `<span>Hasta ${a.estado === 'abierta' ? 'hoy' : 'el cierre'}: <b class="num">${eur(r.c)}</b></span>${r.proy ? `<span>en 4 semanas: <b class="num">${eur(r.fin)}</b></span>` : ''}`; };
+  requestAnimationFrame(acc);
+  desglose($('[data-desglose]', root), a);
+  contar(root);
+  $$('[data-w]', root).forEach(r => r.oninput = () => { E.w[r.dataset.w] = +r.value; $(`[data-vw="${r.dataset.w}"]`, root).textContent = r.value; desglose($('[data-desglose]', root), a); cb.alPesos && cb.alPesos(); });
+  const sim = $('[data-sim]', root);
+  if (sim) { const rit = (a.impacto_proyectado_4s_eur || 0) / 4; const f = () => { const n = +sim.value; $('[data-sim-n]', root).textContent = n + (n === 1 ? ' semana' : ' semanas'); $('[data-sim-v]', root).textContent = eur(a.impacto_eur + rit * n); $('[data-sim-d]', root).textContent = `${eur(a.impacto_eur)} ya + ${eur(rit * n)} más`; }; sim.oninput = f; f(); }
+  // plegado de secciones
+  $$('.p-cab', root).forEach(b => b.onclick = ev => { if (ev.target.closest('.p-seg')) return; const s = b.closest('.p-sec'), abierto = s.classList.toggle('plegada'); b.setAttribute('aria-expanded', !abierto); });
+  // índice + scrollspy
+  const sc = $('.p-scroll', root);
+  $$('[data-ir-sec]', root).forEach(x => x.onclick = ev => { ev.preventDefault(); const s = $('#ps-' + x.dataset.irSec, root); s.classList.remove('plegada'); sc.scrollTo({ top: s.offsetTop - 8, behavior: MOV ? 'smooth' : 'auto' }); });
+  const spy = () => { let act = SECCIONES[0][0]; $$('.p-sec', root).forEach(s => { if (s.offsetTop - sc.scrollTop < 120) act = s.dataset.sec; }); $$('[data-ir-sec]', root).forEach(x => x.classList.toggle('on', x.dataset.irSec === act)); };
+  sc.addEventListener('scroll', spy, { passive: true });
+  // menú de acciones
+  const mb = $('[data-menu]', root), ml = $('.menu-lista', root);
+  mb.onclick = ev => { ev.stopPropagation(); const on = !ml.classList.contains('on'); ml.classList.toggle('on', on); mb.setAttribute('aria-expanded', on); };
+  root.addEventListener('click', ev => { if (!ev.target.closest('.menu')) { ml.classList.remove('on'); mb.setAttribute('aria-expanded', 'false'); } });
+  $$('[data-acc]', root).forEach(b => b.onclick = () => { ml.classList.remove('on'); accion(b.dataset.acc, a, root, cb); });
+  $$('[data-val]', root).forEach(b => b.onclick = () => { E.valor[a.alerta_id] = b.dataset.val; $$('[data-val]', root).forEach(x => x.classList.toggle('on', x === b)); aviso('Gracias: Vigía usará tu valoración para afinar.'); sonido(); });
+  $$('[data-pq]', root).forEach(b => b.onclick = () => { const R = responder(b.dataset.pq, a), box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; setTimeout(() => { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}</div>`; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; }, MOV ? 450 : 0); });
+  $$('[data-cerrar]', root).forEach(b => b.onclick = () => cb.cerrar && cb.cerrar());
+}
+function accion(k, a, root, cb = {}) {
+  if (k === 'plan') {
+    const pasos = $$('.p-plan li', root);
+    pasos.forEach((li, i) => setTimeout(() => li.classList.add('hecho'), MOV ? i * 220 : 0));
+    planIA(a).forEach((p, i) => nuevaTarea(a, p.t, i === 0 ? 'hecho' : 'pend'));
+    E.hechas.add(a.alerta_id); sonido();
+    setTimeout(() => { aviso(`Plan aceptado: 3 tareas en la bandeja de ${a.zona}.`, () => { E.tareas = E.tareas.filter(t => t.alerta !== a.alerta_id); E.hechas.delete(a.alerta_id); pasos.forEach(li => li.classList.remove('hecho')); cb.alCambiar && cb.alCambiar(); }); cb.alCambiar && cb.alCambiar(); }, MOV ? 700 : 0);
+  } else if (k === 'asignar') { nuevaTarea(a, `Asignada a la zona ${a.zona}`, 'hecho'); E.hechas.add(a.alerta_id); sonido(); aviso(`Asignada a la responsable de la zona ${a.zona}.`, () => { E.hechas.delete(a.alerta_id); cb.alCambiar && cb.alCambiar(); }); cb.alCambiar && cb.alCambiar(); }
+  else if (k === 'correo') { const pr = $('[data-pq="Redacta un correo al gerente"]', root); $('#ps-pregunta', root).classList.remove('plegada'); pr && pr.click(); $('.p-scroll', root).scrollTo({ top: $('#ps-pregunta', root).offsetTop - 8, behavior: MOV ? 'smooth' : 'auto' }); }
+  else if (k === 'tarea') { nuevaTarea(a, a.recomendacion.replace(/\.$/, '')); aviso('Tarea creada en la bandeja.'); sonido(); cb.alCambiar && cb.alCambiar(); }
+  else if (k === 'posponer') { aviso('Pospuesta 7 días: volverá a aparecer el ' + fecha(D.hoy + 7) + '.', null, 'reloj'); }
+  else if (k === 'explicada') { E.valor[a.alerta_id] = 'explicada'; aviso('Marcada como explicada.'); }
+}
+
+/* ---------------------------------------------------------------- bot: círculo animado que se despliega en un chat
+   o = { abrir(id), filtrar(f, q) -> bool, nombre, lema, placeholder } */
+function iconoBot() {
+  return `<svg class="bot-svg" viewBox="0 0 40 40" aria-hidden="true"><g class="bot-cabeza">
+    <line class="bot-ant-l" x1="20" y1="5.5" x2="20" y2="10.5"/><circle class="bot-ant" cx="20" cy="5" r="2.4"/>
+    <rect class="bot-cara" x="7" y="10.5" width="26" height="21" rx="8"/>
+    <g class="bot-ojos"><ellipse class="bot-ojo" cx="14.5" cy="20" rx="2.4" ry="3.1"/><ellipse class="bot-ojo" cx="25.5" cy="20" rx="2.4" ry="3.1"/></g>
+    <path class="bot-boca" d="M16 26q4 2.6 8 0"/></g></svg>`;
+}
+function montarBot(o = {}) {
+  const raiz = document.createElement('div'); raiz.className = 'bot'; raiz.id = 'bot';
+  raiz.innerHTML = `
+    <section class="bot-panel" role="dialog" aria-label="Asistente de Vigía" aria-hidden="true">
+      <header class="bot-cab"><span class="bot-mini">${iconoBot()}</span><div><b>${esc(o.nombre || 'Vigía')}</b><small>${esc(o.lema || 'La IA redacta; las cifras salen del motor')}</small></div><button class="bot-x" aria-label="Cerrar">${ic('cerrar', 18)}</button></header>
+      <div class="bot-msgs" aria-live="polite"></div>
+      <div class="bot-sug"></div>
+      <form class="bot-form"><label class="oculto" for="bot-in">Pregunta a Vigía</label><input id="bot-in" autocomplete="off" placeholder="${esc(o.placeholder || 'Pregunta o escribe para filtrar…')}"><button class="bot-env" aria-label="Enviar">${ic('enviar', 18)}</button></form>
+    </section>
+    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-aro"></span>${iconoBot()}<span class="bot-aviso">${ABIERTAS.length}</span></button>`;
+  document.body.appendChild(raiz);
+  const btn = $('.bot-btn', raiz), panel = $('.bot-panel', raiz), msgs = $('.bot-msgs', raiz), inp = $('#bot-in', raiz), sug = $('.bot-sug', raiz);
+  const pintarSug = () => { sug.innerHTML = SUG.slice(0, 4).map(x => `<button class="chip-b" data-s="${esc(x)}">${esc(x)}</button>`).join(''); $$('[data-s]', sug).forEach(b => b.onclick = () => preguntar(b.dataset.s)); };
+  msgs.innerHTML = `<div class="bm bot-m">Hola. Puedo contarte qué mirar primero, explicar una alerta, comparar regiones o preparar un correo. ${o.filtrar ? 'Si escribes algo como «BK de Madrid que caen», filtro la lista por ti.' : ''}<span class="bm-pie">${ic('ok', 11, 3)} Demo: respuestas generadas en el navegador</span></div>`;
+  pintarSug();
+  const abrir = () => { raiz.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); panel.setAttribute('aria-hidden', 'false'); $('.bot-aviso', raiz).hidden = true; setTimeout(() => inp.focus(), 380); };
+  const cerrar = () => { raiz.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); panel.setAttribute('aria-hidden', 'true'); };
+  btn.onclick = () => raiz.classList.contains('on') ? cerrar() : abrir();
+  $('.bot-x', raiz).onclick = cerrar;
+  function preguntar(q) {
+    abrir(); if (!q) return;
+    const f = filtroNatural(q);
+    msgs.insertAdjacentHTML('beforeend', `<div class="bm yo">${esc(q)}</div>`); sug.hidden = true;
+    if (o.filtrar && f.txt && !/[?¿]/.test(q) && o.filtrar(f, q)) {
+      msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m">Hecho: he filtrado la lista por <b>${esc(f.txt)}</b>.</div>`); msgs.scrollTop = 1e6; sonido(); return;
+    }
+    raiz.classList.add('piensa');
+    msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m" data-pens><span class="puntos-esc"><i></i><i></i><i></i></span></div>`); msgs.scrollTop = 1e6;
+    const R = responder(q, E.sel && POR_ID.get(E.sel));
+    setTimeout(() => {
+      const m = $('[data-pens]', msgs); m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
+      const el = $('.bm-tx', m), pal = R.txt.split(/(\s+)/); let k = 0;
+      const fin = () => {
+        raiz.classList.remove('piensa');
+        m.insertAdjacentHTML('beforeend', (R.cards.length ? `<span class="bm-cards">${R.cards.map(a => `<button class="bm-card" data-a="${a.alerta_id}">${anillo(scoreDe(a), 30, 3.5)}<span><b>${esc(a.restaurante)} · ${esc(a.canal)}</b><small>${tipoTxt(a.tipo_alerta)}</small></span><em class="num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</em></button>`).join('')}</span>` : '')
+          + (R.copiar ? `<button class="chip-b bm-cop">${ic('copiar', 13)} Copiar</button>` : '') + (R.sug ? `<span class="bm-cards">${SUG.map(x => `<button class="chip-b" data-s2="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '') + `<span class="bm-pie">${ic('ok', 11, 3)} Cifras de Vigía, comprobadas</span>`);
+        $$('[data-a]', m).forEach(b => b.onclick = () => { o.abrir && o.abrir(b.dataset.a); });
+        $$('[data-s2]', m).forEach(b => b.onclick = () => preguntar(b.dataset.s2));
+        const cp = $('.bm-cop', m); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado'); } catch (e) { aviso('No se pudo copiar desde aquí', null, 'cerrar'); } };
+        msgs.scrollTop = 1e6;
+      };
+      if (!MOV) { el.textContent = R.txt; return fin(); }
+      const paso = () => { k = Math.min(pal.length, k + 3); el.textContent = pal.slice(0, k).join(''); msgs.scrollTop = 1e6; if (k < pal.length) setTimeout(paso, 16); else fin(); };
+      paso();
+    }, MOV ? 650 : 0);
+  }
+  $('.bot-form', raiz).onsubmit = ev => { ev.preventDefault(); const q = inp.value.trim(); if (q) { inp.value = ''; preguntar(q); } };
+  addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && raiz.classList.contains('on')) cerrar();
+    if (ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { ev.preventDefault(); abrir(); }
+  });
+  return { abrir, cerrar, preguntar };
+}
+
+/* ============ Vigía · kit común de los estilos: datos derivados, filtros, plan, tareas, panel, rebobinar, ajustes y rutas.
+   Cada estilo pone su composición; aquí no hay maquetación, solo comportamiento y piezas de texto. */
+const K = { tema: 'claro', sonido: false, dia: D.hoy, iv: null, verFiltros: false, paso: 0, vista: 'inicio', clave: 'vigia', alCambiar: () => { }, alPesos: () => { } };
+function kitCargar(clave, temaDef = 'claro') {
+  K.clave = clave; K.tema = temaDef;
+  try { const g = JSON.parse(localStorage.getItem(clave) || '{}'); if (g.tema) K.tema = g.tema; if (g.sonido) E.sonido = true; } catch (e) { }
+  document.documentElement.dataset.tema = K.tema;
+}
+const kitGuardar = () => { try { localStorage.setItem(K.clave, JSON.stringify({ tema: K.tema, sonido: E.sonido })); } catch (e) { } };
+function cambiarTema(t) { K.tema = t || (K.tema === 'oscuro' ? 'claro' : 'oscuro'); kitGuardar(); vt(() => { document.documentElement.dataset.tema = K.tema; K.alCambiar('tema'); }); }
+const varCSS = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const coloresConfeti = () => ['--ac', '--baja', '--sube', '--c4', '--c5'].map(varCSS).filter(Boolean);
+const pendientes = () => ABIERTAS.filter(a => !E.hechas.has(a.alerta_id));
+const altas = () => ABIERTAS.filter(a => scoreDe(a) >= 60).length;
+const partes = a => { const i = a.titulo.indexOf(': '); return i < 0 ? [a.restaurante, a.titulo] : [a.titulo.slice(0, i), a.titulo.slice(i + 2)]; };
+const resumenCorto = a => { const m = /(cae|sube) ([\d.,]+ %)/.exec(a.titulo); return m ? `${m[1]} ${m[2]}` : pct(a.desviacion_pct); };
+const fraseIA = a => (a.explicacion || '').split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.');
+const KPIS = () => [
+  { k: 'alertas', n: ABIERTAS.length, fmt: '', txt: 'alertas abiertas', sub: `${altas()} de prioridad alta`, ic: 'alertas' },
+  { k: 'caidas', n: sumCaidas, fmt: 'eurk', txt: 'acumulados en caídas', sub: 'frente a lo habitual', ic: 'baja', cls: 'baja-tx' },
+  { k: 'red', n: red4, fmt: 'pct', txt: 'la red en 4 semanas', sub: `${D.rest.length} restaurantes`, ic: 'pulso' },
+  { k: 'f1', n: D.met.f1, fmt: 'dec', txt: 'F1 del detector', sub: `precisión ${coma(D.met.p)}`, ic: 'ok' }];
+const fmtK = (n, f) => f === 'eurk' ? eurK(n) : f === 'pct' ? pct(n) : f === 'dec' ? coma(n) : String(n);
+const LEYENDA_ESC = 'linear-gradient(90deg,var(--baja),color-mix(in oklab,var(--baja) 35%,var(--neutro)),var(--neutro),color-mix(in oklab,var(--sube) 35%,var(--neutro)),var(--sube))';
+
+/* ---------- filtros */
+const FILTROS = [['estado', 'Estado', [['abierta', 'Abiertas'], ['cerrada', 'Cerradas']]], ['marca', 'Marca', [['BK', 'Burger King'], ['PLK', 'Popeyes'], ['TH', 'Tim Hortons']]], ['pais', 'País', [['ES', 'España'], ['IT', 'Italia'], ['PT', 'Portugal']]], ['canal', 'Canal', [['Drive', 'Drive'], ['Sala', 'Sala'], ['Todos los canales', 'Total del local']]], ['dir', 'Dirección', [[-1, 'Caen'], [1, 'Suben']]], ['tipo', 'Tipo', [['cambio_nivel', 'Cambio de nivel'], ['cambio_tendencia', 'Cambio de tendencia']]]];
+const NOMBRE_F = { estado: v => v === 'abierta' ? 'Abiertas' : 'Cerradas', marca: v => MARCA_N[v], pais: v => PAIS[v], prov: v => v, canal: v => v, dir: v => +v < 0 ? 'Caen' : 'Suben', tipo: tipoTxt, prio: () => 'Prioridad alta' };
+const filtrosActivos = () => Object.keys(NOMBRE_F).filter(k => E.filtro[k] != null && E.filtro[k] !== '');
+const listaAlertas = () => repuntuar(aplicarFiltro(TOP, E.filtro)).sort((x, y) => (y.a.estado === 'abierta') - (x.a.estado === 'abierta') || y.sc - x.sc);
+const filtroOn = (k, v) => String(E.filtro[k]) === String(v);
+/* opciones: (k, v, texto, on) → html del botón; envoltorio por grupo: (titulo, html) → html */
+function filtrosHTML(boton, grupo) { return FILTROS.map(([k, n, ops]) => grupo(n, ops.map(([v, t]) => boton(k, v, t, filtroOn(k, v))).join(''), k)).join(''); }
+function conectarFiltros(root, alCambiar) {
+  $$('[data-fk]', root).forEach(b => b.onclick = () => {
+    const k = b.dataset.fk, v = k === 'dir' ? +b.dataset.fv : b.dataset.fv; E.filtro[k] = filtroOn(k, v) ? undefined : v; E.filtro.q = '';
+    $$(`[data-fk="${k}"]`, root).forEach(x => { const on = filtroOn(k, x.dataset.fv); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    alCambiar(true);
+  });
+}
+function sincronizarFiltros(root = document) { $$('[data-fk]', root).forEach(x => { const on = filtroOn(x.dataset.fk, x.dataset.fv); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
+function conectarBusqueda(input, alCambiar) { let tm; input.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { E.filtro = { ...filtroNatural(input.value), q: input.value }; sincronizarFiltros(); alCambiar(true); }, 220); }; }
+function conectarQuitar(root, alCambiar) { $$('[data-quita]', root).forEach(b => b.onclick = () => { if (b.dataset.quita === '*') E.filtro = {}; else delete E.filtro[b.dataset.quita]; E.filtro.q = ''; alCambiar(false, true); }); }
+
+/* ---------- plan y tareas */
+function aceptarPlan(a) {
+  planIA(a).forEach((p, k) => nuevaTarea(a, p.t, k === 0 ? 'hecho' : 'pend')); E.hechas.add(a.alerta_id); sonido();
+  aviso('Plan aceptado: 3 tareas en tu bandeja', () => { E.hechas.delete(a.alerta_id); E.tareas = E.tareas.filter(t => t.alerta !== a.alerta_id); K.alCambiar('plan'); });
+  K.alCambiar('plan');
+}
+function avanzarTarea(id, estado) {
+  const t = E.tareas.find(x => x.id === id); if (!t) return; t.estado = estado; sonido('ok'); const p = progresoTareas();
+  if (estado === 'hecho') { aviso(`Hecha · ${p.h} de ${p.n}`); if (p.h === p.n) { confeti(coloresConfeti()); sonido('fin'); aviso('¡Bandeja al día!', null, 'chispa'); } }
+  K.alCambiar('tarea');
+}
+const tareasDe = estado => E.tareas.filter(t => t.estado === estado);
+
+/* ---------- panel de detalle: cada estilo lo coloca y anima a su manera (o.antes / o.despues) */
+const PANEL = { abrir: null, cerrar: null };
+function abrirAlerta(id, origen) {
+  const a = POR_ID.get(id); if (!a) return; E.sel = id;
+  const lat = $('#lateral');
+  const llenar = () => {
+    PANEL.antes && PANEL.antes(a, origen);
+    lat.innerHTML = `<div class="panel">${htmlPanel(a)}</div>`;
+    lat.classList.add('on'); $('#velo')?.classList.add('on'); document.body.classList.add('con-detalle');
+    activarPanel(lat, a, { cerrar: cerrarAlerta, abrir: x => abrirAlerta(x), alPesos: () => K.alPesos(), alCambiar: () => K.alCambiar('panel') });
+    PANEL.abrir && PANEL.abrir(a, origen);
+  };
+  if (origen && MOV && document.startViewTransition && !PANEL.sinMorph) {
+    origen.style.viewTransitionName = 'morph';
+    const t = document.startViewTransition(() => { origen.style.viewTransitionName = ''; lat.style.transition = 'none'; lat.style.viewTransitionName = 'morph'; llenar(); });
+    t.finished.finally(() => { lat.style.viewTransitionName = ''; lat.style.transition = ''; });
+  } else llenar();
+}
+function cerrarAlerta() {
+  const lat = $('#lateral'); if (!lat.classList.contains('on')) return;
+  lat.classList.remove('on'); $('#velo')?.classList.remove('on'); document.body.classList.remove('con-detalle');
+  const o = E.sel && $(`[data-id="${E.sel}"]`); E.sel = null; PANEL.cerrar && PANEL.cerrar(); o?.focus({ preventScroll: true });
+}
+
+/* ---------- rebobinar: controla un mapa (y lo que quiera el estilo) día a día */
+function rebobinador(o) {
+  const dMin = D.semA[0];
+  const fijar = dia => {
+    K.dia = dia; const w = D.semA.findIndex(a => dia >= a && dia <= a + 6), ww = w < 0 ? D.semA.length - 1 : w, ab = abiertasEn(dia), ids = new Set(ab.map(x => x.rid)), hoy = dia === D.hoy;
+    if (o.mapa) { const m = o.mapa(); if (m) { m.set('valorReg', hoy ? (g => g.m4) : (g => g.v[ww])); m.set('valorLoc', hoy ? (r => r.m4) : (r => (D.mat.find(f => f.id === r.id) || { v: [] }).v[ww])); m.set('abReg', g => g.locales.some(r => ids.has(r.id))); m.set('abLoc', r => ids.has(r.id)); } }
+    o.alFijar && o.alFijar({ dia, hoy, semana: ww, abiertas: ab.sort((x, y) => y.sc - x.sc), red: D.sem[ww], fecha: (hoy ? 'Hoy · ' : '') + DSEM[dt(dia).getUTCDay()] + ' ' + fecha(dia) + ' ' + dt(dia).getUTCFullYear() });
+  };
+  const parar = () => { clearInterval(K.iv); K.iv = null; o.alParar && o.alParar(); };
+  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); K.iv = setInterval(() => { const d = Math.min(D.hoy, K.dia + 1); fijar(d); if (d >= D.hoy) parar(); }, o.paso || 90); };
+  return { fijar, play, parar, dMin };
+}
+const porMarca = () => ['BK', 'PLK', 'TH'].map(k => { const rs = D.rest.filter(r => r.m === k); return { k, n: MARCA_N[k], locales: rs.length, v: media(rs.map(r => r.m4)), ab: ABIERTAS.filter(a => a.marca === MARCA_N[k]).length }; });
+
+/* ---------- semana a semana: datos para que cada estilo los dibuje como quiera */
+const SEMANAS = () => D.sem.map((p, i) => ({ i, p, desde: D.semA[i], vendido: D.semR[i], ultima: i >= D.sem.length - 4 }));
+const tipSemana = i => `<b>Semana del ${fecha(D.semA[i])}</b><br>${eur(D.semR[i])} vendidos<br>${pct(D.sem[i])} frente a lo habitual`;
+function semanasBarras(host, H = 160, o = {}) {
+  const W = Math.max(220, host.clientWidth || 300), izq = o.izq ?? 34, n = D.sem.length, top = [1, 2, 3, 4, 5, 8, 10, 15, 20, 30].find(t => t >= Math.max(...D.sem.map(Math.abs)) * 1.1) || 40;
+  const Y = v => 8 + (top - v) / (2 * top) * (H - 26), bw = (W - izq) / n, ult = n - 4;
+  let s = ''; [top, 0, -top].forEach(v => s += `<line x1="${izq}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="${v ? 'sb-rej' : 'sb-cero'}"/><text class="eje" x="${izq - 6}" y="${Y(v) + 4}" text-anchor="end">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}${v ? ' %' : ''}</text>`);
+  let mesAnt = -1; D.semA.forEach((d, i) => { const m = dt(d).getUTCMonth(); if (m !== mesAnt) { mesAnt = m; s += `<text class="eje" x="${izq + i * bw + 1}" y="${H}">${mes(d)}</text>`; } });
+  D.sem.forEach((p, i) => { const y = p >= 0 ? Y(p) : Y(0), h = Math.max(1, Math.abs(Y(p) - Y(0))); s += `<rect class="bar ${p < 0 ? 'b-baja' : 'b-sube'}${i >= ult ? ' ult' : ''}" data-i="${i}" x="${(izq + i * bw + 1.5).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(2, bw - 3).toFixed(1)}" height="${h.toFixed(1)}" rx="${o.rx ?? 2}" style="transform-origin:${p >= 0 ? 'bottom' : 'top'};animation-delay:${i * 14}ms"/>`; });
+  if (o.ultimas !== false) s += `<rect x="${izq + ult * bw}" y="2" width="${(n - ult) * bw}" height="${H - 18}" class="sb-ult" rx="4"/><text class="eje" x="${W - 6}" y="16" text-anchor="end">últimas 4</text>`;
+  host.innerHTML = `<div class="semanas"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Ventas de toda la red por semana frente a lo habitual">${s}</svg></div>`;
+  hoverBarras(host);
+}
+function hoverBarras(host) {
+  host.onpointermove = ev => { let b = ev.target.closest('[data-i]');
+    /* toda la columna de la semana responde, no solo la barra (en semanas tranquilas es diminuta) */
+    if (!b) b = $$('[data-i]', host).find(x => { const r = x.getBoundingClientRect(); return ev.clientX >= r.left - 1.5 && ev.clientX <= r.right + 1.5; }); $$('[data-i]', host).forEach(x => x.classList.toggle('apagada', !!b && x !== b)); if (!b) return tip.fuera(); tip.ver(tipSemana(+b.dataset.i), ev.clientX, ev.clientY); };
+  host.onpointerleave = () => { tip.fuera(); $$('[data-i]', host).forEach(x => x.classList.remove('apagada')); };
+}
+
+/* ---------- ajustes y guía */
+function prefsHTML(fila) {
+  return [fila('Tema oscuro', 'Para salas con poca luz', `<button class="sw" role="switch" aria-checked="${K.tema === 'oscuro'}" data-sw="tema" aria-label="Tema oscuro"></button>`),
+  fila('Sonido al completar', 'Un tono suave al asignar o terminar', `<button class="sw" role="switch" aria-checked="${E.sonido}" data-sw="sonido" aria-label="Sonido"></button>`),
+  fila('Idioma', 'En la demo, los textos de alertas están en español', `<select class="sel" aria-label="Idioma"><option>Español</option><option>Português</option><option>Italiano</option><option>English</option></select>`),
+  fila('Pesos de la prioridad', `€ ${E.w.wi} · severidad ${E.w.ws} · duración ${E.w.wp}`, `<button class="btn" data-pesos-def>Restablecer</button>`)].join('');
+}
+const GUIA = [
+  ['Cómo leer una alerta', 'Cada alerta resume qué pasa en una frase, cómo va su serie frente a lo habitual y su prioridad (de 0 a 100). Al abrirla, el índice de arriba te lleva a cada sección: resumen, ventas, qué hacer, por qué no es ruido, prioridad, impacto y fuentes. Cualquier sección se pliega pulsando su título.'],
+  ['Qué significa la prioridad', 'Combina los euros en juego, lo rara que es la desviación para ese local y cuántos días dura. Puedes cambiar el peso de cada una en la sección «Prioridad» de cualquier alerta y todo se reordena.'],
+  ['El plan de la IA y las tareas', 'Cada alerta trae un plan de tres pasos. Al aceptarlo, los pasos pasan a Tareas, donde los avanzas de «Pendiente» a «Hecho».'],
+  ['Buscar y filtrar', 'Escribe como hablas: «BK de Madrid que caen», «drive abiertas», «Sevilla». También puedes abrir los filtros y combinarlos.'],
+  ['El asistente', 'El círculo de abajo a la derecha. Púlsalo (o pulsa /) y pregunta. Si escribes una frase sin interrogación, filtra las alertas por ti.'],
+  ['La red y los 1.300 locales', 'El mapa agrupa los locales por región; al pulsar una, se acerca a sus locales. La tabla por niveles se despliega: país, región y local. «Rebobinar» reproduce cómo habría avisado Vigía día a día.'],
+  ['Atajos', '/ abre el asistente · Esc cierra paneles.']];
+function conectarPrefs(root, rehacer) {
+  $$('[data-sw]', root).forEach(b => b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', on); if (b.dataset.sw === 'tema') cambiarTema(on ? 'oscuro' : 'claro'); else { E.sonido = on; sonido(); kitGuardar(); } });
+  const p = $('[data-pesos-def]', root); if (p) p.onclick = () => { E.w = { wi: 50, ws: 30, wp: 20 }; aviso('Pesos restablecidos'); rehacer && rehacer(); };
+}
+
+/* ---------- degradados y tramas compartidos (con colores del estilo) */
+function defsSVG() {
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="gradAnillo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ring1)"/><stop offset=".5" style="stop-color:var(--ring2)"/><stop offset="1" style="stop-color:var(--ring3)"/></linearGradient>
+    <linearGradient id="gSube" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g-sube1)"/><stop offset="1" style="stop-color:var(--g-sube2)"/></linearGradient>
+    <linearGradient id="gBaja" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g-baja1)"/><stop offset="1" style="stop-color:var(--g-baja2)"/></linearGradient>
+    <pattern id="pPropios" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="1.15" class="pt1"/></pattern>
+    <pattern id="pOtros" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r=".95" class="pt2"/></pattern></defs></svg>`);
+}
+
+/* ---------- rutas, asistente y teclado */
+let BOT;
+const preguntar = q => BOT.preguntar(q);
+function montarApp(o) {
+  defsSVG();
+  K.alCambiar = o.alCambiar || (() => { }); K.alPesos = o.alPesos || (() => { });
+  BOT = montarBot({ nombre: 'Vigía', abrir: id => { BOT.cerrar(); abrirAlerta(id); }, filtrar: (f, q) => { E.filtro = { ...f, q }; if (K.vista !== 'alertas') location.hash = 'alertas'; else o.rutas.alertas(); return true; } });
+  const ir = () => {
+    const v = location.hash.slice(1), nueva = o.rutas[v] ? v : 'inicio', antes = K.vista; K.vista = nueva; tip.fuera();
+    if (K.iv && nueva !== 'red' && !o.rebobinarEnTodas) { clearInterval(K.iv); K.iv = null; }
+    o.alRuta && o.alRuta(nueva, antes);
+    o.rutas[nueva]();
+    if (antes !== nueva && !o.sinScroll) window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  $('#velo') && ($('#velo').onclick = () => cerrarAlerta());
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') cerrarAlerta(); });
+  addEventListener('hashchange', ir);
+  o.antes && o.antes();
+  ir();
+  return ir;
+}
+
+/* ============ Vigía · Cristal: ventanas de cristal en un paisaje con profundidad (Espacial), con el color de Prisma
+   y círculos allí donde ayudan a leer (Órbita). El mapa manda en la portada. Todo el texto, el de siempre. */
+kitCargar('vigia-cristal');
+const VISTAS = [['inicio', 'Hoy', 'inicio'], ['alertas', 'Alertas', 'alertas'], ['red', 'La red', 'red'], ['tareas', 'Tareas', 'tareas']];
+let MAPA, REB, SIM = 4;
+const rad = g => g * Math.PI / 180, pol = (r, g) => [r * Math.cos(rad(g - 90)), r * Math.sin(rad(g - 90))];
+const arcoD = (r, g0, g1) => { const [x0, y0] = pol(r, g0), [x1, y1] = pol(r, g1); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${g1 - g0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+const entre = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const consulta = r => preguntar('¿Cómo va ' + r.n + '?');
+/* repinta una vista sin repetir su animación de entrada */
+const rehacer = fn => { const m = $('#vista'); m.classList.remove('vista-entra'); fn(m); };
+
+/* ---------- riel de secciones: se monta una vez y solo cambia de estado, para que el indicador se deslice */
+function montarRiel() {
+  $('#riel').innerHTML = `<a class="logo" href="#inicio" aria-label="Vigía · Hoy">${ic('pulso', 20, 2.6)}</a>
+    <div class="grupo"><i class="ind" aria-hidden="true"></i>${VISTAS.map(([k, n, i]) => `<a href="#${k}" data-v="${k}"><span class="ic">${ic(i, 20, 2)}</span><span class="t">${n}</span><span class="n" hidden></span></a>`).join('')}</div>
+    <span class="sep"></span>
+    <button type="button" class="ib" id="b-tema"><span class="ic"></span><span class="t"></span></button>
+    <a href="#ajustes" class="ib" data-v="ajustes"><span class="ic">${ic('ajustes', 19)}</span><span class="t">Ajustes y ayuda</span></a>`;
+  $('#b-tema').onclick = () => cambiarTema();
+  actualizarRiel();
+}
+function actualizarRiel() {
+  const ab = pendientes().length, tp = progresoTareas();
+  $$('#riel [data-v]').forEach(a => { const on = a.dataset.v === K.vista; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  const nA = $('#riel [data-v=alertas] .n'), nT = $('#riel [data-v=tareas] .n');
+  nA.hidden = !ab; nA.textContent = ab; nT.hidden = !tp.n; nT.textContent = `${tp.h}/${tp.n}`; nT.classList.add('ok');
+  $('#b-tema .ic').innerHTML = ic(K.tema === 'oscuro' ? 'sol' : 'luna', 19); $('#b-tema .t').textContent = K.tema === 'oscuro' ? 'Tema claro' : 'Tema oscuro';
+  moverInd();
+}
+function moverInd() {
+  const on = $('#riel .grupo a.on'), ind = $('#riel .ind'); if (!ind) return;
+  ind.classList.toggle('fuera', !on); if (on) ind.style.translate = `0 ${on.offsetTop}px`;
+}
+
+/* ---------- barra flotante: buscar y filtrar desde cualquier vista */
+function pintarOrnamento() {
+  const act = filtrosActivos(), q = $('#oq')?.value ?? (E.filtro.q || '');
+  $('#barra-o').innerHTML = `<span class="lupa">${ic('lupa', 19)}</span>${act.length ? `<span class="act">${act.map(k => `<span>${esc(NOMBRE_F[k](E.filtro[k]))}<button type="button" data-quita="${k}" aria-label="Quitar ${esc(NOMBRE_F[k](E.filtro[k]))}">${ic('cerrar', 10, 3)}</button></span>`).join('')}</span>` : ''}
+    <label class="oculto" for="oq">Buscar alertas</label><input id="oq" autocomplete="off" placeholder="Busca o filtra: «BK de Madrid que caen», «drive abiertas»…">
+    <button type="button" class="ib" id="b-filt" aria-expanded="${K.verFiltros}" aria-controls="panel-f" aria-label="Filtros">${ic('filtro', 18)}${act.length ? '<i class="pt"></i>' : ''}</button>`;
+  const inp = $('#oq'); inp.value = q;
+  conectarBusqueda(inp, () => { const f = document.activeElement === inp, p = inp.selectionStart; pintarOrnamento(); if (f) { $('#oq').focus(); $('#oq').setSelectionRange(p, p); } alFiltrar(); });
+  conectarQuitar($('#barra-o'), () => { sincronizarFiltros(); pintarOrnamento(); alFiltrar(); });
+  $('#b-filt').onclick = ev => { ev.stopPropagation(); verFiltros(!K.verFiltros); };
+}
+function verFiltros(on) { K.verFiltros = on; $('#panel-f').classList.toggle('on', on); $('#b-filt')?.setAttribute('aria-expanded', on); }
+function pintarFiltros() {
+  $('#filtros').innerHTML = filtrosHTML((k, v, t, on) => `<button type="button" class="chip-b ${on ? 'on' : ''}" data-fk="${k}" data-fv="${v}" aria-pressed="${on}">${t}</button>`, (n, ops) => `<div class="fg"><h4>${n}</h4><div class="ops">${ops}</div></div>`);
+  conectarFiltros($('#filtros'), () => { pintarOrnamento(); alFiltrar(); });
+}
+function alFiltrar() { if (K.vista !== 'alertas') location.hash = 'alertas'; else pintarMosaico(true); }
+
+/* ---------- piezas circulares */
+function gauge(o) {
+  const r = 62, g0 = -135, g1 = 135, L = rad(g1 - g0) * r, f = entre(o.f);
+  let extra = '';
+  if (o.marca != null) {
+    const [x, y] = pol(r, g0 + (g1 - g0) * entre(o.marca)), [ax, ay] = pol(r + 2, g0), [bx, by] = pol(r + 2, g1);
+    extra = `<circle class="marca" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9"/><text class="ext" x="${(ax + 4).toFixed(0)}" y="${(ay + 24).toFixed(0)}">${o.ext[0]}</text><text class="ext" x="${(bx - 4).toFixed(0)}" y="${(by + 24).toFixed(0)}">${o.ext[1]}</text>`;
+  }
+  return `<div class="gauge${o.peq ? ' peq' : ''}"><div class="g-c"><svg viewBox="-80 -80 160 160" aria-hidden="true"><path class="pista" d="${arcoD(r, g0, g1)}"/>
+      <path class="arco" d="${arcoD(r, g0, g1)}" stroke="${o.col}" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${o.marca != null ? 0 : L.toFixed(1)}" data-off="${o.marca != null ? 0 : (L * (1 - f)).toFixed(1)}"/>${extra}</svg>
+      <b class="num ${o.cls || ''}" ${o.sinContar ? '' : `data-cuenta="${o.n}" data-fmt="${o.fmt || ''}"`}>${o.fmt === 'texto' ? o.n : fmtK(o.n, o.fmt)}</b></div><span class="g-t"><small>${o.txt}</small><em>${o.sub || ''}</em></span></div>`;
+}
+const animarGauges = root => requestAnimationFrame(() => setTimeout(() => $$('.gauge .arco', root).forEach(a => a.style.strokeDashoffset = a.dataset.off), 80));
+function dialSim(host) {
+  const r = 104, g0 = -140, g1 = 140, aDe = n => g0 + (n - 1) / 11 * (g1 - g0);
+  host.innerHTML = `<svg viewBox="-140 -140 280 280"><path class="pista" d="${arcoD(r, g0, g1)}"/><path class="lleno"/>
+    ${[1, 4, 8, 12].map(k => { const [x, y] = pol(r + 34, aDe(k)); return `<text class="mk" x="${x.toFixed(0)}" y="${(y + 4).toFixed(0)}">${k}</text>`; }).join('')}
+    <text class="v" y="6"></text><text class="s" y="32"></text><circle class="tiro" r="15" tabindex="0" role="slider" aria-label="Semanas sin actuar" aria-valuemin="1" aria-valuemax="12"/></svg>`;
+  const ll = $('.lleno', host), t = $('.tiro', host), v = $('.v', host), s = $('.s', host);
+  /* se actualiza en sitio: el tirador no se recrea y el arrastre va fino */
+  const pinta = () => {
+    const a = aDe(SIM), [hx, hy] = pol(r, a);
+    ll.setAttribute('d', arcoD(r, g0, a + .01)); t.setAttribute('cx', hx.toFixed(1)); t.setAttribute('cy', hy.toFixed(1));
+    v.textContent = eur(ritmoCaidas * SIM); s.textContent = `si siguen ${SIM} ${SIM === 1 ? 'semana' : 'semanas'}`;
+    t.setAttribute('aria-valuenow', SIM); t.setAttribute('aria-valuetext', `${SIM} semanas: ${eur(ritmoCaidas * SIM)}`);
+  };
+  t.onkeydown = ev => { const d = ['ArrowRight', 'ArrowUp'].includes(ev.key) ? 1 : ['ArrowLeft', 'ArrowDown'].includes(ev.key) ? -1 : 0; if (!d) return; ev.preventDefault(); SIM = entre(SIM + d, 1, 12); pinta(); };
+  const desde = ev => { const b = host.getBoundingClientRect(), x = ev.clientX - b.left - b.width / 2, y = ev.clientY - b.top - b.height / 2; let g = Math.atan2(y, x) * 180 / Math.PI + 90; if (g > 180) g -= 360; g = entre(g, g0, g1); const n = Math.round((g - g0) / (g1 - g0) * 11) + 1; if (n !== SIM) { SIM = n; pinta(); } };
+  let arr = false; host.onpointerdown = ev => { arr = true; host.classList.add('arrastra'); host.setPointerCapture(ev.pointerId); desde(ev); }; host.onpointermove = ev => arr && desde(ev); host.onpointerup = host.onpointercancel = () => { arr = false; host.classList.remove('arrastra'); };
+  pinta();
+}
+function anillosTareas(tam = 200) {
+  const { n, h } = progresoTareas(), cu = tareasDe('curso').length, pe = tareasDe('pend').length;
+  const ring = (r, v, col, k) => { const c = 2 * Math.PI * r; return `<circle class="pista" r="${r}"/><circle class="a" r="${r}" stroke="${col}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}" data-off="${(c * (1 - (n ? v / n : 0))).toFixed(1)}" transform="rotate(-90)" style="transition-delay:${k * 120}ms"/>`; };
+  return `<svg class="anillos3" width="${tam}" height="${tam}" viewBox="-110 -110 220 220" role="img" aria-label="${h} de ${n} tareas hechas, ${cu} en curso, ${pe} pendientes">${ring(94, h, 'var(--ok-tx)', 0)}${ring(74, cu, 'var(--ac)', 1)}${ring(54, pe, 'var(--tx3)', 2)}<text class="c1" y="9">${n ? `${h}/${n}` : '0'}</text><text class="c2" y="30">${n ? 'hechas' : 'tareas'}</text></svg>`;
+}
+const animarAnillos = root => requestAnimationFrame(() => setTimeout(() => $$('.anillos3 .a', root).forEach(a => a.style.strokeDashoffset = a.dataset.off), 60));
+const leyTareas = () => `<div class="ley3"><span><i style="background:var(--ok-tx)"></i>Hechas · ${tareasDe('hecho').length}</span><span><i style="background:var(--ac)"></i>En curso · ${tareasDe('curso').length}</span><span><i style="background:var(--tx3)"></i>Pendientes · ${tareasDe('pend').length}</span></div>`;
+
+/* ---------- Hoy: el mapa manda; cifras en círculo al lado; briefing en baraja */
+function vInicio(m) {
+  const pend = pendientes(), tot4 = Math.abs(sumCaidas) + Math.abs(ritmoCaidas * 4);
+  m.innerHTML = `<header class="saludo-e"><div><span class="eti">${ic('reloj', 12)} Datos hasta el ${fecha(D.hoy, true)} · ${D.rest.length} restaurantes · sintéticos</span>
+      <h1 class="saludo">Buenos días. <span class="realce">${pend.length ? `Hoy hay ${pend.length} ${pend.length === 1 ? 'cosa' : 'cosas'} que mirar.` : 'La bandeja está al día.'}</span></h1></div>
+      <div class="acc"><button class="btn pri" id="b-brief">${ic('chispa', 15)} Empezar el briefing</button><a class="btn" href="#red">Abrir la red ${ic('dcha', 14, 2.2)}</a></div></header>
+    <div class="fila-heroe">
+      <section class="ventana v-mapa" aria-label="Mapa de la red"><div class="mapa-lienzo" id="mapa-i"></div>
+        <div class="ley-flota abajo"><span class="esc"><small>cae</small><i style="background:${LEYENDA_ESC}"></i><small>sube</small></span><span><i class="pul"></i>alerta abierta</span><span>tamaño = nº de locales</span></div>
+        <p class="pista-m">Las regiones que laten tienen alertas abiertas. Pulsa una para acercarte.</p><span class="asa" aria-hidden="true"></span></section>
+      <section class="ventana v-cifras" aria-label="Hoy en cifras"><h2 class="h2">Hoy en cifras</h2><div class="gauges">
+        ${gauge({ n: ABIERTAS.length, txt: 'alertas abiertas', sub: `${altas()} de prioridad alta`, f: altas() / Math.max(1, ABIERTAS.length), col: 'url(#gradAnillo)' })}
+        ${gauge({ n: sumCaidas, fmt: 'eurk', cls: 'baja-tx', txt: 'acumulados en caídas', sub: `de ${eurK(-tot4)} si siguen 4 semanas`, f: Math.abs(sumCaidas) / Math.max(1, tot4), col: 'url(#gBajaH)' })}
+        ${gauge({ n: red4, fmt: 'pct', txt: 'la red en 4 semanas', sub: 'frente a lo habitual', f: 1, col: 'url(#gEsc)', marca: (red4 + 5) / 10, ext: ['−5', '+5'] })}
+        ${D.met.f1 == null ? gauge({ n: '—', fmt: 'texto', sinContar: true, txt: 'F1 del detector', sub: 'sin etiquetas para medirlo', f: 0, col: 'url(#gOk)' }) : gauge({ n: D.met.f1, fmt: 'dec', txt: 'F1 del detector', sub: `precisión ${coma(D.met.p)}`, f: D.met.f1, col: 'url(#gOk)' })}</div></section>
+    </div>
+    <section class="ventana v-brief" id="guia" aria-label="Briefing de hoy"></section>
+    <div class="fila3">
+      <section class="ventana"><div class="cab-v"><h2 class="h2">Semana a semana</h2><span class="sub">toda la red frente a lo habitual</span></div><div id="sem"></div></section>
+      <section class="ventana v-sim"><h2 class="h2">¿Y si no hacemos nada?</h2><p class="sub">Gira el dial: semanas sin actuar sobre las ${caidasAb.length} caídas abiertas.</p><div class="dial" id="dial"></div><p class="sub pie">más, sobre los <b>${eur(sumCaidas)}</b> ya perdidos</p></section>
+      <section class="ventana" id="t-mini"></section>
+    </div>
+    <section class="ventana"><div class="cab-v"><h2 class="h2">Pulso por país</h2><span class="sub">despliega un país para ver sus regiones</span></div><div id="mz" style="overflow-x:auto"></div></section>`;
+  contar($('.v-cifras', m)); animarGauges(m);
+  MAPA = mapaRed($('#mapa-i', m), { alLocal: consulta });
+  pintarGuia(); pintarTareasMini(); dialSim($('#dial', m));
+  requestAnimationFrame(() => semanasBarras($('#sem', m), 240, { izq: 34, rx: 3 }));
+  matrizNiveles($('#mz', m), { abiertos: [], alLocal: consulta });
+  $('#b-brief', m).onclick = () => $('#guia').scrollIntoView({ behavior: MOV ? 'smooth' : 'auto', block: 'start' });
+}
+function pintarTareasMini() {
+  const h = $('#t-mini'); if (!h) return; const { n, h: hh } = progresoTareas();
+  h.innerHTML = `<div class="cab-v"><h2 class="h2">Tu bandeja de tareas</h2><a class="enl" href="#tareas">Abrir ${ic('dcha', 13, 2.4)}</a></div>
+    <div class="t-mini">${anillosTareas(180)}<div>${n ? leyTareas() + `<p class="sub">${hh === n ? '¡Todo hecho! Buen trabajo.' : `${n - hh} por hacer.`}</p>` : '<p class="sub">Aún no hay tareas. Acepta el plan de la IA en el briefing y sus pasos aparecerán aquí.</p>'}</div></div>`;
+  animarAnillos(h);
+}
+
+/* ---------- briefing: una baraja que no se acaba. La carta vista pasa al final del mazo; la siguiente avanza. */
+const GUIA_N = () => ABIERTAS.length + 1;               /* las alertas abiertas y una carta de resumen */
+function cartaHTML(k) {
+  const L = ABIERTAS, n = L.length;
+  if (k < n) {
+    const a = L[k], hecho = E.hechas.has(a.alerta_id), sc = scoreDe(a);
+    return `<article class="carta-b" data-k="${k}"><span class="ojeada">${k + 1} de ${n} · ${esc(a.titulo)}</span>
+      <div class="c-txt"><span class="num-paso">${k + 1} de ${n} · prioridad ${nivelTxt(sc)} · ${sc}</span><h3>${esc(a.titulo)}</h3><p>${esc(fraseIA(a))}</p>
+        <div class="acc">${hecho ? `<span class="chip ok">${ic('ok', 12, 3)} Plan aceptado</span>` : `<button type="button" class="btn pri" data-plan="${a.alerta_id}">${ic('chispa', 15)} Aceptar el plan</button>`}<button type="button" class="btn" data-ver="${a.alerta_id}">Ver todo el detalle</button></div></div>
+      <div class="c-graf" data-g="${a.alerta_id}"></div></article>`;
+  }
+  const { n: tn, h } = progresoTareas(), pc = Math.round(L.filter(a => E.hechas.has(a.alerta_id)).length / Math.max(1, n) * 100);
+  return `<article class="carta-b fin" data-k="${k}"><span class="ojeada">Resumen del briefing</span>
+    <div class="c-txt"><span class="num-paso">Resumen</span><h3>Has repasado las ${n} alertas abiertas.</h3><p>${tn ? `Tienes ${tn - h} tareas pendientes en la bandeja.` : 'Si aceptas el plan de alguna, sus pasos irán a la bandeja de tareas.'} El resto de la red está en su nivel (${pct(red4)} en cuatro semanas). La baraja vuelve a empezar.</p>
+      <div class="acc"><a class="btn pri" href="#tareas">Ir a tareas</a><button type="button" class="btn" data-ir="0">Volver a la primera</button></div></div>
+    <div class="c-graf fin-g">${anillo(pc, 170, 14, 'url(#gradAnillo)').replace(/<b>(\d+)<\/b>/, '<b>$1%</b>')}<small>planes aceptados</small></div></article>`;
+}
+function pintarGuia() {
+  const g = $('#guia'); if (!g) return; const N = GUIA_N(); K.paso = ((K.paso % N) + N) % N;
+  g.innerHTML = `<div class="guia-cab"><span class="spot-ia">${ic('chispa', 16)}</span><div><h2 class="h2">Briefing de hoy</h2><span class="sub">Preparado por la IA · ${ABIERTAS.length} alertas abiertas, de más a menos prioritaria. Pasa la carta y va al final del mazo.</span></div>
+      <div class="nav-b"><button type="button" class="ib" data-mov="-1" aria-label="Carta anterior">${ic('izq', 16, 2.4)}</button><div class="pasos-d">${Array.from({ length: N }, (_, k) => `<button type="button" data-ir="${k}" aria-label="${k < N - 1 ? 'Alerta ' + (k + 1) : 'Resumen'}"></button>`).join('')}</div><button type="button" class="ib" data-mov="1" aria-label="Siguiente carta">${ic('dcha', 16, 2.4)}</button></div></div>
+    <div class="baraja" tabindex="-1">${Array.from({ length: N }, (_, k) => cartaHTML(k)).join('')}</div><span class="asa" aria-hidden="true"></span>`;
+  ordenarBaraja(false);
+  $$('.carta-b [data-g]', g).forEach(h => requestAnimationFrame(() => area(h, POR_ID.get(h.dataset.g), { modo: 'semanal', H: 230, clave: 'guia', sinFest: true })));
+  $$('[data-ver]', g).forEach(b => b.onclick = () => abrirAlerta(b.dataset.ver, b.closest('.carta-b')));
+  $$('[data-plan]', g).forEach(b => b.onclick = () => { aceptarPlan(POR_ID.get(b.dataset.plan)); setTimeout(() => moverBaraja(1), MOV ? 520 : 0); });
+  $$('[data-ir]', g).forEach(b => b.onclick = () => irBaraja(+b.dataset.ir));
+  $$('[data-mov]', g).forEach(b => b.onclick = () => moverBaraja(+b.dataset.mov));
+  const baraja = $('.baraja', g);
+  baraja.onkeydown = ev => { if (ev.key === 'ArrowRight') { ev.preventDefault(); moverBaraja(1); } if (ev.key === 'ArrowLeft') { ev.preventDefault(); moverBaraja(-1); } };
+  /* arrastrar la carta de delante: sigue al dedo; suelta lejos y pasa */
+  let x0 = null, dx = 0, c = null;
+  baraja.onpointerdown = ev => { c = ev.target.closest('.carta-b.frente'); if (!c || ev.target.closest('button,a,.graf') || $('.carta-b.va, .carta-b.viene', baraja)) { c = null; return; } x0 = ev.clientX; dx = 0; c.classList.add('arrastra'); baraja.setPointerCapture(ev.pointerId); };
+  baraja.onpointermove = ev => { if (x0 == null) return; dx = ev.clientX - x0; c.style.translate = `${dx}px 0`; c.style.rotate = `${dx / 40}deg`; };
+  baraja.onpointerup = baraja.onpointercancel = () => { if (x0 == null) return; c.classList.remove('arrastra'); c.style.translate = ''; c.style.rotate = ''; x0 = null; if (Math.abs(dx) > 90) moverBaraja(dx < 0 ? 1 : -1); };
+}
+/* profundidad de cada carta: 0 delante, 1 y 2 asoman por arriba, el resto espera detrás */
+function ordenarBaraja() {
+  const g = $('#guia'); if (!g) return; const N = GUIA_N();
+  $$('.carta-b', g).forEach(c => { const d = (+c.dataset.k - K.paso + N) % N; c.dataset.d = Math.min(d, 3); c.classList.toggle('frente', d === 0); c.inert = d !== 0; d ? c.setAttribute('aria-hidden', 'true') : c.removeAttribute('aria-hidden'); });
+  $$('.pasos-d button', g).forEach((b, k) => { b.classList.toggle('on', k === K.paso); k === K.paso ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+}
+function moverBaraja(paso) {
+  const g = $('#guia'); if (!g || $('.carta-b.va, .carta-b.viene', g)) return; const N = GUIA_N();
+  const sale = $('.carta-b.frente', g);
+  K.paso = (K.paso + paso + N) % N;
+  const entra = $(`.carta-b[data-k="${K.paso}"]`, g);
+  if (MOV && sale && entra) {
+    /* adelante: la carta de delante sale por un lado y se mete al final. Atrás: la del final vuelve por el mismo camino */
+    const anim = paso > 0 ? sale : entra, va = paso > 0; anim.classList.add(va ? 'va' : 'viene');
+    /* el orden de capas cambia a mitad del gesto, cuando la carta está fuera del mazo */
+    if (va) { anim.classList.add('arriba'); setTimeout(() => anim.classList.remove('arriba'), 330); } else setTimeout(() => anim.classList.add('arriba'), 370);
+    anim.addEventListener('animationend', () => anim.classList.remove('va', 'viene', 'arriba'), { once: true });
+  }
+  ordenarBaraja();
+}
+function irBaraja(k) { const N = GUIA_N(); if (k === K.paso) return; const adelante = (k - K.paso + N) % N; if (adelante === 1) return moverBaraja(1); if (adelante === N - 1) return moverBaraja(-1); K.paso = k; ordenarBaraja(); }
+
+/* ---------- Alertas: tarjetas de cristal; se busca y filtra desde la barra de abajo */
+function vAlertas(m) {
+  m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">Alertas</h1><p class="sub" id="al-n"></p></div>
+      <div class="acc"><button type="button" class="btn" id="b-filt2">${ic('filtro', 16)} Filtros</button><button type="button" class="btn" id="b-buscar">${ic('lupa', 16)} Buscar</button></div></header>
+    <div class="activos" id="activos"></div><div class="mosaico" id="mos"></div>`;
+  $('#b-filt2', m).onclick = ev => { ev.stopPropagation(); verFiltros(!K.verFiltros); };
+  $('#b-buscar', m).onclick = () => $('#oq').focus();
+  pintarMosaico(true);
+}
+function pintarMosaico(animar) {
+  const host = $('#mos'); if (!host) return; const L = listaAlertas(), ab = L.filter(x => x.a.estado === 'abierta'), ce = L.filter(x => x.a.estado !== 'abierta'), act = filtrosActivos();
+  $('#al-n').textContent = `${L.length} alertas${act.length ? ' con tus filtros' : ''}. Pulsa una para abrirla; la prioridad es el número del anillo.`;
+  $('#activos').innerHTML = act.map(k => `<span class="f-activo">${esc(NOMBRE_F[k](E.filtro[k]))}<button type="button" data-quita="${k}" aria-label="Quitar">${ic('cerrar', 11, 3)}</button></span>`).join('') + (act.length ? `<button type="button" class="chip-b" data-quita="*">Limpiar</button>` : '');
+  conectarQuitar($('#activos'), () => { sincronizarFiltros(); pintarOrnamento(); pintarMosaico(true); });
+  const t = ({ a, sc }, i) => `<button type="button" class="tarj${animar ? ' entra' : ''}${a.estado === 'abierta' ? ' abierta' : ''}" data-id="${a.alerta_id}" style="animation-delay:${Math.min(i, 12) * 35}ms">
+      <span class="fila">${anillo(sc, 54, 5)}<span class="t">${esc(a.titulo)}</span></span>
+      <span class="meta">${a.estado === 'abierta' ? `<span class="chip ab">Abierta · ${a.dias} d</span>` : `<span>${fecha(a.t0)} – ${fecha(a.t1)}</span>`}<span>${tipoTxt(a.tipo_alerta)}</span>${E.hechas.has(a.alerta_id) ? `<span class="chip ok">${ic('ok', 10, 3)} Plan en marcha</span>` : ''}</span>
+      <span class="pie"><span class="imp num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</span>${spark(a, 160, 40)}</span></button>`;
+  host.classList.toggle('quieto', !animar);
+  host.innerHTML = L.length ? (ab.length ? `<h2 class="grupo-e">Abiertas · ${ab.length}</h2>${ab.map(t).join('')}` : '') + (ce.length ? `<h2 class="grupo-e">Cerradas · ${ce.length}</h2>${ce.map((x, i) => t(x, i + ab.length)).join('')}` : '')
+    : '<div class="ventana vacio"><b>Ninguna alerta con esos filtros.</b><br>Prueba a quitar alguno o escribe otra cosa.</div>';
+  $$('.tarj', host).forEach(b => {
+    b.onclick = () => abrirAlerta(b.dataset.id, b);
+    b.onpointermove = ev => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ev.clientX - r.left + 'px'); b.style.setProperty('--my', ev.clientY - r.top + 'px'); };
+    b.addEventListener('animationend', () => b.classList.remove('entra'), { once: true });
+  });
+}
+
+/* ---------- La red: mapa grande con rebobinar flotante; marcas en círculo */
+function vRed(m) {
+  m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">La red</h1><p class="sub">De lo general a lo concreto: país → región → local. Nada se pierde; solo se pliega.</p></div></header>
+    <div class="fila-red">
+      <section class="ventana v-mapa grande" aria-label="Mapa de la red"><div class="mapa-lienzo" id="mapa-r"></div>
+        <div class="ley-flota arriba"><span class="esc"><small>cae</small><i style="background:${LEYENDA_ESC}"></i><small>sube</small></span><span><i class="pul"></i>alerta abierta</span></div>
+        <div class="rebob-o"><button type="button" class="play" id="rb-play" aria-label="Rebobinar día a día">${ic('play', 17)}</button><label class="oculto" for="rb">Día que se muestra</label><input type="range" id="rb" min="${D.semA[0]}" max="${D.hoy}" value="${K.dia}"><b id="rb-f" class="num"></b><button type="button" class="hoy" id="rb-hoy">Hoy</button></div><span class="asa" aria-hidden="true"></span></section>
+      <div class="pila">
+        <section class="ventana"><h2 class="h2">Por marca</h2><p class="sub">Ventas de las últimas 4 semanas frente a lo habitual</p><div class="marcas">${porMarca().map(x => gauge({ n: pct(x.v), fmt: 'texto', sinContar: true, cls: x.v < 0 ? 'baja-tx' : 'sube-tx', txt: x.n, sub: `${x.locales} locales · ${x.ab ? x.ab + (x.ab === 1 ? ' abierta' : ' abiertas') : 'sin alertas'}`, f: 1, col: 'url(#gEsc)', marca: (x.v + 5) / 10, ext: ['−5', '+5'], peq: true })).join('')}</div></section>
+        <section class="ventana"><h2 class="h2" id="rb-tit">Abiertas</h2><p class="sub" id="rb-s"></p><div class="lis" id="rb-lista"></div></section>
+      </div>
+    </div>
+    <section class="ventana"><div class="cab-v"><h2 class="h2">Semana a semana, por niveles</h2><span class="sub">pulsa un país o una región para desplegarla</span></div><div id="mz" style="overflow-x:auto"></div></section>`;
+  MAPA = mapaRed($('#mapa-r', m), { alLocal: consulta });
+  matrizNiveles($('#mz', m), { alLocal: consulta });
+  let ultima = '';
+  REB = rebobinador({
+    mapa: () => MAPA, alPlay: () => { $('#rb-play').innerHTML = ic('pausa', 17); $('#rb-play').setAttribute('aria-label', 'Pausa'); },
+    alParar: () => { const b = $('#rb-play'); if (b) { b.innerHTML = ic('play', 17); b.setAttribute('aria-label', 'Rebobinar día a día'); } },
+    alFijar: x => {
+      if (!$('#rb')) return; $('#rb').value = x.dia; $('#rb').style.setProperty('--p', ((x.dia - D.semA[0]) / (D.hoy - D.semA[0]) * 100).toFixed(1) + '%');
+      $('#rb-f').textContent = x.fecha; $('#rb-hoy').hidden = x.hoy;
+      $('#rb-tit').textContent = x.hoy ? 'Abiertas hoy' : 'Abiertas ese día'; $('#rb-s').textContent = x.abiertas.length ? `${x.abiertas.length} alertas · la red ${pct(x.red)} esa semana` : 'Ninguna alerta abierta';
+      /* la lista solo se repinta si cambia, para que no parpadee al reproducir */
+      const firma = x.abiertas.slice(0, 6).map(y => y.id).join(); if (firma === ultima) return; ultima = firma;
+      $('#rb-lista').innerHTML = x.abiertas.slice(0, 6).map(y => `<button type="button" class="r" data-r="${y.rid}"><span class="anillo-mini" style="--v:${y.sc}">${y.sc}</span><span><b>${esc(nombreR(y.rid))}</b><small>${esc(y.canal)} · ${tipoTxt(y.tipo)}</small></span><span class="v num" style="color:${colImp(y.imp)}">${eurK(y.imp)}</span></button>`).join('') || '<p class="sub">Nada abierto ese día.</p>';
+      $$('#rb-lista .r').forEach(el => el.onclick = () => { const a = ABIERTAS.find(a => a.restaurante_id === el.dataset.r); a ? abrirAlerta(a.alerta_id, el) : preguntar('¿Cómo va ' + nombreR(el.dataset.r) + '?'); });
+    }
+  });
+  $('#rb', m).oninput = ev => { REB.parar(); REB.fijar(+ev.target.value); };
+  $('#rb-play', m).onclick = () => REB.play();
+  $('#rb-hoy', m).onclick = () => { REB.parar(); REB.fijar(D.hoy); };
+  REB.fijar(K.dia);
+  animarGauges(m);
+}
+
+/* ---------- Tareas */
+let MOVIDA = null;   /* la tarea que acaba de cambiar de columna: es la única que se anima al repintar */
+function vTareas(m) {
+  const { n, h } = progresoTareas(), quieto = !m.classList.contains('vista-entra');
+  m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">Tareas</h1><p class="sub">Lo que sale de los planes aceptados. Pulsa para avanzar cada tarea.</p></div>
+      <div class="prog-c ventana">${anillosTareas(120)}<div>${leyTareas()}<p class="sub">${n ? (h === n ? '¡Todo hecho!' : `${n - h} por hacer`) : 'Sin tareas todavía'}</p></div></div></header>
+    <div class="kanban${quieto ? ' quieto' : ''}">${ESTADOS_T.map(([k, nombre]) => `<section class="ventana col" data-col="${k}"><h3>${nombre}<span class="bola">${tareasDe(k).length}</span></h3>
+      ${tareasDe(k).map((t, i) => `<div class="tk${t.id === MOVIDA ? ' llega' : ''}" data-t="${t.id}" style="animation-delay:${i * 40}ms"><b>${esc(t.txt)}</b><small>${esc(POR_ID.get(t.alerta)?.restaurante || '')} · ${esc(t.quien)}</small>
+        <div class="acc">${k !== 'hecho' ? `<button type="button" class="chip-b" data-mover="${k === 'pend' ? 'curso' : 'hecho'}">${k === 'pend' ? 'Empezar' : ic('ok', 13, 3) + ' Hecha'}</button>` : `<span class="chip ok">${ic('ok', 12, 3)} Hecha</span>`}<button type="button" class="chip-b" data-id="${t.alerta}">Ver alerta</button></div></div>`).join('') || `<p class="vacio">${k === 'pend' ? 'Acepta el plan de una alerta y sus pasos llegarán aquí.' : 'Nada por aquí.'}</p>`}</section>`).join('')}</div>`;
+  MOVIDA = null; animarAnillos(m);
+  $$('[data-mover]', m).forEach(b => b.onclick = () => { const el = b.closest('.tk'); el.classList.add('sale'); MOVIDA = el.dataset.t; setTimeout(() => avanzarTarea(el.dataset.t, b.dataset.mover), MOV ? 360 : 0); });
+  $$('.tk [data-id]', m).forEach(b => b.onclick = () => abrirAlerta(b.dataset.id, b.closest('.tk')));
+}
+
+/* ---------- Ajustes y ayuda */
+function vAjustes(m) {
+  m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">Ajustes y ayuda</h1><p class="sub">Preferencias de la demo y una guía rápida para leer Vigía.</p></div></header>
+    <div class="aj"><section class="ventana"><h2 class="h2">Preferencias</h2>${prefsHTML((t, s, c) => `<div class="interr"><span><b>${t}</b><small>${s}</small></span>${c}</div>`)}</section>
+    <section class="ventana ayuda"><h2 class="h2">Guía rápida</h2>${GUIA.map(([t, p], i) => `<details ${i ? '' : 'open'}><summary>${t}</summary><p>${p}</p></details>`).join('')}</section></div>`;
+  conectarPrefs(m, () => rehacer(vAjustes));
+}
+
+
+/* ---------- detalle de la alerta: índice lateral numerado y cada apartado en su tarjeta, con número y para qué sirve */
+const DESC_SEC = { resumen: 'Qué pasa, en una frase y cuatro cifras', grafico: 'Las ventas frente a lo habitual', plan: 'El plan de la IA, en tres pasos', ruido: 'Las pruebas de que es real', prioridad: 'De dónde sale su número', impacto: 'Lo perdido y lo que cuesta esperar', pregunta: 'Pregunta a la IA sobre este caso', fuentes: 'Cómo se calcula cada cifra' };
+PANEL.abrir = () => {
+  const pan = $('#lateral .panel'); if (!pan || $('.p-marco', pan)) return;
+  const ind = $('.p-indice', pan), sc = $('.p-scroll', pan);
+  $$('a', ind).forEach((x, i) => { const k = x.dataset.irSec; x.innerHTML = `<span class="pi-n">${i + 1}</span><span class="pi-t"><b>${esc(x.textContent)}</b><small>${DESC_SEC[k] || ''}</small></span>`; });
+  $$('.p-sec', sc).forEach((sec, i) => { const cab = $('.p-cab', sec), t = cab.firstElementChild; t.className = 'pc-t'; t.innerHTML = `<b>${esc(t.textContent)}</b><small>${DESC_SEC[sec.dataset.sec] || ''}</small>`; cab.insertAdjacentHTML('afterbegin', `<span class="pc-n" aria-hidden="true">${i + 1}</span>`); });
+  const marco = document.createElement('div'); marco.className = 'p-marco'; const lado = document.createElement('aside'); lado.className = 'p-lado'; lado.setAttribute('aria-label', 'Apartados');
+  lado.append(ind); lado.insertAdjacentHTML('beforeend', `<div class="p-plegar"><button type="button" data-todo="1">Plegar todo</button><button type="button" data-todo="0">Desplegar todo</button></div>`);
+  sc.before(marco); marco.append(lado, sc);
+  $$('[data-todo]', lado).forEach(b => b.onclick = () => { const plegar = b.dataset.todo === '1'; $$('.p-sec', sc).forEach(x => { x.classList.toggle('plegada', plegar); $('.p-cab', x).setAttribute('aria-expanded', !plegar); }); if (!plegar) sc.scrollTo({ top: 0 }); });
+  let pend = false; sc.addEventListener('scroll', () => { if (pend) return; pend = true; requestAnimationFrame(() => { ind.style.setProperty('--prog', (sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight)).toFixed(3)); pend = false; }); }, { passive: true });
+};
+
+/* ---------- tipografías propuestas: se prueban en vivo */
+const FUENTES = [
+  ['funnel', 'Funnel', 'Funnel Display + Funnel Sans', 'Suave y redondeada', "'Funnel Display'", 700, '100%'],
+  ['mona', 'Mona Sans', 'Mona Sans, titulares anchos', 'Técnica, con titulares anchos', "'Mona Sans'", 760, '116%'],
+  ['wix', 'Wix Madefor', 'Wix Madefor Display + Text', 'Pulida y muy legible', "'Wix Madefor Display'", 750, '100%'],
+  ['host', 'Host Grotesk', 'Host Grotesk', 'Neutra, con gestos propios', "'Host Grotesk'", 700, '100%'],
+  ['familjen', 'Familjen Grotesk', 'Familjen Grotesk', 'Grotesca de curvas peculiares', "'Familjen Grotesk'", 700, '100%'],
+  ['gabarito', 'Gabarito', 'Gabarito + Onest', 'Rotunda y amable', "'Gabarito'", 800, '100%'],
+  ['geologica', 'Geologica', 'Geologica', 'Geométrica y afilada', "'Geologica'", 650, '100%'],
+  ['gloock', 'Gloock', 'Gloock + Onest', 'Editorial, con serifa en los títulos', "'Gloock'", 400, '100%'],
+  ['schibsted', 'Schibsted Grotesk', 'Schibsted Grotesk', 'Sobria, de periódico', "'Schibsted Grotesk'", 800, '100%']];
+let FUENTE = 'funnel'; try { FUENTE = localStorage.getItem('vigia-cristal-fuente') || 'funnel'; } catch (e) { }
+const ponerFuente = id => { FUENTE = id; if (id === 'funnel') delete document.documentElement.dataset.fuente; else document.documentElement.dataset.fuente = id; try { localStorage.setItem('vigia-cristal-fuente', id); } catch (e) { } };
+ponerFuente('funnel');
+function montarTipo() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="tipo-pop" id="tipo-pop" role="radiogroup" aria-label="Tipografía"><h4>Propuestas de tipografía</h4>${FUENTES.map(([id, n, par, desc, fam, w, st]) => `<button type="button" class="tipo-op" role="radio" data-fuente="${id}"><span class="muestra" style="font-family:${fam};font-weight:${w};font-stretch:${st}">${n} <span class="ok">${ic('ok', 11, 3)}</span></span><span class="cuerpo">Hoy hay 4 cosas que mirar · −101 k€ · ${desc}</span><span class="nom">${par}</span></button>`).join('')}</div>`);
+  const btn = $('#b-tipo-r'), pop = $('#tipo-pop');
+  const marcar = () => { $('#tipo-nom').textContent = 'Letra · ' + FUENTES.find(f => f[0] === FUENTE)[1]; $$('.tipo-op', pop).forEach(o => o.setAttribute('aria-checked', o.dataset.fuente === FUENTE)); };
+  const abrir = on => { pop.classList.toggle('on', on); btn.setAttribute('aria-expanded', on); if (on) $('.tipo-op[aria-checked=true]', pop)?.focus(); };
+  btn.onclick = ev => { ev.stopPropagation(); abrir(!pop.classList.contains('on')); };
+  $$('.tipo-op', pop).forEach(o => o.onclick = ev => { ev.stopPropagation(); ponerFuente(o.dataset.fuente); marcar(); requestAnimationFrame(moverInd); const s = $('#sem'); if (s) { s.classList.add('quieto'); semanasBarras(s, 240, { izq: 34, rx: 3 }); } });
+  pop.onkeydown = ev => { const ops = $$('.tipo-op', pop), i = ops.indexOf(document.activeElement); if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const o = ops[(i + (ev.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length]; o.focus(); o.click(); } if (ev.key === 'Escape') { abrir(false); btn.focus(); } };
+  document.addEventListener('click', ev => { if (!ev.target.closest('#tipo-pop,#b-tipo-r')) abrir(false); });
+  marcar();
+  return abrir;
+}
+let abrirTipo = () => { };
+
+/* ---------- arranque */
+const RUTAS = { inicio: () => vista(vInicio), alertas: () => vista(vAlertas), red: () => vista(vRed), tareas: () => vista(vTareas), ajustes: () => vista(vAjustes) };
+function vista(fn) { const m = $('#vista'); m.classList.remove('vista-entra'); void m.offsetWidth; m.classList.add('vista-entra'); fn(m); }
+PANEL.sinMorph = true;
+montarApp({
+  rutas: RUTAS,
+  antes: () => {
+    document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+      <linearGradient id="gEsc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--baja)"/><stop offset=".5" style="stop-color:var(--neutro)"/><stop offset="1" style="stop-color:var(--sube)"/></linearGradient>
+      <linearGradient id="gBajaH" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-baja2)"/><stop offset="1" style="stop-color:var(--g-baja1)"/></linearGradient>
+      <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:#0F9A70"/><stop offset="1" style="stop-color:#38C6A0"/></linearGradient></defs></svg>`);
+    montarRiel(); pintarOrnamento(); pintarFiltros();
+    /* paralaje: la variable vive en el propio fondo (no en la raíz, que recalcularía toda la página) y se aplica una vez por fotograma */
+    if (MOV) { const en = $('.entorno'); let x = 0, y = 0, pend = false; addEventListener('pointermove', ev => { x = ev.clientX / innerWidth - .5; y = ev.clientY / innerHeight - .5; if (pend) return; pend = true; requestAnimationFrame(() => { en.style.setProperty('--px', x.toFixed(3)); en.style.setProperty('--py', y.toFixed(3)); pend = false; }); }, { passive: true }); }
+    document.addEventListener('click', ev => { if (K.verFiltros && !ev.target.closest('.ornamento')) verFiltros(false); });
+    addEventListener('keydown', ev => { if (ev.key === 'Escape' && K.verFiltros) verFiltros(false); });
+    let tr; addEventListener('resize', () => { moverInd(); clearTimeout(tr); tr = setTimeout(() => { const s = $('#sem'); if (s) { s.classList.add('quieto'); semanasBarras(s, 240, { izq: 34, rx: 3 }); } }, 150); });
+    document.fonts && document.fonts.ready.then(moverInd);
+  },
+  alRuta: () => actualizarRiel(),
+  alCambiar: k => {
+    actualizarRiel(); if (k === 'tema') return;
+    if (K.vista === 'inicio') { pintarGuia(); pintarTareasMini(); }
+    if (K.vista === 'alertas') pintarMosaico(false);
+    if (K.vista === 'tareas') rehacer(vTareas);
+  },
+  alPesos: () => { if (K.vista === 'alertas') pintarMosaico(false); }
+});

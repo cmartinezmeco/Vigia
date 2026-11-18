@@ -1,64 +1,21 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-tema="claro">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vigía, radar de ventas</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d2b35'/%3E%3Cpath d='M16 6v5M16 26V16M10 26h12M12.5 16h7l-1-5h-5z' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 12l6-2.5M20 14l6 2' stroke='%23f2b84b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
-<style>
-/*__CSS__*/
-</style>
+<title>Vigía · Cristal</title>
+<style>/*__CSS__*/</style>
 </head>
 <body>
-<a class="saltar" href="#vista">Ir al contenido</a>
-<div class="app" id="app">
-  <nav class="rail" aria-label="Secciones">
-    <a class="marca" href="#hoy" aria-label="Vigía, inicio">
-      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 4v6M16 28V16M9 28h14M12 16h8l-1.2-6h-5.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 11.5 28 8M19.5 13.5 28 16" fill="none" stroke="var(--faro)" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <span>Vigía</span>
-    </a>
-    <div class="nav" id="nav"></div>
-    <div class="rail-pie">
-      <p id="rail-datos"></p>
-      <button class="rail-btn" id="btn-tema" type="button"></button>
-    </div>
-  </nav>
-  <div class="cuerpo">
-    <header class="barra">
-      <h1 id="titulo-vista"></h1>
-      <button class="buscar" id="btn-buscar" type="button">
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13.5 13.5 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        <span>Buscar restaurante o alerta</span><kbd>Ctrl K</kbd>
-      </button>
-      <button class="btn primario" id="btn-copilot" type="button">
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3A1.5 1.5 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-        Preguntar
-      </button>
-    </header>
-    <main class="vista" id="vista" tabindex="-1"></main>
-  </div>
-  <aside class="copilot" id="copilot" aria-label="Copilot" hidden>
-    <header>
-      <div><h2>Copilot</h2><p id="copilot-modo"></p></div>
-      <button class="icono" id="copilot-cerrar" type="button" aria-label="Cerrar copilot"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
-    </header>
-    <div class="chat" id="chat" aria-live="polite"></div>
-    <div class="sugerencias" id="sugerencias"></div>
-    <form id="copilot-form" autocomplete="off">
-      <label class="oculto" for="copilot-entrada">Tu pregunta</label>
-      <textarea id="copilot-entrada" rows="1" placeholder="Escribe tu pregunta"></textarea>
-      <button class="btn primario" type="submit" aria-label="Enviar pregunta"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </form>
-  </aside>
-</div>
-<dialog class="paleta" id="paleta" aria-label="Buscar">
-  <input id="paleta-entrada" type="search" placeholder="Nombre de restaurante, provincia o número de alerta" autocomplete="off">
-  <ul id="paleta-lista"></ul>
-</dialog>
-<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="entorno" aria-hidden="true"><i class="sol"></i><i class="luz l1"></i><i class="luz l2"></i><i class="monte m1"></i><i class="monte m2"></i><i class="monte m3"></i><i class="suelo"></i><i class="grano"></i></div>
+<nav class="riel" id="riel" aria-label="Secciones"></nav>
+<main class="escena" id="vista"></main>
+<div class="ornamento" id="ornamento"><div class="panel-f" id="panel-f" role="group" aria-label="Filtros"><div class="in" id="filtros"></div></div><form class="barra-o" id="barra-o" role="search" onsubmit="return false"></form></div>
+<div class="velo" id="velo"></div>
+<aside class="lateral" id="lateral" aria-label="Detalle de la alerta"></aside>
+<div class="avisos" id="avisos" aria-live="polite"></div>
+<div class="tip" id="tip" role="tooltip"></div>
 <script>window.__VIGIA__ = /*__DATOS__*/null;</script>
-<script>
-/*__JS__*/
-</script>
+<script>/*__JS__*/</script>
 </body>
 </html>

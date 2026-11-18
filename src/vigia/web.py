@@ -168,15 +168,115 @@ def datos_app(res: Resultado) -> dict:
     }
 
 
+# ------------------------------------------------------------------ datos del front (vista compacta de datos_app)
+MARCA_CORTA = {"Burger King": "BK", "Popeyes": "PLK", "Tim Hortons": "TH"}
+PROPIOS = ("ES", "PT", "IT")
+
+
+def _desv_std(xs: list) -> float:
+    xs = [x for x in xs if x is not None]
+    if len(xs) < 6:
+        return 0.0
+    m = sum(xs) / len(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / len(xs))
+
+
+def datos_front(res: Resultado, n_top: int = 40, dias: int = 182) -> dict:
+    """Lo que pinta la interfaz: alertas prioritarias con su ventana de serie, red semanal, mapa y matriz.
+
+    Se deriva de datos_app() para que haya una sola fuente de verdad. Índices de día: 0 = D['f0'], hoy = n_dias-1.
+    """
+    D = datos_app(res)
+    N = D["n_dias"]; HOY = N - 1; L = min(dias, N); I0 = HOY - L + 1; n_sem = max(4, min(26, N // 7))
+    M = D["mapa"]
+
+    def P(lat, lon):
+        return ((lon - M["lon0"]) * M["c"] * M["k"], (M["lat1"] - lat) * M["k"])
+
+    x0, y0 = P(47.3, -10.2); x1, y1 = P(35.6, 19.2)          # España, Portugal e Italia con margen
+    vb = [round(x0, 1), round(y0, 1), round(x1 - x0, 1), round(y1 - y0, 1)]
+
+    principales = [a for a in D["alertas"] if not a.get("agrupada_en")]
+    principales.sort(key=lambda a: (a["estado"] != "abierta", -(a["score"] or 0)))
+    con_serie = [a for a in principales if a.get("k") in D["series"]]
+    top = con_serie[:n_top]
+
+    # Ventana de serie de cada alerta prioritaria: 75 días antes, el episodio y lo que venga después
+    win = {}
+    for a in top:
+        S = D["series"][a["k"]]
+        i0 = max(0, a["t0"] - 75); i1 = min(HOY, max(a["t1"] + 35, a["t0"] + 120))
+        r, e = S["r"][i0:i1 + 1], S["e"][i0:i1 + 1]
+        pre = [r[i] - e[i] for i in range(min(75, len(r))) if r[i] is not None and e[i] is not None]
+        win[a["alerta_id"]] = {"i0": i0, "r": r, "e": e, "sd": round(_desv_std(pre))}
+
+    abiertas_por_rest: dict[str, int] = {}
+    for a in top:
+        if a["estado"] == "abierta":
+            abiertas_por_rest[a["restaurante_id"]] = abiertas_por_rest.get(a["restaurante_id"], 0) + 1
+
+    def media4(v):
+        xs = [x for x in (v or [])[-4:] if x is not None]
+        return round(sum(xs) / len(xs), 1) if xs else None
+
+    rest, mat = [], []
+    for r in D["restaurantes"]:
+        lat, lon = r["lat"], r["lon"]
+        if lat is None or lon is None:                         # sin coordenadas: centro aproximado del país
+            lat, lon = geo.situar("", r["pais"]) or (40.4, -3.7)
+        x, y = P(lat, lon)
+        m4 = media4(D["matriz"].get(r["id"]))
+        item = {"id": r["id"], "n": r["nombre"], "m": MARCA_CORTA.get(r["marca"], r["marca"]), "pais": r["pais"],
+                "prov": r["provincia"], "zona": r["zona"], "tip": r["tipologia"], "x": round((x - vb[0]) / vb[2] * 100, 2),
+                "y": round((y - vb[1]) / vb[3] * 100, 2), "vol": r["vol"], "m4": m4, "ab": abiertas_por_rest.get(r["id"], 0)}
+        rest.append(item)
+        v = D["matriz"].get(r["id"])
+        if v:
+            mat.append({"id": r["id"], "n": item["n"], "m": item["m"], "pais": r["pais"], "v": v[-n_sem:], "m4": m4, "ab": item["ab"]})
+
+    # Red semana a semana: ventas de todos los totales frente a lo habitual
+    claves = [f"{r['id']}|{TOTAL}" for r in D["restaurantes"] if f"{r['id']}|{TOTAL}" in D["series"]]
+    sem, sem_a, sem_r = [], [], []
+    for w in range(n_sem - 1, -1, -1):
+        b = HOY - 7 * w; a0 = b - 6; real = esp = 0.0
+        for k in claves:
+            S = D["series"][k]
+            for i in range(max(0, a0), b + 1):
+                if S["r"][i] is not None and S["e"][i] is not None:
+                    real += S["r"][i]; esp += S["e"][i]
+        sem.append(round((real / esp - 1) * 100, 2) if esp else 0.0); sem_a.append(a0); sem_r.append(round(real))
+
+    todas = [[a["alerta_id"], a["restaurante_id"], a["t0"], a["t1"], a["td"], round(a["score"] or 0), (a["prioridad"] or "B")[0],
+              1 if a["direccion"] == "subida" else -1, round(a["impacto_eur"] or 0), a["tipo_alerta"], a["canal"]] for a in principales]
+
+    # Calendario para anotar los gráficos: el del país y marca con más alertas prioritarias
+    cuenta: dict[str, int] = {}
+    for a in top:
+        cuenta[f"{a['pais']}|{a['marca']}"] = cuenta.get(f"{a['pais']}|{a['marca']}", 0) + 1
+    cal = D["calendario"].get(max(cuenta, key=cuenta.get) if cuenta else "", {}) or next(iter(D["calendario"].values()), {})
+    fest = [[i - I0, n] for i, n in cal.get("festivos", []) if i >= I0]
+    camp = [[a - I0, b - I0, n] for a, b, n in cal.get("campanias", []) if b >= I0]
+
+    g = (D["metricas"] or {}).get("global") or {}
+    return {"hoy": HOY, "i0": I0, "L": L, "f0": D["f0"], "hasta": D["hasta"], "generado": D["generado"],
+            "sinteticos": D["sinteticos"], "rest": rest,
+            "mapa": {"vb": vb, "propios": " ".join(p["d"] for p in M["paises"] if p["iso"] in PROPIOS),
+                     "otros": " ".join(p["d"] for p in M["paises"] if p["iso"] not in PROPIOS)},
+            "top": top, "series": {}, "mat": mat, "sem": sem, "semA": sem_a, "semR": sem_r, "todas": todas,
+            "fest": fest, "camp": camp, "win": win,
+            "met": {"f1": g.get("f1"), "p": g.get("precision"), "r": g.get("recall")}}
+
+
 def construir_html(res: Resultado) -> str:
     """Ensambla plantilla + estilos + lógica + datos en un único documento."""
-    carga = json.dumps(datos_app(res), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    carga = json.dumps(datos_front(res), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = (WEB / "app.html").read_text(encoding="utf-8")
     # La tipografía va incrustada: la página no depende de internet (la sala del hackathon puede no tenerlo)
-    fuente = base64.b64encode((WEB / "schibsted-grotesk.woff2").read_bytes()).decode("ascii")
-    css = (WEB / "app.css").read_text(encoding="utf-8").replace(
-        "/*__FUENTE__*/", "@font-face{font-family:'Schibsted Grotesk';font-style:normal;font-weight:400 900;font-display:swap;"
-                          f"src:url(data:font/woff2;base64,{fuente}) format('woff2')}}")
+    fuentes = "".join(
+        f"@font-face{{font-family:'{familia}';font-style:normal;font-weight:300 800;font-display:swap;"
+        f"src:url(data:font/woff2;base64,{base64.b64encode((WEB / fichero).read_bytes()).decode('ascii')}) format('woff2')}}"
+        for familia, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2")))
+    css = (WEB / "app.css").read_text(encoding="utf-8").replace("/*__FUENTE__*/", fuentes)
     return (html.replace("/*__CSS__*/", css)
                 .replace("/*__JS__*/", (WEB / "app.js").read_text(encoding="utf-8").replace("</script", "<\\/script"))
                 .replace("/*__DATOS__*/null", carga))
