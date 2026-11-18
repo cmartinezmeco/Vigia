@@ -1,0 +1,6 @@
+# Revisores por defecto de todo el repositorio.
+# GitHub pide revisión automáticamente a estas personas en cada pull request
+# que toque estos archivos. Para que la revisión sea obligatoria hay que activar
+# "Require review from Code Owners" en la regla de la rama main
+# (en repos privados requiere GitHub Pro).
+*  @guilleeca @Antonio2070 @cmartinezmeco @djfuga
