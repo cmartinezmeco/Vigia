@@ -769,3 +769,16 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
   .p-acciones{flex-wrap:wrap}
   .graf{margin-left:38px}
 }
+
+/* ---------- positivo: verde de la casa (más frío que un verde de semáforo, para convivir con el violeta) */
+:root{--pos:#0E9F76}
+[data-tema=oscuro]{--pos:#3FD8A8}
+.p-sim.pos .p-sim-v{color:var(--pos)}
+/* ---------- texto libre en el plan y en la pregunta */
+.p-pide{display:flex;gap:8px;margin-top:12px}
+.p-pide input{flex:1;min-width:0;border:1.5px solid var(--ln2);border-radius:999px;padding:10px 16px;background:var(--bg);color:var(--tx);outline:0;font:14px var(--f-ui)}
+.p-pide input:focus{border-color:var(--ac)}
+.p-pide .btn{flex:none;white-space:nowrap}
+.p-pide button[disabled]{opacity:.6;cursor:progress}
+.p-plan.pensando{opacity:.45;transition:opacity .2s}
+@media (max-width:560px){.p-pide{flex-direction:column}}

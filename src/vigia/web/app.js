@@ -26,10 +26,10 @@ const TIPO = { cambio_nivel: 'Cambio de nivel', cambio_tendencia: 'Cambio de ten
 const tipoTxt = x => TIPO[x] || x;
 const MARCA = { 'Burger King': 'BK', Popeyes: 'PLK', 'Tim Hortons': 'TH' }, MARCA_N = { BK: 'Burger King', PLK: 'Popeyes', TH: 'Tim Hortons' };
 const PAIS = { ES: 'España', PT: 'Portugal', IT: 'Italia' };
-const colImp = v => v < 0 ? 'var(--baja)' : 'var(--sube)';
+const colImp = v => v < 0 ? 'var(--baja)' : 'var(--pos)';
 
 /* ---------------------------------------------------------------- estado común */
-const E = { w: { wi: 50, ws: 30, wp: 20 }, tareas: [], hechas: new Set(), valor: {}, escritas: new Set(), dibujadas: new Set(), sonido: false, sel: null, filtro: {}, cp: [] };
+const E = { w: { wi: 50, ws: 30, wp: 20 }, planes: {}, tareas: [], hechas: new Set(), valor: {}, escritas: new Set(), dibujadas: new Set(), sonido: false, sel: null, filtro: {}, cp: [] };
 
 /* ---------------------------------------------------------------- datos derivados */
 const TOP = D.top.filter(a => D.win[a.alerta_id]);
@@ -326,13 +326,31 @@ function contexto(a) {
   out.push(['Otros canales del local', a.canales_afectados ? 'también: ' + a.canales_afectados : (a.canal === 'Todos los canales' ? 'afecta al total del local' : 'sin ninguna alerta')]);
   return out;
 }
-function planIA(a) {
+function planIA(a) { return E.planes[a.alerta_id] || planBase(a); }
+function planBase(a) {
+  const sube = a.impacto_eur > 0;
   const pasos = [
     { k: 'asignar', t: `Asignar a la responsable de la zona ${a.zona}`, d: 'Recibe el resumen con las cifras y el gráfico.' },
     { k: 'revisar', t: a.recomendacion.replace(/\.$/, ''), d: 'Tarea para esta semana, con el gerente del local.' },
-    { k: 'seguir', t: 'Volver a mirarlo en 7 días', d: a.estado === 'abierta' ? 'Si no recupera al menos la mitad, sube a la dirección de zona.' : 'Comprobar que se mantiene en su nivel.' },
+    { k: 'seguir', t: 'Volver a mirarlo en 7 días', d: a.estado !== 'abierta' ? 'Comprobar que se mantiene en su nivel.' : sube ? 'Si se mantiene, ver qué lo explica y si se puede llevar a locales parecidos.' : 'Si no recupera al menos la mitad, sube a la dirección de zona.' },
   ];
   return pasos;
+}
+/* «1. Acción | detalle» (o «—») en tres líneas; si la respuesta no trae tres pasos, no se usa */
+function leerPlan(txt) {
+  const ks = ['asignar', 'revisar', 'seguir'];
+  const ps = String(txt || '').split('\n').map(l => l.match(/^\s*\d[.)]\s*(.+)$/)).filter(Boolean).map(m => m[1].split(/\s*(?:\||—)\s*/));
+  return ps.length >= 3 ? ps.slice(0, 3).map((p, i) => ({ k: ks[i], t: p[0].replace(/[*_]/g, '').replace(/\.$/, ''), d: (p.slice(1).join(' ') || '').replace(/[*_]/g, '') })) : null;
+}
+async function replanear(a, txt) {
+  if (SRV.ia) {
+    try {
+      const r = await api('/api/copilot', { pregunta: `Rehaz el plan de tres pasos para esta alerta teniendo en cuenta esta indicación: «${txt}». Responde solo con tres líneas, sin introducción, con el formato «1. Acción | detalle breve».`, alerta_id: a.alerta_id });
+      const p = leerPlan(r.texto); if (p) return { pasos: p, ia: true };
+    } catch (e) { /* sin servidor: se sigue con el plan adaptado */ }
+  }
+  const b = planBase(a);
+  return { pasos: [b[0], { ...b[1], d: `Teniendo en cuenta: «${txt}».` }, b[2]], ia: false };
 }
 function correo(a) { return `Asunto: ${a.titulo}\n\nHola:\n\n${a.explicacion}\n\n¿Puedes revisar esta semana lo siguiente? ${a.recomendacion}\n\nGracias.`; }
 function textoInforme() {
@@ -471,6 +489,7 @@ function vt(fn) { if (MOV && document.startViewTransition) return document.start
 /* ---------------------------------------------------------------- panel de alerta (contenido común)
    Todas las secciones abiertas, con índice para saltar y cabeceras que pliegan. */
 const SECCIONES = [['resumen', 'Resumen'], ['grafico', 'Ventas'], ['plan', 'Qué hacer'], ['ruido', 'Por qué no es ruido'], ['prioridad', 'Prioridad'], ['impacto', 'Impacto'], ['pregunta', 'Pregunta'], ['fuentes', 'Fuentes']];
+const pasosPlan = plan => plan.map((p, i) => `<li data-paso="${p.k}"><span class="pp-n">${i + 1}</span><span><b>${esc(p.t)}</b>${p.d ? `<small>${esc(p.d)}</small>` : ''}</span><span class="pp-ok">${ic('ok', 14, 3)}</span></li>`).join('');
 function htmlPanel(a) {
   const sc = scoreDe(a), c = colImp(a.impacto_eur), ab = a.estado === 'abierta', plan = planIA(a);
   const sec = (id, tit, cuerpo, extra = '') => `<section class="p-sec" id="ps-${id}" data-sec="${id}"><button class="p-cab" aria-expanded="true" aria-controls="pc-${id}"><span>${tit}</span><span class="p-chev">${ic('abajo', 16, 2.2)}</span></button><div class="p-cuerpo" id="pc-${id}"><div class="p-in">${extra ? `<div class="p-herr">${extra}</div>` : ''}${cuerpo}</div></div></section>`;
@@ -499,14 +518,16 @@ function htmlPanel(a) {
       <div class="p-acciones"><button class="btn pri" data-acc="plan">${ic('chispa', 15)} Aceptar el plan de la IA</button>
         <div class="menu"><button class="btn" data-menu aria-haspopup="true" aria-expanded="false">Otras acciones ${ic('abajo', 14, 2.4)}</button>
           <div class="menu-lista" role="menu"><button role="menuitem" data-acc="asignar">Asignar a la zona ${esc(a.zona)}</button><button role="menuitem" data-acc="correo">Redactar correo al gerente</button><button role="menuitem" data-acc="tarea">Crear tarea suelta</button><button role="menuitem" data-acc="posponer">Posponer 7 días</button><button role="menuitem" data-acc="explicada">Tenía explicación</button></div></div></div>
-      <ol class="p-plan">${plan.map((p, i) => `<li data-paso="${p.k}"><span class="pp-n">${i + 1}</span><span><b>${esc(p.t)}</b><small>${esc(p.d)}</small></span><span class="pp-ok">${ic('ok', 14, 3)}</span></li>`).join('')}</ol>`)}
+      <ol class="p-plan">${pasosPlan(plan)}</ol>
+      <form class="p-pide" data-replan><label class="oculto" for="rp-${a.alerta_id}">Indicación para la IA</label><input id="rp-${a.alerta_id}" autocomplete="off" maxlength="300" placeholder="Pide un cambio: «el gerente está de vacaciones»…"><button class="btn" type="submit">${ic('chispa', 14)} Rehacer el plan</button></form>`)}
     ${sec('ruido', 'Por qué no es ruido', `<ul class="p-lista">${contexto(a).map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('')}</ul><p class="p-nota">${esc(a.confianza_motivo || '')}</p>`)}
     ${sec('prioridad', 'Por qué tiene esta prioridad', `<div data-desglose></div>
       <details class="p-pesos"><summary>Ajustar los pesos</summary><div class="pesos">${[['wi', 'Euros en juego'], ['ws', 'Severidad'], ['wp', 'Duración']].map(([k, n]) => `<label><span>${n}<b class="num" data-vw="${k}">${E.w[k]}</b></span><input type="range" min="0" max="100" value="${E.w[k]}" data-w="${k}"></label>`).join('')}</div></details>`)}
     ${sec('impacto', 'Impacto', `<div class="p-dos"><div><small class="et">${a.impacto_eur < 0 ? 'Lo que se ha dejado de vender' : 'Lo que se ha vendido de más'}</small><div data-acum></div><div class="p-acum-pie"></div></div>
-      ${ab ? `<div class="p-sim"><small class="et">¿Cuánto cuesta esperar?</small><p>Si se corrige dentro de <b class="num" data-sim-n>4 semanas</b></p><input type="range" min="1" max="12" value="4" data-sim aria-label="Semanas"><b class="p-sim-v num" data-sim-v></b><small data-sim-d></small></div>`
+      ${ab ? `<div class="p-sim${a.impacto_eur > 0 ? ' pos' : ''}"><small class="et">${a.impacto_eur > 0 ? '¿Cuánto suma si se mantiene?' : '¿Cuánto cuesta esperar?'}</small><p>${a.impacto_eur > 0 ? 'Si sigue así durante' : 'Si se corrige dentro de'} <b class="num" data-sim-n>4 semanas</b></p><input type="range" min="1" max="12" value="4" data-sim aria-label="Semanas"><b class="p-sim-v num" data-sim-v></b><small data-sim-d></small></div>`
         : `<div class="p-sim"><small class="et">Cómo terminó</small><p>Duró ${a.dias} días y se cerró el ${fecha(a.t1, true)}. Vigía avisó ${a.td - a.t0} días después de empezar.</p></div>`}</div>`)}
-    ${sec('pregunta', 'Pregunta sobre esta alerta', `<div class="p-sug">${['¿Por qué puede ser?', '¿Ha pasado antes aquí?', 'Redacta un correo al gerente'].map(x => `<button class="chip-b" data-pq="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="p-resp"></div>`)}
+    ${sec('pregunta', 'Pregunta sobre esta alerta', `<div class="p-sug">${['¿Por qué puede ser?', '¿Ha pasado antes aquí?', 'Redacta un correo al gerente'].map(x => `<button class="chip-b" data-pq="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <form class="p-pide" data-pqf><label class="oculto" for="pq-${a.alerta_id}">Tu pregunta</label><input id="pq-${a.alerta_id}" autocomplete="off" maxlength="400" placeholder="O escribe tu pregunta sobre esta alerta…"><button class="btn" type="submit">${ic('enviar', 14)} Preguntar</button></form><div class="p-resp"></div>`)}
     ${sec('fuentes', 'De dónde sale cada cifra', `<div class="p-fuentes"><p><b>Diferencia.</b> Suma de real − esperado del ${fecha(a.t0)} al ${fecha(a.t1)}: ${eur(a.real_eur)} frente a ${eur(a.esperado_eur)}. <code>prioritize.py · impacto_eur</code></p><p><b>Palanca.</b> Ventas = tickets × ticket medio en el mismo periodo. <code>prioritize.py · palanca</code></p><p><b>Proyección.</b> Desviación actual aplicada a lo habitual de las próximas 4 semanas. <code>prioritize.py · impacto_proyectado_4s</code></p><p><b>Detección.</b> Nivel reciente frente al previo, por día de la semana, confirmado por un segundo modelo. <code>detect.py</code></p></div>`)}
     <div class="p-valor"><b>¿Te ha servido?</b>${[['real', 'Sí, era real'], ['explicada', 'Tenía explicación'], ['falsa', 'Falsa alarma']].map(([k, n]) => `<button class="chip-b ${E.valor[a.alerta_id] === k ? 'on' : ''}" data-val="${k}">${n}</button>`).join('')}</div>
   </div>`;
@@ -544,7 +565,7 @@ function activarPanel(root, a, cb = {}) {
   contar(root);
   $$('[data-w]', root).forEach(r => r.oninput = () => { E.w[r.dataset.w] = +r.value; $(`[data-vw="${r.dataset.w}"]`, root).textContent = r.value; desglose($('[data-desglose]', root), a); cb.alPesos && cb.alPesos(); });
   const sim = $('[data-sim]', root);
-  if (sim) { const rit = (a.impacto_proyectado_4s_eur || 0) / 4; const f = () => { const n = +sim.value; $('[data-sim-n]', root).textContent = n + (n === 1 ? ' semana' : ' semanas'); $('[data-sim-v]', root).textContent = eur(a.impacto_eur + rit * n); $('[data-sim-d]', root).textContent = `${eur(a.impacto_eur)} ya + ${eur(rit * n)} más`; }; sim.oninput = f; f(); }
+  if (sim) { const rit = (a.impacto_proyectado_4s_eur || 0) / 4; const f = () => { const n = +sim.value; $('[data-sim-n]', root).textContent = n + (n === 1 ? ' semana' : ' semanas'); $('[data-sim-v]', root).textContent = eur(a.impacto_eur + rit * n, true); $('[data-sim-d]', root).textContent = a.impacto_eur > 0 ? `${eur(a.impacto_eur, true)} hasta hoy y ${eur(rit * n, true)} más si sigue así` : `${eur(a.impacto_eur)} hasta hoy y ${eur(rit * n)} más si sigue igual`; }; sim.oninput = f; f(); }
   // plegado de secciones
   $$('.p-cab', root).forEach(b => b.onclick = ev => { if (ev.target.closest('.p-seg')) return; const s = b.closest('.p-sec'), abierto = s.classList.toggle('plegada'); b.setAttribute('aria-expanded', !abierto); });
   // índice + scrollspy
@@ -562,7 +583,17 @@ function activarPanel(root, a, cb = {}) {
     if (!SRV.on) return aviso('Gracias: Vigía usará tu valoración para afinar.');
     guardarValor(a, b.dataset.val).then(ok => ok ? aviso('Valoración guardada. Gracias: servirá para afinar Vigía.') : aviso('No se pudo guardar la valoración en el servidor.', null, 'cerrar'));
   });
-  $$('[data-pq]', root).forEach(b => b.onclick = async () => { const box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; const [R] = await Promise.all([responderIA(b.dataset.pq, a), esperar(MOV ? 450 : 0)]); { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span></div>`; box.dataset.origen = R.ia ? 'ia' : 'navegador'; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; } });
+  const preguntaP = async (q, libre) => { const box = $('.p-resp', root); box.innerHTML = `<div class="p-burbuja"><span class="puntos-esc"><i></i><i></i><i></i></span></div>`; const [R] = await Promise.all([(libre && !SRV.ia ? Promise.resolve({ txt: `Para responder preguntas libres hace falta la IA conectada (vigia servir con una clave configurada). Mientras, esto es lo que Vigía sabe de esta alerta:\n\n${a.explicacion}`, cards: [] }) : responderIA(q, a)), esperar(MOV ? 450 : 0)]); { box.innerHTML = `<div class="p-burbuja"><p style="white-space:pre-line;margin:0">${esc(R.txt)}</p>${R.cards.length ? `<div class="p-cards">${R.cards.map(x => `<button class="chip-b" data-abrir="${x.alerta_id}">${esc(x.restaurante)} · ${esc(x.canal)} · ${eurK(x.impacto_eur)}</button>`).join('')}</div>` : ''}${R.copiar ? `<button class="chip-b" data-copiar>${ic('copiar', 13)} Copiar</button>` : ''}<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span></div>`; box.dataset.origen = R.ia ? 'ia' : 'navegador'; $$('[data-abrir]', box).forEach(x => x.onclick = () => cb.abrir && cb.abrir(x.dataset.abrir)); const cp = $('[data-copiar]', box); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(R.copiar); aviso('Copiado.'); } catch (e) { aviso('No se pudo copiar desde aquí.', null, 'cerrar'); } }; } };
+  $$('[data-pq]', root).forEach(b => b.onclick = () => preguntaP(b.dataset.pq));
+  const fq = $('[data-pqf]', root); if (fq) fq.onsubmit = ev => { ev.preventDefault(); const q = $('input', fq).value.trim(); if (q) preguntaP(q, true); };
+  const fr = $('[data-replan]', root);
+  if (fr) fr.onsubmit = async ev => {
+    ev.preventDefault(); const inp = $('input', fr), txt = inp.value.trim(); if (!txt) return;
+    const ol = $('.p-plan', root), antes = E.planes[a.alerta_id], btn = $('button', fr); btn.disabled = true; ol.classList.add('pensando');
+    const [R] = await Promise.all([replanear(a, txt), esperar(MOV ? 450 : 0)]);
+    E.planes[a.alerta_id] = R.pasos; ol.innerHTML = pasosPlan(R.pasos); ol.classList.remove('pensando'); btn.disabled = false; inp.value = '';
+    aviso(R.ia ? 'Plan rehecho por la IA con tu indicación.' : 'Indicación añadida al plan.', () => { if (antes) E.planes[a.alerta_id] = antes; else delete E.planes[a.alerta_id]; ol.innerHTML = pasosPlan(planIA(a)); });
+  };
   $$('[data-cerrar]', root).forEach(b => b.onclick = () => cb.cerrar && cb.cerrar());
 }
 function accion(k, a, root, cb = {}) {
@@ -1107,12 +1138,13 @@ function vAjustes(m) {
 
 
 /* ---------- detalle de la alerta: índice lateral numerado y cada apartado en su tarjeta, con número y para qué sirve */
-const DESC_SEC = { resumen: 'Qué pasa, en una frase y cuatro cifras', grafico: 'Las ventas frente a lo habitual', plan: 'El plan de la IA, en tres pasos', ruido: 'Las pruebas de que es real', prioridad: 'De dónde sale su número', impacto: 'Lo perdido y lo que cuesta esperar', pregunta: 'Pregunta a la IA sobre este caso', fuentes: 'Cómo se calcula cada cifra' };
+const DESC_SEC = { resumen: 'Qué pasa, en una frase y cuatro cifras', grafico: 'Las ventas frente a lo habitual', plan: 'El plan de la IA, en tres pasos', ruido: 'Las pruebas de que es real', prioridad: 'De dónde sale su número', impacto: 'Lo perdido y lo que cuesta esperar', impactoPos: 'Lo vendido de más y cuánto suma si dura', pregunta: 'Pregunta a la IA sobre este caso', fuentes: 'Cómo se calcula cada cifra' };
+const descSec = k => (k === 'impacto' && E.sel && (POR_ID.get(E.sel) || {}).impacto_eur > 0 ? DESC_SEC.impactoPos : DESC_SEC[k]) || '';
 PANEL.abrir = () => {
   const pan = $('#lateral .panel'); if (!pan || $('.p-marco', pan)) return;
   const ind = $('.p-indice', pan), sc = $('.p-scroll', pan);
-  $$('a', ind).forEach((x, i) => { const k = x.dataset.irSec; x.innerHTML = `<span class="pi-n">${i + 1}</span><span class="pi-t"><b>${esc(x.textContent)}</b><small>${DESC_SEC[k] || ''}</small></span>`; });
-  $$('.p-sec', sc).forEach((sec, i) => { const cab = $('.p-cab', sec), t = cab.firstElementChild; t.className = 'pc-t'; t.innerHTML = `<b>${esc(t.textContent)}</b><small>${DESC_SEC[sec.dataset.sec] || ''}</small>`; cab.insertAdjacentHTML('afterbegin', `<span class="pc-n" aria-hidden="true">${i + 1}</span>`); });
+  $$('a', ind).forEach((x, i) => { const k = x.dataset.irSec; x.innerHTML = `<span class="pi-n">${i + 1}</span><span class="pi-t"><b>${esc(x.textContent)}</b><small>${descSec(k)}</small></span>`; });
+  $$('.p-sec', sc).forEach((sec, i) => { const cab = $('.p-cab', sec), t = cab.firstElementChild; t.className = 'pc-t'; t.innerHTML = `<b>${esc(t.textContent)}</b><small>${descSec(sec.dataset.sec)}</small>`; cab.insertAdjacentHTML('afterbegin', `<span class="pc-n" aria-hidden="true">${i + 1}</span>`); });
   const marco = document.createElement('div'); marco.className = 'p-marco'; const lado = document.createElement('aside'); lado.className = 'p-lado'; lado.setAttribute('aria-label', 'Apartados');
   lado.append(ind); lado.insertAdjacentHTML('beforeend', `<div class="p-plegar"><button type="button" data-todo="1">Plegar todo</button><button type="button" data-todo="0">Desplegar todo</button></div>`);
   sc.before(marco); marco.append(lado, sc);
