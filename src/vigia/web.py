@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import genai, geo
+from . import explain, genai, geo
 from .config import RAIZ
 from .io import FLAGS, TOTAL
 from .pipeline import Resultado, serie_alerta
@@ -35,7 +35,7 @@ CAMPOS = ["alerta_id", "prioridad", "score", "restaurante_id", "restaurante", "m
           "impacto_proyectado_4s_eur", "palanca", "tickets_pct", "ticket_medio_pct", "comparables_pct", "calendario",
           "calendario_cerca", "confianza", "confianza_motivo", "severidad", "persistencia", "comp_impacto",
           "alertas_previas_12m", "canales_afectados", "agrupada_en", "n_restaurantes", "titulo", "explicacion",
-          "recomendacion"]
+          "recomendacion", *explain.CAMPOS_IDIOMA]
 PUNTOS_MAX = 480_000          # tope de valores de serie embebidos (real + habitual)
 
 
@@ -330,6 +330,7 @@ def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") 
             except (ValueError, json.JSONDecodeError):
                 return self._json({"error": "petición no válida"}, 400)
             aid = str(datos.get("alerta_id") or "")
+            idioma = str(datos.get("idioma") or "es")
             if self.path == "/api/copilot":
                 pregunta = str(datos.get("pregunta") or "")[:600].strip()
                 if not pregunta:
@@ -338,11 +339,11 @@ def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") 
                 if aid in indice.index:                      # pregunta sobre una alerta concreta y sus canales
                     alertas = res.alertas[(res.alertas.alerta_id == aid) | (res.alertas.agrupada_en == aid)]
                     pregunta = f"{pregunta} ({aid})" if aid.lower() not in pregunta.lower() else pregunta
-                return self._json(genai.responder(pregunta, alertas, llm, int(res.cfg.genai.max_alertas_contexto)))
+                return self._json(genai.responder(pregunta, alertas, llm, int(res.cfg.genai.max_alertas_contexto), idioma))
             if self.path == "/api/explicar":
                 if aid not in indice.index:
                     return self._json({"error": "alerta desconocida"}, 404)
-                return self._json(genai.redactar_alerta(indice.loc[aid].to_dict(), llm))
+                return self._json(genai.redactar_alerta(indice.loc[aid].to_dict(), llm, idioma))
             if self.path == "/api/feedback":
                 valor = str(datos.get("valor") or "")
                 if aid not in indice.index or valor not in ("util", "ruido", "conocida", ""):

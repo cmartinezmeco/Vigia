@@ -33,6 +33,23 @@ Reglas que no puedes romper:
 5. Copia las cifras tal cual aparecen (mismo redondeo). No hagas cálculos nuevos.
 6. Sé breve: máximo 120 palabras salvo que te pidan detalle."""
 
+IDIOMA_NOMBRE = {"es": "español", "pt": "portugués de Portugal", "it": "italiano", "en": "inglés"}
+REVISAR = {"es": "Qué revisar", "pt": "O que rever", "it": "Cosa controllare", "en": "What to check"}
+
+
+def sistema(idioma: str = "es") -> str:
+    """Las mismas reglas, pidiendo la respuesta en el idioma de la interfaz."""
+    if idioma not in IDIOMA_NOMBRE or idioma == "es":
+        return SISTEMA
+    return SISTEMA.replace("en español", f"en {IDIOMA_NOMBRE[idioma]}") + (
+        f"\n7. Responde siempre en {IDIOMA_NOMBRE[idioma]}, aunque las fichas estén en español; "
+        "traduce también los nombres de canal y los tipos de alerta, pero no los nombres de restaurante.")
+
+
+def _campo(r: dict, campo: str, idioma: str) -> str:
+    return str(r.get(f"{campo}_{idioma}") or r.get(campo, "")) if idioma != "es" else str(r.get(campo, ""))
+
+
 LLM = Callable[[str, str], str]   # (sistema, usuario) -> texto
 
 
@@ -107,21 +124,23 @@ def _fuentes(regs: list[dict]) -> list[str]:
     out = []
     for r in regs:
         out.append(json.dumps(explain.ficha(r), ensure_ascii=False))
-        out.extend([str(r.get("titulo", "")), str(r.get("explicacion", "")), str(r.get("recomendacion", ""))])
+        out.extend(str(r.get(c, "")) for c in ["titulo", "explicacion", "recomendacion"] + explain.CAMPOS_IDIOMA)
     return out
 
 
 # ---------------------------------------------------------------- redacción de una alerta
-def redactar_alerta(alerta: dict, llm: LLM | None) -> dict:
+def redactar_alerta(alerta: dict, llm: LLM | None, idioma: str = "es") -> dict:
     """Explicación de una alerta. Con IA si está disponible y pasa el control; si no, plantilla."""
-    base = {"texto": f"{alerta['explicacion']}\n\nQué revisar: {alerta['recomendacion']}", "origen": "plantilla"}
+    idioma = idioma if idioma in IDIOMA_NOMBRE else "es"
+    base = {"texto": f"{_campo(alerta, 'explicacion', idioma)}\n\n{REVISAR[idioma]}: {_campo(alerta, 'recomendacion', idioma)}",
+            "origen": "plantilla"}
     if llm is None:
         return base
     usuario = ("Redacta en 3-4 frases la explicación de esta alerta para un responsable de zona y termina con "
-               "'Qué revisar:' y una o dos acciones.\n\nFICHA:\n" + json.dumps(explain.ficha(alerta), ensure_ascii=False, indent=1)
+               f"'{REVISAR[idioma]}:' y una o dos acciones.\n\nFICHA:\n" + json.dumps(explain.ficha(alerta), ensure_ascii=False, indent=1)
                + "\n\nTEXTO BASE (puedes reformularlo, no ampliarlo):\n" + base["texto"])
     try:
-        texto = llm(SISTEMA, usuario).strip()
+        texto = llm(sistema(idioma), usuario).strip()
     except Exception as e:  # red, cuota, clave...
         return {**base, "aviso": f"IA no disponible ({type(e).__name__}); se muestra la explicación estándar."}
     malas = cifras_no_respaldadas(texto, _fuentes([alerta]))
@@ -201,19 +220,20 @@ def _respuesta_plantilla(sel: pd.DataFrame) -> str:
     return "\n".join(lin)
 
 
-def responder(pregunta: str, alertas: pd.DataFrame, llm: LLM | None, n: int = 12) -> dict:
+def responder(pregunta: str, alertas: pd.DataFrame, llm: LLM | None, n: int = 12, idioma: str = "es") -> dict:
     """Responde una pregunta de negocio usando solo la tabla de alertas."""
     sel = seleccionar(pregunta, alertas, n)
     base = {"texto": _respuesta_plantilla(sel), "origen": "plantilla", "alertas": sel.alerta_id.tolist()}
     if llm is None or sel.empty:
         return base
     regs = sel.to_dict("records")
-    fichas = [explain.ficha(r) | {"titulo": r["titulo"], "que_revisar": r["recomendacion"]} for r in regs]
+    idioma = idioma if idioma in IDIOMA_NOMBRE else "es"
+    fichas = [explain.ficha(r) | {"titulo": _campo(r, "titulo", idioma), "que_revisar": _campo(r, "recomendacion", idioma)} for r in regs]
     usuario = (f"PREGUNTA: {pregunta}\n\nFICHAS ({len(fichas)} alertas, ordenadas por prioridad):\n"
                + json.dumps(fichas, ensure_ascii=False, indent=1)
                + "\n\nResponde a la pregunta citando el identificador de cada alerta que menciones.")
     try:
-        texto = llm(SISTEMA, usuario).strip()
+        texto = llm(sistema(idioma), usuario).strip()
     except Exception as e:
         return {**base, "aviso": f"IA no disponible ({type(e).__name__}); respuesta estándar."}
     malas = cifras_no_respaldadas(texto, _fuentes(regs) + [pregunta, base["texto"]])
