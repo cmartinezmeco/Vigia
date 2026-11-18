@@ -1,12 +1,12 @@
 name: Tarea
-description: Algo que hay que construir o mejorar
+description: Algo concreto que hay que hacer antes de la entrega
 title: "[tarea] "
 labels: ["tarea"]
 body:
   - type: textarea
     id: objetivo
     attributes:
-      label: Objetivo
+      label: Qué hay que hacer
       description: Qué tiene que pasar y para qué sirve (pensando en la demo o en la rúbrica).
       placeholder: Que cada alerta muestre qué canal explica la caída, para que Operaciones sepa a quién llamar.
     validations:
@@ -36,18 +36,33 @@ body:
         - Si da tiempo
     validations:
       required: true
+  - type: checkboxes
+    id: rubrica
+    attributes:
+      label: Qué criterio de la rúbrica mejora
+      options:
+        - label: Calidad técnica (30 %)
+        - label: Impacto de negocio (25 %)
+        - label: Explicabilidad (20 %)
+        - label: Reproducibilidad (15 %)
+        - label: Creatividad (10 %)
   - type: textarea
     id: hecho
     attributes:
-      label: Está hecho cuando…
+      label: Cuándo está terminada
       description: Criterios concretos y comprobables.
       placeholder: |
         - [ ] La ficha de alerta muestra el canal principal
         - [ ] Test en tests/test_pipeline.py
     validations:
       required: true
-  - type: textarea
-    id: notas
+  - type: input
+    id: fecha
     attributes:
-      label: Notas
-      description: Ficheros implicados, ideas, dependencias con otras issues.
+      label: Fecha límite
+      description: Si depende de la entrega o de los datos de RBE, indícalo.
+  - type: textarea
+    id: depende
+    attributes:
+      label: Depende de
+      description: Otras issues o PR con #número, ficheros implicados, ideas.
