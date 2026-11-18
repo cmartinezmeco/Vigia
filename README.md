@@ -27,7 +27,7 @@ cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su i
 | Explicar sin «caja negra» | Texto de negocio, palanca (tickets o ticket medio), contexto y qué revisar | `explain.py` |
 | Front con IA generativa | Aplicación web con copilot y control de cifras; funciona también como un único fichero HTML | `web.py`, `web/`, `genai.py` |
 | F1, precision@K, recall@K | Evaluación por evento y por celda, calibración con validación temporal | `evaluate.py`, `calibrar.py` |
-| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 23 tests | `cli.py`, `config/`, `tests/` |
+| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 24 tests | `cli.py`, `config/`, `tests/` |
 
 ## Cómo funciona
 
@@ -61,7 +61,7 @@ pip install -e ".[app,dev]"
 vigia generar      # datos sintéticos con anomalías etiquetadas -> data/sintetico/
 vigia ejecutar     # detecta, prioriza, explica y evalúa        -> outputs/
 vigia servir       # aplicación web en http://localhost:8000
-pytest -q          # 23 tests (8 de navegador, se omiten sin Playwright)
+pytest -q          # 24 tests (9 de navegador, se omiten sin Playwright)
 ```
 
 Salidas en `outputs/`:
@@ -167,7 +167,7 @@ src/vigia/
   pipeline.py, cli.py      orquestación y línea de comandos
 app/streamlit_app.py       versión alternativa en Streamlit (`vigia app`)
 docs/                      arquitectura, informe técnico, front, diccionario de negocio, guía de datos reales
-tests/                     23 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
+tests/                     24 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
 scripts/medios_readme.py   ilustraciones animadas del README (SVG)           -> docs/media/
 scripts/gifs_readme.py     GIF de la aplicación grabados con Playwright        -> docs/media/
 scripts/capturas.py        capturas fijas de la aplicación con Playwright      -> docs/media/
