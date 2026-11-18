@@ -1,0 +1,36 @@
+name: Duda para mentores / datos
+description: Pregunta para Roberto (mentor técnico), Pablo (datos) o la organización
+title: "[duda] "
+labels: ["duda"]
+body:
+  - type: textarea
+    id: pregunta
+    attributes:
+      label: Pregunta
+      placeholder: ¿Las etiquetas de anomalías marcan solo el día o el episodio completo?
+    validations:
+      required: true
+  - type: dropdown
+    id: para
+    attributes:
+      label: Para quién
+      options:
+        - Mentor técnico (RBE)
+        - Data owner (RBE)
+        - Negocio (RBE)
+        - Mentor TMC
+        - Organización / plataforma
+    validations:
+      required: true
+  - type: textarea
+    id: por-que
+    attributes:
+      label: Por qué importa
+      description: Qué decisión depende de la respuesta y qué hacemos mientras tanto.
+    validations:
+      required: true
+  - type: textarea
+    id: respuesta
+    attributes:
+      label: Respuesta
+      description: Rellenar cuando contesten, con quién y cuándo.
