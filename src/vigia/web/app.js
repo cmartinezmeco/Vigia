@@ -808,8 +808,8 @@ function calendario(host, boton, o) {
   host.hidden = false; boton.setAttribute('aria-expanded', 'true'); pintar(o.dia);
   host.addEventListener('keydown', tecla); setTimeout(() => document.addEventListener('click', fuera));
 }
-/* días por segundo: ×1 = 4, ×2 = 8, ×4 = 16 */
-const VELOCIDADES = [['×1', 250], ['×2', 125], ['×4', 62]];
+/* días por segundo: ×1 = 1, ×2 = 2, ×4 = 4 */
+const VELOCIDADES = [['×1', 1000], ['×2', 500], ['×4', 250]];
 function rebobinador(o) {
   const dMin = D.semA[0];
   const fijar = dia => {
@@ -819,7 +819,7 @@ function rebobinador(o) {
   };
   const parar = () => { clearInterval(K.iv); K.iv = null; o.alParar && o.alParar(); };
   const arrancar = () => { clearInterval(K.iv); K.iv = setInterval(() => { const d = Math.min(D.hoy, K.dia + 1); fijar(d); if (d >= D.hoy) parar(); }, VELOCIDADES[K.vel][1]); };
-  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); arrancar(); };
+  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) fijar(dMin); o.alPlay && o.alPlay(); arrancar(); };
   const velocidad = () => { K.vel = (K.vel + 1) % VELOCIDADES.length; if (K.iv) arrancar(); return VELOCIDADES[K.vel][0]; };
   const mover = n => { parar(); fijar(Math.max(dMin, Math.min(D.hoy, K.dia + n))); };
   return { fijar, play, parar, velocidad, mover, dMin };
