@@ -266,3 +266,26 @@ def test_servidor_con_ia(navegador, resultado, tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.mark.parametrize("idioma", ["es", "pt", "it", "en"])
+def test_asistente_escribe_en_el_idioma_desde_el_principio(navegador, url, idioma):
+    """Mientras se escribe, la respuesta ya es el principio de la versión final: no pasa antes por el español."""
+    pg, _ = _pagina(navegador, url)
+    pg.evaluate("i => fijarIdioma(i)", idioma)
+    for q in pg.evaluate("SUG"):
+        final, fotogramas = pg.evaluate("""async q => {
+            const n = document.querySelectorAll('.bm-tx').length, vistos = [];
+            const inp = document.querySelector('#bot-in'); inp.value = q;
+            document.querySelector('.bot-form').requestSubmit();
+            for (const t0 = performance.now(); performance.now() - t0 < 10000;) {
+                await new Promise(requestAnimationFrame);
+                const m = document.querySelectorAll('.bm-tx')[n]; if (!m) continue;
+                vistos.push(m.textContent);
+                if (m.parentElement.querySelector('.bm-pie')) { await new Promise(requestAnimationFrame); return [m.textContent, vistos]; }
+            }
+            return ["", vistos];
+        }""", q)
+        assert final and all(final.startswith(f) for f in fotogramas), (idioma, q, final, fotogramas[:2])
+        if idioma == "es" and q.startswith("Simula"):      # simula: ni filtra la lista ni devuelve el informe
+            assert "caídas abiertas siguen igual" in final, final

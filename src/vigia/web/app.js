@@ -654,7 +654,8 @@ function montarBot(o = {}) {
     msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m" data-pens><span class="puntos-esc"><i></i><i></i><i></i></span></div>`); msgs.scrollTop = 1e6;
     Promise.all([responderIA(q, E.sel && POR_ID.get(E.sel)), esperar(MOV ? 650 : 0)]).then(([R]) => {
       const m = $('[data-pens]', msgs); m.dataset.origen = R.ia ? 'ia' : 'navegador'; m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
-      const el = $('.bm-tx', m), pal = R.txt.split(/(\s+)/); let k = 0;
+      /* se traduce entera antes de escribirla: por trozos la traducción no la reconoce y se vería en español */
+      const el = $('.bm-tx', m), pal = tr(R.txt).split(/(\s+)/); let k = 0;
       const fin = () => {
         raiz.classList.remove('piensa');
         m.insertAdjacentHTML('beforeend', (R.cards.length ? `<span class="bm-cards">${R.cards.map(a => `<button class="bm-card" data-a="${a.alerta_id}">${anillo(scoreDe(a), 30, 3.5)}<span><b>${esc(a.restaurante)} · ${esc(a.canal)}</b><small>${tipoTxt(a.tipo_alerta)}</small></span><em class="num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</em></button>`).join('')}</span>` : '')
@@ -665,7 +666,8 @@ function montarBot(o = {}) {
         msgs.scrollTop = 1e6;
       };
       if (!MOV) { el.textContent = R.txt; return fin(); }
-      const paso = () => { k = Math.min(pal.length, k + 3); el.textContent = pal.slice(0, k).join(''); msgs.scrollTop = 1e6; if (k < pal.length) setTimeout(paso, 16); else fin(); };
+      el.setAttribute('data-sin-traducir', '');
+      const paso = () => { k = Math.min(pal.length, k + 3); el.textContent = pal.slice(0, k).join(''); msgs.scrollTop = 1e6; if (k < pal.length) setTimeout(paso, 16); else { el.removeAttribute('data-sin-traducir'); el.textContent = R.txt; fin(); } };
       paso();
     });
   }
