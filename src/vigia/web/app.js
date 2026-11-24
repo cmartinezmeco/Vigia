@@ -393,6 +393,7 @@ function aplicarFiltro(lista, f) {
 const SUG = ['¿Qué tengo que mirar primero?', '¿Qué pasa con el Delivery en España?', '¿Quién está mejorando?', '¿Quién pierde ventas poco a poco?', 'Resume la semana para mi jefe', 'Simula 4 semanas más'];
 const abiertasEn = dia => D.todas.filter(x => x[4] <= dia && x[3] >= dia).map(x => ({ id: x[0], rid: x[1], t0: x[2], t1: x[3], td: x[4], sc: x[5], dir: x[7], imp: x[8], tipo: x[9], canal: x[10] }));
 const PRIMERO = /primero|urgente|mirar|prioridad|hoy|primeiro|prioridade|hoje|prima|priorita|oggi|first|priority|today|urgent/;
+const SIMULA = /simula|esperar|no hacemos|aspett|wait|do nothing|nao fizermos|non facciamo/;
 const CANALES_RE = /delivery|sala|drive|llevar|levar|asporto|takeaway|dine|consegna|entrega/;
 function responder(q, actual) {
   const s = sinTilde(q), id = (q.match(/A\d{5}/) || [])[0];
@@ -415,10 +416,10 @@ function responder(q, actual) {
     const ab = abiertasEn(D.hoy).filter(a => a.canal === canal && (!pais || (REST.get(a.rid) || {}).pais === pais));
     return { txt: ab.length ? `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ${ab.length === 1 ? 'hay una alerta abierta' : 'hay ' + ab.length + ' alertas abiertas'}.` : `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ahora mismo no hay ninguna alerta abierta. El canal está en su nivel.`, cards: TOP.filter(a => a.canal === canal && a.estado === 'abierta' && (!pais || a.pais === pais)) };
   }
+  if (SIMULA.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
   if (/mejora|sube|subida|positiv|crece|melhor|miglior|improv|better|rising|grow/.test(s)) { const r = D.rest.slice().sort((a, b) => (b.m4 ?? 0) - (a.m4 ?? 0)).slice(0, 3); return { txt: `Los que más mejoran en 4 semanas: ${r.map(x => `${x.n} (${pct(x.m4)})`).join(', ')}.`, cards: TOP.filter(a => a.impacto_eur > 0 && a.estado === 'abierta') }; }
   if (/poco a poco|pouco a pouco|tendencia|tendenza|lento|gradual|slow|little by little|trend/.test(s)) { const c = TOP.filter(a => a.tipo_alerta === 'cambio_tendencia'); return { txt: `${c.length} restaurantes pierden ventas poco a poco (cambio de tendencia) entre las alertas prioritarias. Son las más difíciles de ver a ojo:`, cards: c.slice(0, 4) }; }
   if (/semana|resum|jefe|informe|chefe|relatorio|settimana|riassum|capo|rapporto|week|summar|boss|report/.test(s)) return { txt: textoInforme(), cards: [], copiar: textoInforme() };
-  if (/simula|esperar|no hacemos|aspett|wait|do nothing|nao fizermos|non facciamo/.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
   return { txt: 'Puedo responder sobre alertas, restaurantes, regiones, canales o la red completa. Prueba con una de estas:', cards: [], sug: true };
 }
 
@@ -646,14 +647,15 @@ function montarBot(o = {}) {
     abrir(); if (!q) return;
     const f = filtroNatural(q);
     msgs.insertAdjacentHTML('beforeend', `<div class="bm yo">${esc(q)}</div>`); sug.hidden = true;
-    if (o.filtrar && f.txt && !/[?¿]/.test(q) && o.filtrar(f, q)) {
+    if (o.filtrar && f.txt && !/[?¿]/.test(q) && !SIMULA.test(sinTilde(q)) && o.filtrar(f, q)) {
       msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m">Hecho: he filtrado la lista por <b>${esc(f.txt)}</b>.</div>`); msgs.scrollTop = 1e6; sonido(); return;
     }
     raiz.classList.add('piensa');
     msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m" data-pens><span class="puntos-esc"><i></i><i></i><i></i></span></div>`); msgs.scrollTop = 1e6;
     Promise.all([responderIA(q, E.sel && POR_ID.get(E.sel)), esperar(MOV ? 650 : 0)]).then(([R]) => {
       const m = $('[data-pens]', msgs); m.dataset.origen = R.ia ? 'ia' : 'navegador'; m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
-      const el = $('.bm-tx', m), pal = R.txt.split(/(\s+)/); let k = 0;
+      /* se traduce entera antes de escribirla: por trozos la traducción no la reconoce y se vería en español */
+      const el = $('.bm-tx', m), pal = tr(R.txt).split(/(\s+)/); let k = 0;
       const fin = () => {
         raiz.classList.remove('piensa');
         m.insertAdjacentHTML('beforeend', (R.cards.length ? `<span class="bm-cards">${R.cards.map(a => `<button class="bm-card" data-a="${a.alerta_id}">${anillo(scoreDe(a), 30, 3.5)}<span><b>${esc(a.restaurante)} · ${esc(a.canal)}</b><small>${tipoTxt(a.tipo_alerta)}</small></span><em class="num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</em></button>`).join('')}</span>` : '')
@@ -664,7 +666,8 @@ function montarBot(o = {}) {
         msgs.scrollTop = 1e6;
       };
       if (!MOV) { el.textContent = R.txt; return fin(); }
-      const paso = () => { k = Math.min(pal.length, k + 3); el.textContent = pal.slice(0, k).join(''); msgs.scrollTop = 1e6; if (k < pal.length) setTimeout(paso, 16); else fin(); };
+      el.setAttribute('data-sin-traducir', '');
+      const paso = () => { k = Math.min(pal.length, k + 3); el.textContent = pal.slice(0, k).join(''); msgs.scrollTop = 1e6; if (k < pal.length) setTimeout(paso, 16); else { el.removeAttribute('data-sin-traducir'); el.textContent = R.txt; fin(); } };
       paso();
     });
   }
@@ -808,8 +811,8 @@ function calendario(host, boton, o) {
   host.hidden = false; boton.setAttribute('aria-expanded', 'true'); pintar(o.dia);
   host.addEventListener('keydown', tecla); setTimeout(() => document.addEventListener('click', fuera));
 }
-/* días por segundo: ×1 = 4, ×2 = 8, ×4 = 16 */
-const VELOCIDADES = [['×1', 250], ['×2', 125], ['×4', 62]];
+/* días por segundo: ×1 = 1, ×2 = 2, ×4 = 4 */
+const VELOCIDADES = [['×1', 1000], ['×2', 500], ['×4', 250]];
 function rebobinador(o) {
   const dMin = D.semA[0];
   const fijar = dia => {
@@ -819,7 +822,7 @@ function rebobinador(o) {
   };
   const parar = () => { clearInterval(K.iv); K.iv = null; o.alParar && o.alParar(); };
   const arrancar = () => { clearInterval(K.iv); K.iv = setInterval(() => { const d = Math.min(D.hoy, K.dia + 1); fijar(d); if (d >= D.hoy) parar(); }, VELOCIDADES[K.vel][1]); };
-  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) K.dia = dMin; o.alPlay && o.alPlay(); arrancar(); };
+  const play = () => { if (K.iv) return parar(); if (K.dia >= D.hoy) fijar(dMin); o.alPlay && o.alPlay(); arrancar(); };
   const velocidad = () => { K.vel = (K.vel + 1) % VELOCIDADES.length; if (K.iv) arrancar(); return VELOCIDADES[K.vel][0]; };
   const mover = n => { parar(); fijar(Math.max(dMin, Math.min(D.hoy, K.dia + n))); };
   return { fijar, play, parar, velocidad, mover, dMin };
