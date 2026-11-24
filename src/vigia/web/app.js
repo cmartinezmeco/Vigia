@@ -393,6 +393,7 @@ function aplicarFiltro(lista, f) {
 const SUG = ['¿Qué tengo que mirar primero?', '¿Qué pasa con el Delivery en España?', '¿Quién está mejorando?', '¿Quién pierde ventas poco a poco?', 'Resume la semana para mi jefe', 'Simula 4 semanas más'];
 const abiertasEn = dia => D.todas.filter(x => x[4] <= dia && x[3] >= dia).map(x => ({ id: x[0], rid: x[1], t0: x[2], t1: x[3], td: x[4], sc: x[5], dir: x[7], imp: x[8], tipo: x[9], canal: x[10] }));
 const PRIMERO = /primero|urgente|mirar|prioridad|hoy|primeiro|prioridade|hoje|prima|priorita|oggi|first|priority|today|urgent/;
+const SIMULA = /simula|esperar|no hacemos|aspett|wait|do nothing|nao fizermos|non facciamo/;
 const CANALES_RE = /delivery|sala|drive|llevar|levar|asporto|takeaway|dine|consegna|entrega/;
 function responder(q, actual) {
   const s = sinTilde(q), id = (q.match(/A\d{5}/) || [])[0];
@@ -415,10 +416,10 @@ function responder(q, actual) {
     const ab = abiertasEn(D.hoy).filter(a => a.canal === canal && (!pais || (REST.get(a.rid) || {}).pais === pais));
     return { txt: ab.length ? `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ${ab.length === 1 ? 'hay una alerta abierta' : 'hay ' + ab.length + ' alertas abiertas'}.` : `${canal}${pais ? ' en ' + PAIS[pais] : ''}: ahora mismo no hay ninguna alerta abierta. El canal está en su nivel.`, cards: TOP.filter(a => a.canal === canal && a.estado === 'abierta' && (!pais || a.pais === pais)) };
   }
+  if (SIMULA.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
   if (/mejora|sube|subida|positiv|crece|melhor|miglior|improv|better|rising|grow/.test(s)) { const r = D.rest.slice().sort((a, b) => (b.m4 ?? 0) - (a.m4 ?? 0)).slice(0, 3); return { txt: `Los que más mejoran en 4 semanas: ${r.map(x => `${x.n} (${pct(x.m4)})`).join(', ')}.`, cards: TOP.filter(a => a.impacto_eur > 0 && a.estado === 'abierta') }; }
   if (/poco a poco|pouco a pouco|tendencia|tendenza|lento|gradual|slow|little by little|trend/.test(s)) { const c = TOP.filter(a => a.tipo_alerta === 'cambio_tendencia'); return { txt: `${c.length} restaurantes pierden ventas poco a poco (cambio de tendencia) entre las alertas prioritarias. Son las más difíciles de ver a ojo:`, cards: c.slice(0, 4) }; }
   if (/semana|resum|jefe|informe|chefe|relatorio|settimana|riassum|capo|rapporto|week|summar|boss|report/.test(s)) return { txt: textoInforme(), cards: [], copiar: textoInforme() };
-  if (/simula|esperar|no hacemos|aspett|wait|do nothing|nao fizermos|non facciamo/.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
   return { txt: 'Puedo responder sobre alertas, restaurantes, regiones, canales o la red completa. Prueba con una de estas:', cards: [], sug: true };
 }
 
@@ -646,7 +647,7 @@ function montarBot(o = {}) {
     abrir(); if (!q) return;
     const f = filtroNatural(q);
     msgs.insertAdjacentHTML('beforeend', `<div class="bm yo">${esc(q)}</div>`); sug.hidden = true;
-    if (o.filtrar && f.txt && !/[?¿]/.test(q) && o.filtrar(f, q)) {
+    if (o.filtrar && f.txt && !/[?¿]/.test(q) && !SIMULA.test(sinTilde(q)) && o.filtrar(f, q)) {
       msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m">Hecho: he filtrado la lista por <b>${esc(f.txt)}</b>.</div>`); msgs.scrollTop = 1e6; sonido(); return;
     }
     raiz.classList.add('piensa');
