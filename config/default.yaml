@@ -1,7 +1,7 @@
 # Configuración de Vigía. Todos los umbrales viven aquí: nada está "enterrado" en el código.
 
 datos:
-  dir: data/sintetico            # carpeta con ventas.csv, calendario.csv, restaurantes.csv (+ etiquetas.csv opcional)
+  dir: data/rbe                  # datos del reto: ventas_diarias.csv, restaurantes.csv, calendario.csv (no se suben al repo)
   # Mapeo de columnas del dataset real -> esquema canónico de Vigía.
   # Cambia SOLO la parte derecha cuando llegue el dataset de RBE.
   columnas:
