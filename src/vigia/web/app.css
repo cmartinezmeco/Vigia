@@ -226,8 +226,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .bot-btn:active{transform:scale(.95)}
 .bot-robot{display:block;width:100%;aspect-ratio:144/109;pointer-events:none;transform-origin:50% 85%;background:url("data:image/png;base64,__ROBOT_PNG__") no-repeat 0 0/100% 100%}
 .bot-robot[data-gesto="batido"]{
-  background-image:url("data:image/webp;base64,__ROBOT_BATIDO__");background-size:6000% 200%;
-  animation:botColumna 2s steps(60,jump-none) 2,botFila 4s step-end,botInclinarBatido 4s ease-in-out;
+  background-image:url("data:image/webp;base64,__ROBOT_BATIDO__");background-size:6600% 200%;
+  animation:botColumna 2.2s steps(66,jump-none) 2,botFila 4.4s step-end,botInclinarBatido 4.4s linear;
 }
 .bot-robot[data-gesto="saludo"]{
   background-image:url("data:image/webp;base64,__ROBOT_SALUDO__");background-size:3900% 200%;
@@ -236,7 +236,8 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 /* Cada fila contiene la mitad del gesto, muestreado a 30 fotogramas por segundo. */
 @keyframes botColumna{from{background-position-x:0%}to{background-position-x:100%}}
 @keyframes botFila{0%{background-position-y:0%}50%,100%{background-position-y:100%}}
-@keyframes botInclinarBatido{0%,100%{transform:rotate(0)}35%,65%{transform:rotate(-4deg)}}
+/* el batido: se inclina y da un saltito justo cuando el vaso cambia de mano */
+@keyframes botInclinarBatido{0%{transform:translateY(0px) rotate(0deg)}7.73%{transform:translateY(0px) rotate(-0.88deg)}9.43%{transform:translateY(-3.5px) rotate(-1.08deg)}11.53%{transform:translateY(0px) rotate(-1.32deg)}15.31%{transform:translateY(0px) rotate(-1.75deg)}17.01%{transform:translateY(-3.5px) rotate(-1.94deg)}19.11%{transform:translateY(0px) rotate(-2.18deg)}35%{transform:translateY(0px) rotate(-4deg)}65%{transform:translateY(0px) rotate(-4deg)}72.88%{transform:translateY(0px) rotate(-3.1deg)}74.58%{transform:translateY(-3.5px) rotate(-2.91deg)}76.68%{transform:translateY(0px) rotate(-2.67deg)}80.46%{transform:translateY(0px) rotate(-2.23deg)}82.16%{transform:translateY(-3.5px) rotate(-2.04deg)}84.26%{transform:translateY(0px) rotate(-1.8deg)}100%{transform:translateY(0px) rotate(0deg)}}
 @keyframes botInclinarSaludo{0%,100%{transform:rotate(0)}72%{transform:rotate(5deg)}}
 .bot-aviso{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;border-radius:11px;background:var(--bot-aviso, #FF3B5C);color:#fff;font:700 11.5px/22px var(--f-num);padding:0 6px;box-shadow:0 0 0 3px var(--bg);animation:pop .4s var(--curva-s) .6s both}
 .bot-aviso[hidden]{display:none}
@@ -908,18 +909,10 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .ley-flota small{color:#E7B66A!important}
 
 .bot-btn{background:radial-gradient(circle at 35% 30%,#F6C25A,#E39A12 60%,#B8730C)!important;box-shadow:0 3px 0 #8A560A,0 16px 30px -12px rgba(120,70,10,.7)!important;color:#FFB347!important}
-.bot-cab{background:#2E2A20!important;color:#F6E7C8!important}
-.bot-panel{border:1.5px solid var(--cr-b)}
-.bm.bot-m{background:#16140D!important;color:#FFD99A!important;font-family:var(--f-crt);font-size:13.5px;border-radius:6px 14px 14px 14px!important;box-shadow:inset 0 0 18px rgba(0,0,0,.7)}
-.bm.yo{background:var(--ac)!important;color:#fff!important;border-radius:14px 6px 14px 14px!important}
-.bm-pie{color:#E7B66A!important}
 .p-ia{background:#16140D!important;border-left:4px solid var(--ac2)!important}
 .p-ia .ia-et{color:#F6B73C!important;font-family:var(--f-crt);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
 .p-expl{color:#FFD99A!important;font-family:var(--f-crt);font-size:14.5px!important;line-height:1.6!important}
 
-.bm-card{background:#221E14!important;border:1px solid rgba(255,179,71,.25)!important;color:#FFD99A!important;box-shadow:none!important}
-.bm-card *{color:inherit}
-.bm-card b,.bm-card strong{color:#FFB347!important}
 .con-foco .m-otros{fill:#16140D!important}
 .con-foco .m-propios{fill:#2E2818!important}
 .m-volver{background:#FFB347!important;color:#16140D!important;border-radius:4px!important;z-index:3}
@@ -939,9 +932,62 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .dial .v{font-family:var(--f-cartel)!important;font-size:36px!important}
 .dial .pista{stroke-linecap:butt!important;stroke-dasharray:3 3}
 .dial .lleno{stroke-linecap:butt!important}
-/* ---------- arranque y al cambiar de sección: las pantallas se encienden como un tubo */
-.vista-entra>*{animation-name:retro-enciende!important;animation-duration:.7s!important;animation-timing-function:cubic-bezier(.22,1,.36,1)!important}
-@keyframes retro-enciende{0%{opacity:0;transform:scaleY(.02) scaleX(.6)}35%{opacity:1;transform:scaleY(.02) scaleX(1)}100%{opacity:1;transform:none}}
+/* ---------- al cambiar de sección: cada bloque sube un poco y aparece, uno detrás de otro (sin deformar el texto) */
+.vista-entra>*{animation:retro-llega .6s cubic-bezier(.22,1,.36,1) backwards!important}
+.vista-entra>*:nth-child(2){animation-delay:60ms!important}.vista-entra>*:nth-child(3){animation-delay:120ms!important}
+.vista-entra>*:nth-child(4){animation-delay:170ms!important}.vista-entra>*:nth-child(n+5){animation-delay:210ms!important}
+@keyframes retro-llega{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+
+/* ---------- el asistente: una consola de los 70 con su pantalla ámbar */
+.bot-panel{--bp-bg:#F4EDDF;--bp-msgs:#EFE6D3;border:1.5px solid var(--cr-b);border-radius:22px!important;box-shadow:0 3px 0 var(--cr-b),0 30px 60px -24px rgba(60,35,10,.55)!important;background:var(--bp-bg)!important}
+[data-tema=oscuro] .bot-panel{--bp-bg:#241F18;--bp-msgs:#1C1813;box-shadow:0 3px 0 #0E0C08,0 30px 60px -20px rgba(0,0,0,.85)!important}
+.bot.on .bot-panel{clip-path:inset(0 0 0 0 round 22px)}
+.bot-cab{position:relative;background:#2E2A20!important;color:#F6E7C8!important;padding:16px 16px 20px!important}
+.bot-cab::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:linear-gradient(90deg,var(--banda1) 0 33.3%,var(--banda2) 33.3% 66.6%,var(--banda3) 66.6% 100%)}
+.bot-cab b{font:700 22px/1 var(--f-cartel)!important;text-transform:uppercase;letter-spacing:.04em}
+.bot-cab small{display:flex;align-items:center;gap:7px;margin-top:6px;font:500 12px var(--f-ui);color:#E7B66A;opacity:1!important;white-space:nowrap}
+.bot-cab small::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#6FE3A0;box-shadow:0 0 0 3px rgba(111,227,160,.18);animation:bot-vivo 2.4s ease-in-out infinite}
+@keyframes bot-vivo{0%,100%{opacity:1}50%{opacity:.45}}
+.bot-mini{width:50px!important;height:50px!important;background:#16140D!important;box-shadow:inset 0 0 0 2px #E39A12,inset 0 0 14px rgba(255,179,71,.35)}
+.bot-x{background:rgba(255,236,200,.1)!important}
+.bot-msgs{background:var(--bp-msgs);background-image:radial-gradient(rgba(120,90,40,.12) 1px,transparent 1.2px);background-size:14px 14px;gap:12px!important;padding:18px 16px!important}
+[data-tema=oscuro] .bot-msgs{background-image:radial-gradient(rgba(255,200,120,.06) 1px,transparent 1.2px)}
+.bm{font-size:14.5px;line-height:1.55;animation:bot-entra .4s cubic-bezier(.22,1,.36,1) backwards!important}
+@keyframes bot-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* lo que dice Vigía: una pantalla ámbar con su rótulo, franja de la línea temporal y líneas de barrido */
+.bm.bot-m{position:relative;max-width:94%;padding:26px 15px 12px 18px!important;border-radius:4px 16px 16px 16px!important;color:#FFE2B0!important;font-family:var(--f-ui);
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px),#16140D!important;box-shadow:0 2px 0 rgba(0,0,0,.25),inset 0 0 24px rgba(0,0,0,.6)}
+.bm.bot-m::before{content:"VIGÍA";position:absolute;left:18px;top:9px;font:600 10px var(--f-crt);letter-spacing:.14em;color:#F6B73C;opacity:.85}
+.bm.bot-m[data-origen=ia]::before{content:"VIGÍA · IA"}
+.bm.bot-m::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:4px 0 0 16px;background:linear-gradient(180deg,var(--banda1) 0 33.3%,var(--banda2) 33.3% 66.6%,var(--banda3) 66.6% 100%)}
+.bm.bot-m b{color:#FFB347}
+.bm.bot-m[data-pens]{padding:26px 18px 14px!important}
+.bm.bot-m .puntos-esc i{background:#FFB347}
+.bm.yo{background:var(--ac)!important;color:#fff!important;border-radius:16px 4px 16px 16px!important;box-shadow:0 2px 0 #9E3A10;font-weight:500}
+.bm-pie{font:500 10.5px var(--f-crt)!important;color:#E7B66A!important;opacity:.85;margin-top:10px!important}
+.bm-cards{gap:7px!important;margin-top:10px!important}
+.bm-card{background:#221E14!important;border:1px solid rgba(255,179,71,.22)!important;border-radius:10px!important;color:#FFD99A!important;box-shadow:none!important;transition:border-color .2s,transform .2s,background .2s}
+.bm-card:hover{border-color:#FFB347!important;background:#2A2418!important}
+.bm-card *{color:inherit}
+.bm-card b{color:#FFE2B0!important;font-family:var(--f-ui)}
+.bm-card small{color:#C9A56A!important}
+.bm .chip-b{background:transparent!important;border:1px solid rgba(255,179,71,.45)!important;color:#FFD99A!important;text-transform:none;letter-spacing:0;font:500 12.5px var(--f-ui)!important;border-radius:999px!important}
+.bm .chip-b:hover{background:rgba(255,179,71,.14)!important}
+/* sugerencias y caja de escribir */
+.bot-sug{padding:10px 16px 4px!important;background:var(--bp-bg)}
+.bot-sug .chip-b{background:var(--bp-bg)!important;border:1.5px solid var(--ac)!important;color:var(--ac-txt)!important;text-transform:none;letter-spacing:0;font:600 12.5px var(--f-ui)!important;border-radius:999px!important;padding:7px 12px!important;transition:background .2s,color .2s}
+.bot-sug .chip-b:hover{background:var(--ac)!important;color:#fff!important}
+.bot-form{background:var(--bp-bg);border-top:1.5px solid var(--cr-b)!important;padding:12px 14px 14px!important}
+.bot-form input{background:var(--sup)!important;border:1.5px solid var(--cr-b)!important;border-radius:14px!important;font-size:14.5px!important;color:var(--tx)}
+.bot-form input:focus{border-color:var(--ac)!important;box-shadow:0 0 0 3px rgb(var(--ac-rgb) / .18)}
+.bot-env{border-radius:14px!important;background:var(--ac)!important;color:#fff!important;box-shadow:0 2px 0 #9E3A10;transition:transform .15s}
+.bot-env:hover{transform:translateY(-1px)}.bot-env:active{transform:translateY(2px);box-shadow:none}
+/* la barra de desplazamiento del chat: fina, con las franjas de la línea temporal */
+.bot-msgs::-webkit-scrollbar{width:10px}
+.bot-msgs::-webkit-scrollbar-track{background:transparent;margin:10px 0}
+.bot-msgs::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--banda1),var(--banda2) 50%,var(--banda3));border-radius:10px;border:3px solid var(--bp-msgs)}
+.bot-msgs::-webkit-scrollbar-thumb:hover{border-width:2px}
+@supports not selector(::-webkit-scrollbar){.bot-msgs{scrollbar-width:thin;scrollbar-color:var(--banda2) transparent}}
 .arranque{background:var(--lienzo)!important}
 .arranque .retro-fondo{z-index:-1}
 .arranque text,.arranque .marca b{font-family:var(--f-cartel)!important}
