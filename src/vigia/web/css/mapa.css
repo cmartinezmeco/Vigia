@@ -1,5 +1,7 @@
 /* mapa por provincias */
 .mapa-red{position:relative}
+/* alerta abierta: amarillo, ni caída (rojo) ni subida (verde) */
+:root{--alerta:#FFC93C}
 .m-svg{display:block;width:100%;height:auto;overflow:hidden}
 .m-sin path{fill:var(--m-sin, rgba(255,179,71,.05));stroke:var(--m-borde);stroke-width:.7;vector-effect:non-scaling-stroke}
 .m-rec{fill:none;stroke:var(--m-borde);stroke-width:1;stroke-dasharray:4 5;vector-effect:non-scaling-stroke;pointer-events:none}
@@ -10,7 +12,7 @@
 .m-reg:hover .m-burb,.m-reg:focus-visible .m-burb,.m-reg.foco .m-burb{stroke:#FFD99A;stroke-width:2.4px!important}
 .con-foco .m-reg:not(.foco){opacity:.28}
 .m-al{pointer-events:none}
-.m-disco{fill:var(--baja);stroke:var(--m-trazo, #fff);stroke-width:2}
+.m-disco{fill:var(--alerta);stroke:var(--m-trazo, #fff);stroke-width:2}
 .m-num{font:700 12.5px var(--f-num);text-anchor:middle;fill:#1C1A14;pointer-events:none}
 .m-pulso{fill:none;stroke:var(--halo, var(--baja));stroke-width:2;transform-box:fill-box;transform-origin:center;animation:pulso 2.4s var(--curva) infinite;pointer-events:none}
 .m-barra{position:absolute;left:12px;top:12px;display:flex;gap:10px;align-items:center}
@@ -32,7 +34,7 @@
 .m-loc i{width:10px;height:10px;border-radius:3px;flex:none}
 .m-loc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .m-loc em{font-style:normal;color:#D9C39A;white-space:nowrap}
-.m-loc.al{border-color:#FF5A3D;background:rgba(255,90,61,.14)}
+.m-loc.al{border-color:var(--alerta);background:rgba(255,201,60,.13)}
 .m-loc:hover,.m-loc:focus-visible{border-color:#FFB347}
 @media (max-width:760px){.m-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-width:none;height:62%}}
 @keyframes burbuja{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
@@ -44,3 +46,5 @@
 @media (max-width:760px){.con-foco .m-svg{min-height:430px}.v-mapa.grande .m-panel{bottom:128px}}
 .m-nums .m-nom{font:500 9.8px var(--f-ui)!important;letter-spacing:0!important;text-transform:none!important;text-anchor:middle;fill:#F7E8CB;paint-order:stroke;stroke:#16140D;stroke-width:2.4px;pointer-events:none}
 @media (max-width:760px){.m-nums .m-nom{display:none}}
+.m-nums .m-pulso{stroke:var(--alerta)}
+.ley-flota .pul{border-color:var(--alerta)!important;box-shadow:0 0 0 3px rgba(255,201,60,.22)!important}
