@@ -144,3 +144,32 @@ def argumentos(parser):                # opcional: opciones propias
 def comando(cfg, args) -> int:         # 0 si va bien
     ...
 ```
+
+## Herramientas del chat
+
+`src/vigia/herramientas.py`: lo único con lo que el chat consulta datos. El modelo elige herramienta y parámetros; las
+cifras las calcula el módulo.
+
+| Herramienta | Para qué |
+|---|---|
+| `resumen_dia` | Cifras y alertas principales de un día |
+| `buscar_alertas` | Alertas con filtros, por prioridad (28 días por defecto) |
+| `detalle_alerta` | Todo lo que se sabe de una alerta |
+| `serie_restaurante` | Evolución de un restaurante y canal frente a lo habitual |
+| `comparar_restaurantes` | De 2 a 5 locales en un canal, en % |
+| `comparar_canales` | Los canales de un local |
+| `ranking` | Dónde se concentran las alertas |
+| `estado_calendario` | Si el calendario explica un día en una provincia |
+| `definir_termino` | Vocabulario de Vigía |
+
+```python
+from vigia.herramientas import Fuente, Herramientas, esquemas, respaldo
+h = Herramientas(Fuente.desde_ejemplos("tests/fixtures"), dia="2026-09-30")
+r = h.ejecutar("buscar_alertas", {"canal": "domicilio"})   # datos, texto, fuentes, tarjetas, grafico y aviso
+```
+
+- `esquemas()` se pasa al modelo; `respaldo(r)`, al control de cifras (`genai.cifras_no_respaldadas`).
+- `Fuente` recibe alertas, restaurantes y series con la forma de este contrato. Con datos reales la rellena quien las
+  guarde (#39 y #40).
+- El corte del día simulado se hace al crear `Herramientas`: lo posterior no entra.
+- Una petición imposible vuelve con `aviso`, nunca con un error. Máximo 20 filas y 180 días.
