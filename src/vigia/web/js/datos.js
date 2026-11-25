@@ -30,7 +30,7 @@ const REST = new Map(D.rest.map(r => [r.id, r]));
 const ABIERTAS = TOP.filter(a => a.estado === 'abierta').sort((a, b) => b.score - a.score);
 const nombreR = rid => rid === '*' ? 'Toda la red' : (REST.get(rid) || {}).n || rid;
 /* «R001 · Burger King · Navarra»: los datos son anónimos, no hay nombres ni direcciones */
-const etiquetaR = rid => { const r = REST.get(rid); return r ? [r.n, marcaTxt(r.m), r.prov].join(' · ') : nombreR(rid); };
+const etiquetaR = rid => { const r = REST.get(rid); return r ? [r.n.split(' · ')[0], marcaTxt(r.m), r.prov].join(' · ') : nombreR(rid); };
 const red4 = D.sem.slice(-4).reduce((x, y) => x + y, 0) / 4;
 const caidasAb = ABIERTAS.filter(a => a.impacto_eur < 0);
 const sumCaidas = caidasAb.reduce((x, a) => x + a.impacto_eur, 0);

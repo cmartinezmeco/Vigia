@@ -52,7 +52,7 @@ function mapaRed(host, o = {}) {
     const grupos = new Map(); ver.slice().sort(orden).forEach(r => { const k = r.ubiTxt || 'Sin clasificar'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
     panel.innerHTML = `<div class="mp-cab"><b>${esc(g.n)}</b><span>${n ? `${n} de ${g.k} con alerta` : `${g.k} ${g.k === 1 ? 'local' : 'locales'}, ninguno con alerta`}</span>
         <div class="mp-bot">${n ? `<button type="button" data-todos="0" aria-pressed="${!st.todos}">Con alerta</button><button type="button" data-todos="1" aria-pressed="${st.todos}">Todos</button>` : ''}<button type="button" data-ver>Ver sus alertas ${ic('dcha', 12, 2.4)}</button></div></div>
-      <div class="mp-lista">${[...grupos].map(([k, rs]) => `<h4>${esc(k)} · ${rs.length}</h4><div class="mp-rej">${rs.map(r => `<button type="button" class="m-loc${st.abLoc(r) ? ' al' : ''}" data-r="${r.id}" title="${esc([r.n, r.tipTxt, r.tamTxt && 'tamaño ' + r.tamTxt.toLowerCase()].filter(Boolean).join(' · '))}"><i style="background:${tono(st.valorLoc(r))}"></i><span>${esc(r.n)}</span><em class="num">${pct(st.valorLoc(r), 0)}</em></button>`).join('')}</div>`).join('')}</div>`;
+      <div class="mp-lista">${[...grupos].map(([k, rs]) => `<h4>${esc(k)} · ${rs.length}</h4><div class="mp-rej">${rs.map(r => `<button type="button" class="m-loc${st.abLoc(r) ? ' al' : ''}" data-r="${r.id}" title="${esc([r.n, r.tipTxt, r.tamTxt && 'tamaño ' + r.tamTxt.toLowerCase()].filter(Boolean).join(' · '))}"><i style="background:${tono(st.valorLoc(r))}"></i><span>${esc(r.n.split(' · ')[0])}</span><em class="num">${pct(st.valorLoc(r), 0)}</em></button>`).join('')}</div>`).join('')}</div>`;
     $('.mp-lista', panel).scrollTop = arriba;
   }
   function animarVB(dest) {

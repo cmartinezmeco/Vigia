@@ -42,5 +42,5 @@
 .v-mapa.grande .m-svg{max-height:600px}
 .v-mapa.grande .m-panel{bottom:96px;z-index:6}
 @media (max-width:760px){.con-foco .m-svg{min-height:430px}.v-mapa.grande .m-panel{bottom:128px}}
-.m-nom{font:500 9.8px var(--f-ui)!important;letter-spacing:0!important;text-transform:none!important;text-anchor:middle;fill:#F7E8CB;paint-order:stroke;stroke:#16140D;stroke-width:2.4px;pointer-events:none}
-@media (max-width:760px){.m-nom{display:none}}
+.m-nums .m-nom{font:500 9.8px var(--f-ui)!important;letter-spacing:0!important;text-transform:none!important;text-anchor:middle;fill:#F7E8CB;paint-order:stroke;stroke:#16140D;stroke-width:2.4px;pointer-events:none}
+@media (max-width:760px){.m-nums .m-nom{display:none}}
