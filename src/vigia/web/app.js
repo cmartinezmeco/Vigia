@@ -1314,20 +1314,28 @@ const LOGO = (() => {
   return { nuevo, pintar, fijo, favicon, FIN };
 })();
 
-/* ---------- fondo «Retrofuturo»: techo de lámparas redondas en perspectiva y la línea temporal en tres bandas,
-   de la que se separa una rama roja (una anomalía). Se pinta una vez; solo se animan los pulsos (transform). */
+/* ---------- fondo «Retrofuturo»: la línea temporal en tres cintas que cruzan la pantalla en una S, con luces que
+   las recorren. Una hebra roja se separa de la cinta central, cae y vuelve a unirse (una anomalía que se recupera).
+   Alrededor, formas de cartel de los 70: un cuarto de círculo a franjas, un medio sol que asoma y estrellas.
+   Se pinta una vez; solo se animan transform, opacity y el avance de las luces por su trazado. */
 function fondoRetro() {
-  const lamp = [];
-  for (let k = 0; k < 18; k++) {
-    const z = 1.25 * 1.17 ** k, y = 330 - 470 / z; if (y < -30) continue;
-    const op = Math.max(0, Math.min(1, (y + 30) / 120)) * Math.max(.15, 1 - k / 18);
-    for (let c = -14; c <= 14; c++) { const x = 720 + c * 230 / z; if (x > -60 && x < 1500) lamp.push(`<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(1)}" rx="${(46 / z).toFixed(1)}" ry="${(11 / z).toFixed(1)}" opacity="${op.toFixed(2)}"/>`); }
-  }
-  const B = 'M1500 420 C 1180 420, 960 470, 800 600 S 480 900, 180 1010';
-  return `<div class="retro-fondo"><svg class="retro-techo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice">${lamp.join('')}</svg>
-    <svg class="retro-suelo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">${[0, 1, 2].map(i => `<path class="b" transform="translate(${i * 22} ${i * 30})" d="${B}" stroke="var(--banda${i + 1})" stroke-width="26"/>`).join('')}
-    <path class="b rama" pathLength="1" d="M960 470 C 1060 520, 1180 610, 1240 700 S 1380 860, 1480 900" stroke="var(--rama)" stroke-width="12"/>
-    <circle class="retro-pulso" r="6" fill="#FFF4D6" style="offset-path:path('${B}')" transform="translate(22 30)"/><circle class="retro-pulso p2" r="4.5" fill="#FFF4D6" style="offset-path:path('${B}')"/></svg></div>`;
+  const bez = (p, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const P = [[-80, 760], [330, 760], [520, 360], [900, 360]], Q = [[900, 360], [1220, 360], [1300, 560], [1540, 470]];
+  const f = t => t < .5 ? bez(P, t * 2) : bez(Q, t * 2 - 1);   /* dos tramos con la misma tangente en la cresta: sin quiebro */
+  const nor = t => { const a = f(Math.max(0, t - 1e-3)), b = f(Math.min(1, t + 1e-3)), dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1; return [-dy / n, dx / n]; };
+  const linea = (off, n, t0 = 0, t1 = 1) => { let d = ''; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, [x, y] = f(t), [nx, ny] = nor(t), o = off(t); d += (i ? 'L' : 'M') + (x + nx * o).toFixed(1) + ' ' + (y + ny * o).toFixed(1); } return d; };
+  const SEP = 32, cintas = [0, 1, 2].map(i => linea(() => (i - 1) * SEP, 160));
+  const tramo = linea(t => 130 * Math.exp(-(((t - .74) / .07) ** 2)), 90, .6, .88);
+  const est = 'M0 -9L2.3 -2.3 9 0 2.3 2.3 0 9-2.3 2.3-9 0-2.3-2.3Z';
+  return `<div class="retro-fondo"><svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    ${[[40, 3], [62, 2], [84, 1]].map(([r, b]) => `<circle cx="0" cy="0" r="${r}" fill="none" stroke="var(--banda${b})" stroke-width="13"/>`).join('')}
+    <circle class="rf-orbita" r="3.5" style="offset-path:path('M62 0 A62 62 0 0 1 0 62')"/>
+    <g class="rf-medio"><circle cx="1320" cy="905" r="250" fill="none" stroke="var(--ln2)" stroke-width="2"/>${[[200, 1], [150, 2], [100, 3]].map(([r, b]) => `<circle cx="1320" cy="905" r="${r}" fill="var(--banda${b})"/>`).join('')}</g>
+    ${[[1180, 150], [1290, 230], [620, 610], [300, 250], [960, 690]].map(([x, y], k) => `<path class="rf-est" style="animation-delay:${-k * 1.3}s" transform="translate(${x} ${y})" fill="var(--banda3)" d="${est}"/>`).join('')}
+    <path class="rf-rama" d="${tramo}" fill="none" stroke="var(--rama)" stroke-width="9" stroke-linecap="round" pathLength="1"/>
+    ${cintas.map((d, i) => `<path d="${d}" fill="none" stroke="var(--banda${i + 1})" stroke-width="26" stroke-linecap="round"/>`).join('')}
+    ${cintas.map((d, i) => [0, 1].map(j => `<circle class="rf-luz" r="${6 - i}" style="offset-path:path('${d}');animation-delay:${(-i * 3.1 - j * 4.6).toFixed(1)}s"/>`).join('')).join('')}
+    <circle class="rf-roja" r="7" style="offset-path:path('${tramo}')"/></svg></div>`;
 }
 
 /* ---------- arranque animado: la primera vez en cada sesión, el logo corre una vez antes de la portada.
