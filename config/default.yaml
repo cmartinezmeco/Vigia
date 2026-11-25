@@ -50,6 +50,8 @@ baseline:
   historia_minima_dias: 70        # arranque en frío: sin alertas hasta tener este histórico
 
 deteccion:
+  # Tipos de episodio activos en el detector por episodios (detect.py). null = todos.
+  tipos_activos: null
   # Anomalías puntuales
   z_puntual: 4.0                  # rareza mínima de un día para ser alerta
   desviacion_min_pct: 0.12        # y además debe desviarse al menos un 12 %
