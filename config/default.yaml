@@ -88,8 +88,9 @@ evaluacion:
   k_list: [10, 25, 50, 100]
 
 genai:
-  proveedor: none                 # none | anthropic | openai  (o variable de entorno VIGIA_LLM_PROVIDER)
-  modelo: ""                      # o variable de entorno VIGIA_LLM_MODEL
+  proveedor: none                 # none | anthropic | openai | azure  (o variable de entorno VIGIA_LLM_PROVIDER)
+  modelo: ""                      # o VIGIA_LLM_MODEL; en Azure, el despliegue (AZURE_OPENAI_DEPLOYMENT)
+  azure_api_version: "2024-10-21" # o variable de entorno AZURE_OPENAI_API_VERSION
   temperatura: 0.2
   max_alertas_contexto: 12
 

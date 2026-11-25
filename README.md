@@ -145,12 +145,27 @@ Sin configurar nada, las explicaciones salen de plantillas deterministas. Para a
 
 ```bash
 pip install -e ".[genai]"
-export VIGIA_LLM_PROVIDER=anthropic      # o openai (también Azure OpenAI o cualquier API compatible con OPENAI_BASE_URL)
+export VIGIA_LLM_PROVIDER=anthropic      # o openai (cualquier API compatible con OPENAI_BASE_URL)
 export VIGIA_LLM_MODEL=<modelo>
 export ANTHROPIC_API_KEY=...             # u OPENAI_API_KEY
 vigia servir                             # copilot con IA en la aplicación
 vigia preguntar "¿Qué tengo que mirar primero esta semana?"
 ```
+
+Con **Azure OpenAI** (el servicio de la plataforma de IndesIA), los tres datos están en el PDF de accesos de
+Teams. En PowerShell:
+
+```powershell
+$env:VIGIA_LLM_PROVIDER = "azure"
+$env:AZURE_OPENAI_ENDPOINT = "https://<recurso>.openai.azure.com/"
+$env:AZURE_OPENAI_API_KEY = "<clave>"
+$env:AZURE_OPENAI_DEPLOYMENT = "<nombre del despliegue>"
+vigia servir
+```
+
+Si falta alguno de los tres, Vigía avisa al arrancar y sigue con las plantillas. La versión de la API se puede
+cambiar con `AZURE_OPENAI_API_VERSION`. Las claves solo se leen de variables de entorno: no se escriben en el
+código ni en la configuración.
 
 La IA redacta, no calcula: recibe fichas de hechos ya verificados y cada respuesta pasa un control que descarta
 cualquier cifra que no esté en esas fichas. Si falla la red o el control, se muestra la explicación de plantilla.

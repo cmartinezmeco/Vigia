@@ -7,14 +7,20 @@ Diseño (lo que el reto llama "explicación generada con controles"):
      la respuesta y se devuelve la versión determinista (plantillas de explain.py).
   4. Sin clave o sin red, todo funciona igual en modo plantilla: la IA es una mejora, no una dependencia.
 
-Proveedor configurable (genai.proveedor o VIGIA_LLM_PROVIDER): none | anthropic | openai (API compatible:
-OpenAI, Azure OpenAI o cualquier servidor compatible mediante OPENAI_BASE_URL). Modelo: VIGIA_LLM_MODEL.
+Proveedor configurable (genai.proveedor o VIGIA_LLM_PROVIDER): none | anthropic | openai | azure.
+  - anthropic: ANTHROPIC_API_KEY y VIGIA_LLM_MODEL.
+  - openai:    OPENAI_API_KEY, VIGIA_LLM_MODEL y, opcionalmente, OPENAI_BASE_URL (servidores compatibles).
+  - azure:     Azure OpenAI de la plataforma de IndesIA. AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY y
+               AZURE_OPENAI_DEPLOYMENT (nombre del despliegue; también vale VIGIA_LLM_MODEL).
+               Versión de la API: AZURE_OPENAI_API_VERSION o genai.azure_api_version.
+Las claves solo se leen de variables de entorno: nunca se escriben en el código ni en la configuración.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import sys
 import unicodedata
 from typing import Callable
 
@@ -53,12 +59,61 @@ def _campo(r: dict, campo: str, idioma: str) -> str:
 LLM = Callable[[str, str], str]   # (sistema, usuario) -> texto
 
 
+def proveedor_y_modelo(cfg: Cfg) -> tuple[str, str]:
+    """Proveedor de IA activo y modelo (en Azure, el nombre del despliegue)."""
+    proveedor = (os.environ.get("VIGIA_LLM_PROVIDER") or cfg.genai.proveedor or "none").lower()
+    modelo = os.environ.get("VIGIA_LLM_MODEL") or cfg.genai.modelo or ""
+    if proveedor == "azure":
+        modelo = os.environ.get("AZURE_OPENAI_DEPLOYMENT") or modelo
+    return proveedor, modelo
+
+
+def _chat_openai(cliente, modelo: str, temperatura: float) -> LLM:
+    """Llamada de chat para OpenAI y Azure OpenAI.
+
+    Los modelos de razonamiento (serie o y gpt-5) no admiten temperature ni max_tokens; si el servicio los
+    rechaza, se repite la llamada con max_completion_tokens y sin temperatura.
+    """
+    estado = {"moderno": False}
+
+    def llamar(sistema: str, usuario: str) -> str:
+        mensajes = [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}]
+        if not estado["moderno"]:
+            try:
+                r = cliente.chat.completions.create(model=modelo, temperature=temperatura, max_tokens=700,
+                                                    messages=mensajes)
+                return r.choices[0].message.content or ""
+            except Exception as e:                           # noqa: BLE001
+                texto = str(e)
+                if "max_tokens" not in texto and "temperature" not in texto:
+                    raise
+                estado["moderno"] = True
+        r = cliente.chat.completions.create(model=modelo, max_completion_tokens=2000, messages=mensajes)
+        return r.choices[0].message.content or ""
+    return llamar
+
+
 def crear_llm(cfg: Cfg) -> LLM | None:
     """Devuelve una función (sistema, usuario) -> texto, o None si no hay proveedor configurado."""
-    proveedor = (os.environ.get("VIGIA_LLM_PROVIDER") or cfg.genai.proveedor or "none").lower()
-    modelo = os.environ.get("VIGIA_LLM_MODEL") or cfg.genai.modelo
+    proveedor, modelo = proveedor_y_modelo(cfg)
     temperatura = float(cfg.genai.temperatura)
-    if proveedor == "none" or not modelo:
+    if proveedor == "none":
+        return None
+    if proveedor == "azure":
+        endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT", "").strip()
+        clave = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
+        version = (os.environ.get("AZURE_OPENAI_API_VERSION") or cfg.genai.get("azure_api_version")
+                   or "2024-10-21")
+        faltan = [n for n, v in (("AZURE_OPENAI_ENDPOINT", endpoint), ("AZURE_OPENAI_API_KEY", clave),
+                                 ("AZURE_OPENAI_DEPLOYMENT", modelo)) if not v]
+        if faltan:
+            print(f"[vigia] Azure OpenAI sin configurar (faltan {', '.join(faltan)}): se usan las plantillas.",
+                  file=sys.stderr)
+            return None
+        from openai import AzureOpenAI
+        cliente = AzureOpenAI(azure_endpoint=endpoint, api_key=clave, api_version=version)
+        return _chat_openai(cliente, modelo, temperatura)
+    if not modelo:
         return None
     if proveedor == "anthropic":
         import anthropic
@@ -72,13 +127,7 @@ def crear_llm(cfg: Cfg) -> LLM | None:
     if proveedor == "openai":
         from openai import OpenAI
         cliente = OpenAI()                                   # usa OPENAI_API_KEY y, si existe, OPENAI_BASE_URL
-
-        def llamar(sistema: str, usuario: str) -> str:
-            r = cliente.chat.completions.create(model=modelo, temperature=temperatura, max_tokens=700,
-                                                messages=[{"role": "system", "content": sistema},
-                                                          {"role": "user", "content": usuario}])
-            return r.choices[0].message.content or ""
-        return llamar
+        return _chat_openai(cliente, modelo, temperatura)
     raise ValueError(f"Proveedor de IA no soportado: {proveedor}")
 
 
