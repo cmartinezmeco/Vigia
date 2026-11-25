@@ -17,7 +17,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| Marcar los días con explicación y los días compartidos | djfuga | #29 · `feat/dias-explicados` |
+| Detección por día en un solo detector (reto.py con io.py y explicados.py) | djfuga | #31 · `feat/deteccion-diaria` |
 
 ## Decisiones
 - 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
