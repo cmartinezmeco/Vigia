@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-25: calculamos el patrón diario de ventas y tickets y lo usamos para aplicar los mínimos y detectar días compartidos (#30 y #29).
 - 2026-11-25: aislamos las salidas reales en `outputs/rbe/` y añadimos una comprobación de archivos preparados para commit (#28).
 - 2026-11-25: front separado por vistas en `web/js` y `web/css`; el orden está en `montaje.py` y la guía de qué fichero tocar, en `docs/FRONT.md`.
 - 2026-11-25: quitamos la barra vertical del pulso por país al ampliar celdas y suavizamos los cambios de mano del batido.

@@ -15,8 +15,9 @@ explicación). Las reglas, por orden:
    El enunciado los trata como neutros: ni suman ni restan.
 8. Canal muy pequeño: menos de 150 € o 25 tickets esperados ese día.
 
-Los mínimos y los días compartidos necesitan saber cuánto se esperaba vender. Si no se pasa el patrón esperado,
-se usa una referencia sencilla y causal: la mediana del mismo día de la semana en las 4 semanas anteriores.
+El perfil diario usa el patrón esperado de ventas y tickets. Los días compartidos se contrastan con las
+ventas esperadas antes de descontar el movimiento de los comparables. Las llamadas sin un patrón pueden
+usar la mediana del mismo día de la semana en las 4 semanas anteriores.
 
     python -m vigia.explicados -c config/rbe.yaml      # recuento por motivo (en local: son datos reales)
 """
@@ -24,12 +25,16 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
 from .config import Cfg, cargar_config
 from .io import TOTAL, Panel, cargar_datos, construir_panel
+
+if TYPE_CHECKING:
+    from .baseline import Ajuste
 
 # Códigos de exclusión, por prioridad: si un día cumple varias reglas, el motivo es el de la primera
 EVALUABLE, SIN_FILA, FUERA_PERIODO, CALENDARIO, APERTURA, CIERRE, REFORMA, COMPARTIDO, PEQUENO = range(9)
@@ -134,6 +139,11 @@ def _calendario(panel: Panel, p: dict) -> tuple[np.ndarray, np.ndarray]:
     return texto != "", texto
 
 
+def mascara_calendario(panel: Panel, cfg: Cfg) -> np.ndarray:
+    """Días explicados por el calendario de la provincia o por una fecha fija del reto."""
+    return _calendario(panel, _params(cfg))[0]
+
+
 def _compartidos(panel: Panel, dev: np.ndarray, p: dict) -> tuple[np.ndarray, np.ndarray]:
     """Días en que una parte grande de los restaurantes de la comunidad o de España se desvía en el mismo sentido."""
     T, S = dev.shape
@@ -167,7 +177,8 @@ def _compartidos(panel: Panel, dev: np.ndarray, p: dict) -> tuple[np.ndarray, np
 
 
 def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | None = None,
-           esperado_tickets: np.ndarray | None = None) -> Explicados:
+           esperado_tickets: np.ndarray | None = None, *,
+           esperado_ventas_compartido: np.ndarray | None = None) -> Explicados:
     """Aplica las reglas del enunciado sobre qué no es una anomalía a todas las series del panel."""
     p = _params(cfg)
     T, S = panel.V.shape
@@ -220,8 +231,9 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
     # Lo esperado: el patrón que se pase o, si no, la referencia sencilla
     ev = esperado_ventas if esperado_ventas is not None else referencia_simple(panel.V)
     ek = esperado_tickets if esperado_tickets is not None else referencia_simple(panel.K)
+    ev_compartido = ev if esperado_ventas_compartido is None else esperado_ventas_compartido
     with np.errstate(all="ignore"):
-        dev = np.where(ev > 0, panel.V / ev - 1, np.nan)
+        dev = np.where(ev_compartido > 0, panel.V / ev_compartido - 1, np.nan)
     reglas["compartido"], txt_comp = _compartidos(panel, dev, p)
     with np.errstate(invalid="ignore"):
         reglas["pequeno"] = (ev < p["min_ventas_esperadas"]) | (ek < p["min_tickets_esperados"])
@@ -247,6 +259,13 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
         motivo[m] = t[m] if isinstance(t, np.ndarray) else t
     return Explicados(evaluable=codigo == EVALUABLE, codigo=codigo, motivo=motivo,
                       compartido=reglas["compartido"] & hay_fila, reglas=reglas, cierres_largos=cierres)
+
+
+def marcar_con_patron(panel: Panel, cfg: Cfg, ventas: Ajuste, tickets: Ajuste) -> Explicados:
+    """Aplica las exclusiones usando ambos ajustes del patrón diario."""
+    ventas_sin_comparables = ventas.esp_rapido * np.exp(-ventas.m_rapido)
+    return marcar(panel, cfg, ventas.esp_rapido, tickets.esp_rapido,
+                  esperado_ventas_compartido=ventas_sin_comparables)
 
 
 def tabla(panel: Panel, ex: Explicados, solo_entrega: bool = True) -> pd.DataFrame:
@@ -282,7 +301,14 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     cfg = cargar_config(a.config)
     panel = construir_panel(cargar_datos(cfg))
-    ex = marcar(panel, cfg)
+    if cfg.baseline.get("diario", False):
+        from .baseline import ajustar_metrica
+
+        ventas = ajustar_metrica(panel.V, panel, cfg)
+        tickets = ajustar_metrica(panel.K, panel, cfg)
+        ex = marcar_con_patron(panel, cfg, ventas, tickets)
+    else:
+        ex = marcar(panel, cfg)
     r = recuento(panel, ex)
     print(r.to_string(index=False))
     c = ex.cierres_largos
