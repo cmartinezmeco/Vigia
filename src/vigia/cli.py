@@ -2,6 +2,7 @@
 
   vigia detectar     detecta las anomalías diarias del reto en los datos reales (data/rbe) y escribe en outputs/
                      anomalias.csv (la entrega), alertas_web.csv, importancia_variables.csv y la aplicación web
+  vigia evaluar      mide la calidad del detector sin etiquetas (anomalías inyectadas, error de previsión, sospechosos)
   vigia servir       arranca la aplicación web con lo ya calculado (con copilot de IA si hay clave configurada)
   vigia preguntar    pregunta en lenguaje natural sobre las alertas (copilot)
 """
@@ -31,6 +32,9 @@ def main(argv: list[str] | None = None) -> int:
     dt.add_argument("--sin-modelo", action="store_true", help="solo la referencia estadística, sin XGBoost (más rápido)")
     dt.add_argument("--umbral", type=float, default=5.0, help="desviación mínima en unidades de variabilidad propia")
     sub.add_parser("ejecutar", help="Alias de detectar (con XGBoost y opciones por defecto)")
+    ev = sub.add_parser("evaluar", help="Mide la calidad del detector sin etiquetas")
+    ev.add_argument("--sin-modelo", action="store_true", help="solo el método estadístico (rápido)")
+    ev.add_argument("--umbral", type=float, default=5.0)
     q = sub.add_parser("preguntar", help="Pregunta sobre las alertas")
     q.add_argument("pregunta")
     sv = sub.add_parser("servir", help="Arranca la aplicación web")
@@ -48,6 +52,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "ejecutar":
         from . import reto
         reto.ejecutar(RAIZ / "data" / "rbe", RAIZ / "outputs", cfg=cfg)
+        return 0
+    if a.cmd == "evaluar":
+        from . import evaluar
+        evaluar.evaluar(RAIZ / "data" / "rbe", RAIZ / "outputs", usar_modelo=not a.sin_modelo, umbral_z=a.umbral)
         return 0
     if a.cmd == "preguntar":
         from . import genai, reto_web
