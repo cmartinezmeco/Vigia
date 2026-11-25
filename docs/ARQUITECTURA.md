@@ -1,6 +1,55 @@
 # Arquitectura
 
-## Flujo
+## Mapa de la solución
+
+### Qué se ofrece
+
+| Para quién | Qué recibe |
+|---|---|
+| El jurado y los sistemas de RBE | `anomalias.csv`: una fila por restaurante, canal y día, con la caída o subida y su puntuación |
+| Operaciones y BI | Tabla de alertas con impacto en euros, urgencia, explicación breve y recomendación de revisión, del día y del histórico |
+| Responsables de zona y dirección | Aplicación web: «Hoy» como centro de mando, histórico, detalle de cada alerta y la red por marca y región |
+| Cualquiera que pregunte | Asistente que consulta los datos con herramientas propias y responde en lenguaje de negocio |
+
+Vigía trabaja como si fuera cada mañana: para el día analizado solo usa lo anterior y nunca mira el futuro.
+
+### Arquitectura destino
+
+```mermaid
+flowchart LR
+    D["Datos de RBE<br/>ventas · restaurantes · calendario"] --> M["Motor diario (Python)<br/>lo esperado → detectar → priorizar → explicar"]
+    M --> CSV["anomalias.csv<br/>tabla de alertas"]
+    M --> API["API<br/>estado · día · histórico · serie · restaurante"]
+    API --> WEB["App web<br/>Hoy · Histórico · Detalle · La red"]
+    WEB <--> CHAT["Asistente<br/>herramientas de datos"]
+    CHAT <--> IA["Azure OpenAI<br/>entiende y redacta"]
+    CHAT --> CTRL["Control de cifras<br/>contra lo que dio el motor"]
+    WEB --> FB["Valoraciones<br/>útil o no, qué se hizo"]
+    FB --> M
+```
+
+- **Dónde corre:** en local para el reto; en producción, un servidor pequeño o un trabajo diario en Databricks
+  dentro de la suscripción de RBE.
+- **Qué sale hacia la IA:** solo la pregunta y las fichas o resultados de herramientas que hacen falta, nunca la
+  tabla de ventas.
+- **Quién hace qué:** la IA entiende la pregunta y redacta; las reglas y la estadística calculan, detectan, ordenan
+  y comprueban cifras; una persona decide si la alerta es real y qué hacer. Detalle, gobierno del dato, costes y
+  plan de adopción en [`PRODUCCION_Y_COSTES.md`](PRODUCCION_Y_COSTES.md).
+
+### Siguientes pasos
+
+1. **Piloto con 20 locales**, cuatro semanas en sombra y ocho con acción, midiendo la precisión con las valoraciones.
+2. **Ejecución diaria automática** en la suscripción de RBE, con alertas y registros guardados y permisos por papel.
+3. **Medir los tokens reales** del asistente y sustituir los supuestos de coste.
+4. **Ampliar a 541 y a 1.300 restaurantes:** calendario por provincia y país, canales de cada marca y una
+   calibración por marca.
+5. **Más adelante y fuera del reto:** avisos en Teams o Power BI y contexto externo como la meteorología.
+
+## Cómo está hecho hoy
+
+El resto del documento describe el código actual de `main`.
+
+### Flujo
 
 ```mermaid
 flowchart TD
@@ -19,7 +68,7 @@ flowchart TD
     G --> A
 ```
 
-## Principios
+### Principios
 
 1. **El esperado primero.** Toda la inteligencia está en calcular bien lo habitual; el detector es una comparación.
 2. **Causal.** Para el día *t* solo se usa el pasado. Sirve igual para backtesting que para ejecutar cada mañana.
@@ -28,7 +77,7 @@ flowchart TD
 5. **La IA no calcula.** Redacta sobre hechos cerrados y pasa un control de cifras.
 6. **Configuración fuera del código.** Umbrales y pesos en `config/default.yaml`; un YAML adicional solo con lo que cambia.
 
-## Modelo de datos
+### Modelo de datos
 
 Esquema canónico (el único que conoce el código; el mapeo desde el dataset real está en `datos.columnas`):
 
@@ -42,7 +91,7 @@ Esquema canónico (el único que conoce el código; el mapeo desde el dataset re
 En memoria, `Panel` guarda matrices fechas × series (una serie = restaurante × canal, más el total del restaurante).
 Trabajar con matrices hace que todo el cálculo del esperado sea vectorial: 209 series y 728 días se ajustan en pocos segundos.
 
-## Tabla de alertas (salida)
+### Tabla de alertas (salida)
 
 `alerta_id, prioridad, score, restaurante_id, restaurante, marca, pais, provincia, zona, canal, metrica, tipo_alerta,
 tipo_negocio, direccion, fecha_inicio, fecha_fin, fecha_deteccion, dias, estado, real_eur, esperado_eur,
@@ -53,7 +102,7 @@ canales_afectados, agrupada_en, titulo, explicacion, recomendacion`
 Cubre lo que pide el enunciado: restaurante, fecha o tramo, canal, métrica, tipo de alerta, puntuación, impacto
 estimado, explicación breve y recomendación de revisión.
 
-## Módulos
+### Módulos
 
 | Módulo | Responsabilidad | Entradas → salidas |
 |---|---|---|
@@ -70,7 +119,7 @@ estimado, explicación breve y recomendación de revisión.
 | `web.py`, `web/` | Aplicación web: datos para la interfaz, ensamblado en un HTML y servidor con la API del copilot | `Resultado` → HTML, HTTP |
 | `pipeline.py`, `cli.py` | Orquestación y comandos | configuración → salidas |
 
-## Decisiones y alternativas descartadas
+### Decisiones y alternativas descartadas
 
 | Decisión | Alternativa | Por qué |
 |---|---|---|
