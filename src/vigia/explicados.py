@@ -178,8 +178,11 @@ def _compartidos(panel: Panel, dev: np.ndarray, p: dict) -> tuple[np.ndarray, np
 
 def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | None = None,
            esperado_tickets: np.ndarray | None = None, *,
-           esperado_ventas_compartido: np.ndarray | None = None) -> Explicados:
-    """Aplica las reglas del enunciado sobre qué no es una anomalía a todas las series del panel."""
+           esperado_ventas_compartido: np.ndarray | None = None, con_esperado: bool = True) -> Explicados:
+    """Aplica las reglas del enunciado sobre qué no es una anomalía a todas las series del panel.
+
+    Con `con_esperado=False` solo aplica las reglas que no dependen de lo esperado (sin fila, periodo, calendario,
+    apertura, cierre y reforma): el canal pequeño y los días compartidos quedan a cargo de quien llama."""
     p = _params(cfg)
     T, S = panel.V.shape
     fechas, series = panel.fechas, panel.series
@@ -228,15 +231,20 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
         txt_ref[np.ix_(filas, cols)] = f"Junto a un cierre del restaurante de {c.dias} días (posible reforma)"
     reglas["reforma"] = reforma
 
-    # Lo esperado: el patrón que se pase o, si no, la referencia sencilla
-    ev = esperado_ventas if esperado_ventas is not None else referencia_simple(panel.V)
-    ek = esperado_tickets if esperado_tickets is not None else referencia_simple(panel.K)
-    ev_compartido = ev if esperado_ventas_compartido is None else esperado_ventas_compartido
-    with np.errstate(all="ignore"):
-        dev = np.where(ev_compartido > 0, panel.V / ev_compartido - 1, np.nan)
-    reglas["compartido"], txt_comp = _compartidos(panel, dev, p)
-    with np.errstate(invalid="ignore"):
-        reglas["pequeno"] = (ev < p["min_ventas_esperadas"]) | (ek < p["min_tickets_esperados"])
+    if con_esperado:
+        # Lo esperado: el patrón que se pase o, si no, la referencia sencilla
+        ev = esperado_ventas if esperado_ventas is not None else referencia_simple(panel.V)
+        ek = esperado_tickets if esperado_tickets is not None else referencia_simple(panel.K)
+        ev_compartido = ev if esperado_ventas_compartido is None else esperado_ventas_compartido
+        with np.errstate(all="ignore"):
+            dev = np.where(ev_compartido > 0, panel.V / ev_compartido - 1, np.nan)
+        reglas["compartido"], txt_comp = _compartidos(panel, dev, p)
+        with np.errstate(invalid="ignore"):
+            reglas["pequeno"] = (ev < p["min_ventas_esperadas"]) | (ek < p["min_tickets_esperados"])
+    else:
+        # Quien llama calcula lo esperado, el canal pequeño y los días compartidos por su cuenta (el detector)
+        reglas["compartido"] = reglas["pequeno"] = np.zeros((T, S), dtype=bool)
+        txt_comp = ""
     reglas["sin_fila"] = ~hay_fila
 
     textos = {
