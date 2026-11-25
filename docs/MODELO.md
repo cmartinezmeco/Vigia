@@ -135,6 +135,6 @@ vigia servir     # abre la web con lo ya calculado
 | `cumple_definicion` | si el día también cumple la regla |
 | `explicacion` | frase para negocio |
 
-**Cambiar un umbral**: está al inicio de `reto.py` (`UMBRAL_Z`, `BANDA_LOG`, `NEUTRO_*`). Después, ejecutar `vigia detectar` y `vigia evaluar`.
+**Cambiar un umbral**: está en el bloque `reto` de `config/rbe.yaml`. Después, ejecutar `vigia detectar` y `vigia evaluar`.
 
 **Siguiente paso natural**: si RBE marca alertas como "sí era" o "falsa alarma", el modelo se reentrena con esas etiquetas reales y va más allá de la regla.
