@@ -13,7 +13,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| Cargar los datos de RBE con su calendario por provincia | djfuga | #26 · `feat/datos-rbe` |
+| Marcar los días con explicación y los días compartidos | djfuga | #29 · `feat/dias-explicados` |
 
 ## Decisiones
 - 2026-11-18: desarrollo en GitHub; el viernes 27 se sube el código al GitLab de la plataforma.
