@@ -12,11 +12,16 @@ antes y de después: es lo que hace la referencia por vecinos y la validación c
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
+
+from . import explicados as _explicados
+from .config import RAIZ, cargar_config
+from .io import Panel, cargar_datos, construir_panel
 
 CANALES = ("sala", "domicilio", "autoking")
 FECHAS_FIJAS = {(12, 24), (12, 25), (12, 31), (1, 1), (1, 5), (1, 6)}
@@ -31,6 +36,9 @@ class Datos:
     K: np.ndarray                 # tickets (T, S)
     cal: dict                     # nombre -> (T, S) con el calendario de la provincia de cada serie
     restaurantes: pd.DataFrame
+    panel: Panel | None = None    # panel común de io.py (todas las series, TOTAL incluida)
+    cols: np.ndarray | None = None  # columnas del panel que son estas series (las entregables)
+    cfg: Any = None               # configuración de la carga y de los días explicados
 
     @property
     def T(self) -> int:
@@ -41,61 +49,55 @@ class Datos:
         return len(self.series)
 
 
-def cargar(directorio: str | Path) -> Datos:
-    d = Path(directorio)
-    ventas = pd.read_csv(d / "ventas_diarias.csv", parse_dates=["fecha"])
-    rest = pd.read_csv(d / "restaurantes.csv", keep_default_na=False, na_values=[""])
-    cal = pd.read_csv(d / "calendario.csv", parse_dates=["fecha"], keep_default_na=False)
-    for c in ("primera_venta", "ultima_venta"):
-        rest[c] = pd.to_datetime(rest[c])
+def config_datos(directorio: str | Path, cfg: Any = None) -> Any:
+    """Configuración de los datos del reto: config/rbe.yaml (carga, calendario por provincia, periodo y reglas de
+    días explicados) apuntando a `directorio`. `cfg` se acepta por compatibilidad y no cambia la carga."""
+    return cargar_config(RAIZ / "config" / "rbe.yaml", datos={"dir": str(Path(directorio).resolve())})
 
-    fechas = pd.date_range(ventas.fecha.min(), ventas.fecha.max(), freq="D")
-    ventas["serie_id"] = ventas.restaurante_id + "|" + ventas.canal
-    V = ventas.pivot(index="fecha", columns="serie_id", values="ventas").reindex(fechas)
-    K = ventas.pivot(index="fecha", columns="serie_id", values="tickets").reindex(fechas)
-    sid = V.columns
-    series = pd.DataFrame({"serie_id": sid, "restaurante_id": [s.split("|")[0] for s in sid],
-                           "canal": [s.split("|")[1] for s in sid]})
-    series = series.merge(rest, on="restaurante_id", how="left")
 
-    # Calendario de la provincia de cada serie. Sin provincia: festivos nacionales y fechas especiales (comunes).
-    T = len(fechas)
-    cal = cal.set_index(["fecha", "provincia"])
-    nac = (cal.reset_index().assign(nac=lambda x: (x.tipo_festivo == "national_holidays"))
-           .groupby("fecha").nac.mean().reindex(fechas).fillna(0).values >= 0.5)
-    especial_comun = (cal.reset_index().assign(e=lambda x: x.fecha_especial != "")
-                      .groupby("fecha").e.max().reindex(fechas).fillna(False).values)
-    campos = {"festivo": lambda x: (x.tipo_festivo != "").astype(int),
-              "festivo_nacional": lambda x: (x.tipo_festivo == "national_holidays").astype(int),
-              "festivo_regional": lambda x: (x.tipo_festivo == "regional_holidays").astype(int),
-              "festivo_local": lambda x: (x.tipo_festivo == "local_holidays").astype(int),
-              "vispera_festivo": lambda x: x.vispera_festivo.astype(int),
-              "post_festivo": lambda x: x.post_festivo.astype(int),
-              "puente": lambda x: x.puente.astype(int),
-              "fecha_especial": lambda x: (x.fecha_especial != "").astype(int),
-              "navidad": lambda x: x.navidad.astype(int),
-              "semana_santa": lambda x: x.semana_santa.astype(int),
-              "laborable": lambda x: x.laborable.astype(int),
-              "finde_largo": lambda x: (x.fin_de_semana_largo != "").astype(int),
-              "periodo_especial": lambda x: x.periodo_especial.astype(int)}
-    por_prov = {}
-    calr = cal.reset_index()
-    for k, f in campos.items():
-        calr[k] = f(calr)
-    piv = {k: calr.pivot(index="fecha", columns="provincia", values=k).reindex(fechas) for k in campos}
-    out = {k: np.zeros((T, len(series)), dtype=np.int8) for k in campos}
-    for j, prov in enumerate(series.provincia.values):
-        if isinstance(prov, str) and prov in piv["festivo"].columns:
-            for k in campos:
-                out[k][:, j] = piv[k][prov].fillna(0).values
-        else:
-            out["festivo"][:, j] = nac
-            out["festivo_nacional"][:, j] = nac
-            out["fecha_especial"][:, j] = especial_comun
-            out["laborable"][:, j] = (~nac) & (fechas.dayofweek.values < 5)
-    del por_prov
-    return Datos(fechas=fechas, series=series, V=V.values.astype(float), K=K.values.astype(float), cal=out,
-                 restaurantes=rest)
+def _numero(M: np.ndarray) -> np.ndarray:
+    return pd.to_numeric(pd.Series(np.asarray(M, dtype=object).ravel()), errors="coerce").fillna(0) \
+        .to_numpy().reshape(M.shape).astype(np.int8)
+
+
+def _texto(M: np.ndarray) -> np.ndarray:
+    A = np.asarray(M, dtype=object)
+    return np.where(pd.isna(A), "", A).astype(str)
+
+
+def cargar(directorio: str | Path, cfg: Any = None) -> Datos:
+    """Carga los datos del reto con la carga común (io.py, config/rbe.yaml): calendario por fecha y provincia,
+    días sin fila vacíos (nunca a cero) y calendario nacional de respaldo para los locales sin maestro. Solo se
+    quedan las series que admite la entrega (sala, domicilio y autoking): la serie TOTAL es interna."""
+    cfg_d = config_datos(directorio, cfg)
+    datos = cargar_datos(cfg_d)
+    panel = construir_panel(datos)
+    cols = np.flatnonzero(panel.series.entrega.to_numpy())
+
+    # Series y maestro con los nombres que usa el detector (provincia y comunidad vacías si no hay maestro)
+    series = panel.series.iloc[cols].reset_index(drop=True).copy()
+    series["comunidad_autonoma"] = series["zona"]
+    series["primera_venta"], series["ultima_venta"] = series["fecha_apertura"], series["fecha_cierre"]
+    for c in ("provincia", "comunidad_autonoma"):
+        series[c] = series[c].where(series[c] != "N/D")
+    rest = datos["restaurantes"].copy()
+    rest["comunidad_autonoma"] = rest["zona"].where(rest["zona"] != "N/D")
+    rest["provincia"] = rest["provincia"].where(rest["provincia"] != "N/D")
+    rest["primera_venta"], rest["ultima_venta"] = rest["fecha_apertura"], rest["fecha_cierre"]
+
+    # Calendario de la provincia de cada serie, en indicadores 0/1 (respaldo nacional ya resuelto por io.py)
+    C = {k: v[:, cols] for k, v in panel.calendario.items()}
+    tf, fe = _texto(C["tipo_festivo"]), _texto(C["fecha_especial"])
+    out = {"festivo": (tf != "").astype(np.int8),
+           "festivo_nacional": (tf == "national_holidays").astype(np.int8),
+           "festivo_regional": (tf == "regional_holidays").astype(np.int8),
+           "festivo_local": (tf == "local_holidays").astype(np.int8),
+           "fecha_especial": (fe != "").astype(np.int8),
+           "finde_largo": (_texto(C["fin_de_semana_largo"]) != "").astype(np.int8)}
+    for k in ("vispera_festivo", "post_festivo", "puente", "navidad", "semana_santa", "laborable", "periodo_especial"):
+        out[k] = _numero(C[k])
+    return Datos(fechas=panel.fechas, series=series, V=panel.V[:, cols], K=panel.K[:, cols], cal=out,
+                 restaurantes=rest, panel=panel, cols=cols, cfg=cfg_d)
 
 
 # ------------------------------------------------------------------ días explicados (no pueden ser anomalía)
@@ -117,11 +119,8 @@ def _antes(mask_fin: np.ndarray, dias: int) -> np.ndarray:
 
 def dias_explicados(D: Datos, cfg_excl: dict | None = None) -> dict:
     """Máscaras (T, S) de días que el reto considera explicados. Devuelve cada motivo por separado."""
-    c = {"semanas_apertura": 8, "semanas_cierre": 4, "cierre_min_dias": 7, "margen_cierre": 7}
-    c.update(cfg_excl or {})
     fechas = D.fechas
-    T, S = D.T, D.S
-    hay = ~np.isnan(D.V)
+    S = D.S
     m = {}
     m["festivo"] = D.cal["festivo"].astype(bool)
     m["vispera_festivo"] = D.cal["vispera_festivo"].astype(bool)
@@ -129,49 +128,17 @@ def dias_explicados(D: Datos, cfg_excl: dict | None = None) -> dict:
     fija = np.array([(f.month, f.day) in FECHAS_FIJAS for f in fechas])
     m["fecha_fija"] = np.repeat(fija[:, None], S, axis=1)
 
-    # Aperturas y cierres: del restaurante (primera/última venta) y del canal (primera/última fila del canal)
-    ap = np.zeros((T, S), bool)
-    ci = np.zeros((T, S), bool)
-    idx = {f: i for i, f in enumerate(fechas)}
-    primer_canal = np.argmax(hay, axis=0)
-    ultimo_canal = T - 1 - np.argmax(hay[::-1], axis=0)
-    for j in range(S):
-        if not hay[:, j].any():
-            continue
-        p = D.series.primera_venta.iloc[j]
-        u = D.series.ultima_venta.iloc[j]
-        ini = [primer_canal[j]] + ([idx[p]] if pd.notna(p) and p in idx else [])
-        fin = [ultimo_canal[j]] + ([idx[u]] if pd.notna(u) and u in idx else [])
-        for t in ini:
-            if t > 0 or (pd.notna(p) and p > fechas[0]):        # si la serie empieza el primer día, no es alta
-                ap[t:min(T, t + 7 * c["semanas_apertura"]), j] = True
-        for t in fin:
-            if t < T - 1:                                       # si llega al último día, no hay cierre
-                ci[max(0, t - 7 * c["semanas_cierre"] + 1):t + 1, j] = True
-    m["apertura"] = ap
-    m["cierre"] = ci
-
-    # Cierres temporales del restaurante (sin ninguna fila en ningún canal) de >= 7 días: ±7 días alrededor
-    rest_ids = D.series.restaurante_id.values
-    reforma = np.zeros((T, S), bool)
-    for r in np.unique(rest_ids):
-        cols = np.where(rest_ids == r)[0]
-        activo = hay[:, cols].any(axis=1)
-        if not activo.any():
-            continue
-        a, b = np.argmax(activo), T - 1 - np.argmax(activo[::-1])
-        t = a
-        while t <= b:
-            if not activo[t]:
-                s0 = t
-                while t <= b and not activo[t]:
-                    t += 1
-                if t - s0 >= c["cierre_min_dias"]:
-                    lo, hi = max(0, s0 - c["margen_cierre"]), min(T, t + c["margen_cierre"])
-                    for j in cols:
-                        reforma[lo:hi, j] = True
-            t += 1
-    m["reforma"] = reforma
+    # Aperturas, altas, cierres, bajas y cierres largos (reformas): las mismas reglas que explicados.py
+    cfg = D.cfg if D.cfg is not None else cargar_config(RAIZ / "config" / "rbe.yaml")
+    nombres = {"semanas_apertura": "semanas_apertura", "semanas_cierre": "semanas_cierre",
+               "cierre_min_dias": "cierre_largo_dias", "margen_cierre": "margen_cierre_dias"}
+    cambios = {nombres[k]: v for k, v in (cfg_excl or {}).items() if k in nombres}
+    if cambios:
+        cfg = cargar_config(RAIZ / "config" / "rbe.yaml", datos=dict(cfg["datos"]),
+                            explicados={**dict(cfg.get("explicados") or {}), **cambios})
+    ex = _explicados.marcar(D.panel, cfg, con_esperado=False)
+    for k in ("apertura", "cierre", "reforma"):
+        m[k] = ex.reglas[k][:, D.cols]
     return m
 
 
@@ -223,6 +190,7 @@ class Resultado:
     motivos: dict
     mercado_v: np.ndarray         # desviación común del día (mismo canal) ya descontada
     mercado_k: np.ndarray
+    avisos_red: pd.DataFrame = field(default_factory=pd.DataFrame)   # días compartidos: aviso de red
 
 
 def referencia(D: Datos, semanas: int = 6, escala_min: float = 0.06, esperado_log: dict | None = None,
@@ -402,6 +370,7 @@ def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,
     lim = np.maximum(frac_comunidad * tam.reindex(pc.index.get_level_values(1)).values, min_comunidad)
     for (t, c) in pc.index[pc.values >= lim]:
         neutro_com.setdefault(c, []).append(t)
+    res.avisos_red = _avisos_red(res, cand, neutro, neutro_com, rest, com, cv, ck)
     cand[neutro] = False
     for c, ts in neutro_com.items():
         cand[np.ix_(np.array(ts), com == c)] = False
@@ -424,6 +393,63 @@ def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,
         "z_ventas": np.round(res.zv[t, j], 2), "z_tickets": np.round(res.zk[t, j], 2),
     })
     return df.sort_values("score", ascending=False).reset_index(drop=True)
+
+
+def _avisos_red(res: Resultado, cand: np.ndarray, neutro: np.ndarray, neutro_com: dict, rest: np.ndarray,
+                com: np.ndarray, cv: np.ndarray, ck: np.ndarray) -> pd.DataFrame:
+    """Un día compartido no es una alerta de cada local: es un aviso de red (España o una comunidad)."""
+    D = res.D
+    z = np.where(np.abs(np.nan_to_num(res.zk)) > np.abs(np.nan_to_num(res.zv)), res.zk, res.zv)
+    filas = []
+
+    def una(t: int, ambito: str, cols: np.ndarray):
+        sel = cand[t, cols]
+        if not sel.any():
+            return
+        zz = z[t, cols][sel]
+        caen = int((zz < 0).sum())
+        n_loc = len(np.unique(rest[cols][sel]))
+        total = len(np.unique(rest[cols]))
+        sentido = "caen" if caen >= len(zz) - caen else "suben"
+        filas.append({"fecha": D.fechas[t].strftime("%Y-%m-%d"), "ambito": ambito, "sentido": sentido,
+                      "locales": n_loc, "locales_ambito": total,
+                      "aviso": f"Día compartido: {n_loc} de {total} restaurantes de {ambito} {sentido} a la vez. "
+                               "Es un evento general, no una alerta de cada local."})
+
+    todos = np.arange(D.S)
+    for t in np.flatnonzero(neutro):
+        una(int(t), "España", todos)
+    for c, ts in neutro_com.items():
+        cols = np.flatnonzero(com == c)
+        nombre = str(c).replace("-", " ").title()
+        for t in ts:
+            if not neutro[t]:
+                una(int(t), nombre, cols)
+    return pd.DataFrame(filas, columns=["fecha", "ambito", "sentido", "locales", "locales_ambito", "aviso"]) \
+        .sort_values(["fecha", "ambito"]).reset_index(drop=True)
+
+
+def contexto_previo(res: Resultado, df: pd.DataFrame, dias: int = 14, umbral: float = 0.10,
+                    minimo: int = 5) -> pd.DataFrame:
+    """Añade a cada alerta si la serie «ya venía bajando o subiendo» en los `dias` anteriores: la mediana de su
+    desviación frente a lo esperado en los días normales previos. Así un nivel nuevo no se confunde con un día raro."""
+    D = res.D
+    if df.empty:
+        return df.assign(tendencia_previa_pct=pd.Series(dtype=float), contexto=pd.Series(dtype=str))
+    normal = ~np.isnan(D.V) & ~res.explicado
+    with np.errstate(all="ignore"):
+        L = np.where(normal, np.log(D.V / res.esperado_v), np.nan)
+    previa = pd.DataFrame(L).rolling(dias, min_periods=minimo).median().shift(1).to_numpy()
+    pos_t = {f: i for i, f in enumerate(D.fechas.strftime("%Y-%m-%d"))}
+    pos_j = {(r, c): j for j, (r, c) in enumerate(zip(D.series.restaurante_id, D.series.canal))}
+    t = df.fecha.map(pos_t).to_numpy()
+    j = np.array([pos_j[(r, c)] for r, c in zip(df.restaurante_id, df.canal)])
+    pct = np.round(np.expm1(previa[t, j]) * 100, 1)
+    ctx = np.where(pct <= -umbral * 100, "Ya venía bajando: " + np.abs(pct).astype(str) + " % por debajo de lo "
+                   f"esperado en los {dias} días anteriores",
+                   np.where(pct >= umbral * 100, "Ya venía subiendo: " + pct.astype(str) + " % por encima de lo "
+                            f"esperado en los {dias} días anteriores", ""))
+    return df.assign(tendencia_previa_pct=pct, contexto=ctx)
 
 
 def explicar(df: pd.DataFrame) -> pd.Series:
@@ -480,7 +506,8 @@ def inyectar(D: Datos, n: int = 3000, semilla: int = 0, excluir: np.ndarray | No
                 V[tt, j] *= f
                 K[tt, j] = max(1, round(K[tt, j] * (f ** 0.8)))
             etiquetas.append((tt, j, tipo))
-    D2 = Datos(fechas=D.fechas, series=D.series, V=V, K=K, cal=D.cal, restaurantes=D.restaurantes)
+    D2 = Datos(fechas=D.fechas, series=D.series, V=V, K=K, cal=D.cal, restaurantes=D.restaurantes,
+               panel=D.panel, cols=D.cols, cfg=D.cfg)
     etiq = pd.DataFrame(etiquetas, columns=["t", "j", "tipo"]).drop_duplicates(["t", "j"])
     return D2, etiq
 
@@ -514,7 +541,7 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
             print(msg, flush=True)
 
     t0 = time.time()
-    D = cargar(directorio)
+    D = cargar(directorio, cfg)
     log(f"Datos: {D.S} series (restaurante·canal) × {D.T} días · {int((~np.isnan(D.V)).sum()):,} días con ventas")
     res = referencia_historica(D)
     a = alertas_historicas(res, umbral_z=umbral_z)
@@ -530,8 +557,21 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
         a["cumple_definicion"] = [tuple(x) in regla for x in a[k].values]
         importancia = clasificador.importancia(det)
         log(f"XGBoost: {len(a):,} alertas ({int(a.cumple_definicion.sum()):,} coinciden con la definición)")
+    # Solo el periodo que evalúa el jurado (julio de 2023 sirve de histórico) y el contexto de cada alerta
+    p_exp = dict(D.cfg.get("explicados") or {}) if D.cfg is not None else {}
+    if len(a):
+        f = pd.to_datetime(a.fecha)
+        if p_exp.get("periodo_inicio"):
+            a = a[f >= pd.Timestamp(p_exp["periodo_inicio"])]
+            f = pd.to_datetime(a.fecha)
+        if p_exp.get("periodo_fin"):
+            a = a[f <= pd.Timestamp(p_exp["periodo_fin"])]
+        a = a.reset_index(drop=True)
+    a = contexto_previo(res, a)
     out = Path(salida)
     ruta = escribir_entrega(a, out / "anomalias.csv")
+    res.avisos_red.to_csv(out / "avisos_red.csv", index=False, encoding="utf-8")
+    log(f"Avisos de red (días compartidos): {len(res.avisos_red):,}")
     if importancia is not None:
         importancia.to_csv(out / "importancia_variables.csv", index=False)
     # Lo que necesita la web: se calcula aquí una vez y `vigia servir` solo lo lee

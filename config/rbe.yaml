@@ -20,7 +20,7 @@ datos:
   # (para cada día, el valor que tiene la mayoría de provincias).
   calendario_por: provincia
   calendario_columnas: [tipo_festivo, vispera_festivo, post_festivo, puente, navidad, semana_santa,
-                        fecha_especial, tipo_dia, periodo_especial]
+                        fecha_especial, tipo_dia, periodo_especial, laborable, fin_de_semana_largo]
   # Indicadores que usa el cálculo de lo esperado. tipo_dia no sirve: su «vispera» incluye los viernes y su
   # «festivo», los sábados.
   calendario_flags:
@@ -38,3 +38,8 @@ baseline:
 explicados:
   periodo_inicio: 2023-08-05
   periodo_fin: 2026-09-30
+
+# Con los datos del reto la unidad es el día: se apagan los cambios de nivel y de tendencia, las recuperaciones
+# y el mercado del detector por episodios (el código se conserva)
+deteccion:
+  tipos_activos: [puntual]

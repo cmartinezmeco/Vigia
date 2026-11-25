@@ -192,6 +192,11 @@ def detectar(panel: Panel, aj: Ajuste, cfg: Cfg) -> pd.DataFrame:
                           "rareza": float(np.max(np.abs(zm[t0:t1 + 1]))), "cusum": np.nan, "grupo": g})
 
     ep = pd.DataFrame(filas)
+    # Tipos activos: con los datos del reto solo cuentan los días raros (puntual). Los cambios de nivel y de
+    # tendencia, las recuperaciones y el mercado se apagan en la configuración; el código se conserva.
+    activos = d.get("tipos_activos")
+    if activos and not ep.empty:
+        ep = ep[ep.tipo.isin(list(activos))]
     if ep.empty:
         return ep
     if "grupo" not in ep.columns:
