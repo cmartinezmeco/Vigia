@@ -72,6 +72,23 @@ deteccion:
   usar_isolation_forest: true
   contaminacion_if: 0.01
 
+explicados:
+  # Días que no pueden ser anomalía según el enunciado (src/vigia/explicados.py)
+  periodo_inicio: null            # con datos del reto: 2023-08-05 (config/rbe.yaml)
+  periodo_fin: null
+  fechas_fijas: ["12-24", "12-25", "12-31", "01-01", "01-05", "01-06"]
+  semanas_apertura: 8             # tras la apertura del restaurante o el alta del canal
+  semanas_cierre: 4               # antes del cierre del restaurante o la baja del canal
+  cierre_largo_dias: 7            # un cierre de 7 días o más es una reforma…
+  margen_cierre_dias: 7           # …y se excluyen los 7 días de antes y de después
+  min_ventas_esperadas: 150       # canal muy pequeño ese día
+  min_tickets_esperados: 25
+  # Días compartidos (neutros): al menos esta proporción de los restaurantes de una comunidad o de España se
+  # desvía más de este porcentaje en el mismo sentido. Provisional: se ajusta en la calibración.
+  compartido_desviacion: 0.30
+  compartido_proporcion: 0.50
+  compartido_min_restaurantes: 20
+
 priorizacion:
   impacto_ref_eur: 2500           # impacto con el que la componente económica vale 0,5
   peso_impacto: 0.5
