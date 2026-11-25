@@ -51,7 +51,8 @@ def estilos() -> str:
 def logica() -> str:
     """JavaScript completo: idiomas y, después, cada parte en orden."""
     partes = ["i18n.js", *(f"js/{parte}.js" for parte in JS)]
-    return "\n".join(_leer(p) for p in partes).replace("</script", "<\\/script")
+    mapa = f"const PROV_MAPA = {_leer('provincias.json').strip()};"
+    return "\n".join([mapa, *(_leer(p) for p in partes)]).replace("</script", "<\\/script")
 
 
 def construir_html(datos: dict) -> str:

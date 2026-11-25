@@ -1,21 +1,21 @@
 /* Vista «La red»: matriz por niveles, calendario y rebobinar. */
-/* ---------------------------------------------------------------- matriz por niveles (país → región → local) */
+/* ---------------------------------------------------------------- matriz por niveles (comunidad → provincia → local) */
 function matrizNiveles(host, o = {}) {
-  const abiertos = new Set(o.abiertos || ['ES']);
+  const abiertos = new Set(o.abiertos || []);
   const marcasMes = {}; let prev = ''; D.semA.forEach((a, i) => { const m = mes(a); if (m !== prev) { marcasMes[i] = m; prev = m; } });
   const celdas = (v, nivel) => v.map((x, i) => `<i data-i="${i}" data-v="${x == null ? '' : x.toFixed(1)}" style="background:${tono(x)}"></i>`).join('');
   const fila = (cls, id, nombre, extra, v, m4, ab, plegable, abierto) => `<div class="mn-f ${cls}${abierto ? ' abierto' : ''}" data-id="${id}" ${plegable ? 'role="button" tabindex="0" aria-expanded="' + abierto + '"' : ''}>
       <span class="mn-n">${plegable ? `<span class="mn-flecha">${ic('dcha', 13, 2.4)}</span>` : '<span class="mn-flecha"></span>'}<span class="mn-t">${esc(nombre)}</span><small>${extra}</small></span>
       ${celdas(v)}<span class="mn-p ${(m4 ?? 0) < -3 ? 'baja-tx' : (m4 ?? 0) > 3 ? 'sube-tx' : ''}">${pct(m4, 1)}</span><span class="mn-ab">${ab ? `<b>${ab}</b>` : ''}</span></div>`;
   function pintar() {
-    let h = `<div class="mn-f mn-cab"><span class="mn-n">${o.cab || 'País · región · local'}</span>${D.sem.map((_, i) => `<span>${marcasMes[i] || ''}</span>`).join('')}<span class="mn-p">4 sem.</span><span class="mn-ab" title="Alertas abiertas">${ic('alertas', 12)}</span></div>`;
-    PAISES.forEach(p => {
+    let h = `<div class="mn-f mn-cab"><span class="mn-n">${o.cab || 'Comunidad · provincia · local'}</span>${D.sem.map((_, i) => `<span>${marcasMes[i] || ''}</span>`).join('')}<span class="mn-p">4 sem.</span><span class="mn-ab" title="Alertas abiertas">${ic('alertas', 12)}</span></div>`;
+    COMUNIDADES.forEach(p => {
       h += fila('mn-pais', p.id, p.n, p.k + ' locales', p.v, p.m4, p.ab, true, abiertos.has(p.id));
       if (!abiertos.has(p.id)) return;
       p.regiones.forEach(g => {
         h += fila('mn-reg', g.id, g.n, g.k + ' loc.', g.v, g.m4, g.ab, true, abiertos.has(g.id));
         if (!abiertos.has(g.id)) return;
-        g.locales.map(r => D.mat.find(x => x.id === r.id)).filter(Boolean).sort((a, b) => (a.m4 ?? 0) - (b.m4 ?? 0)).forEach(f => { h += fila('mn-loc', f.id, f.n, MARCA_N[f.m], f.v, f.m4, f.ab, false, false); });
+        g.locales.map(r => MAT.get(r.id)).filter(Boolean).sort((a, b) => (a.m4 ?? 0) - (b.m4 ?? 0)).forEach(f => { h += fila('mn-loc', f.id, f.n, REST.get(f.id).tipTxt || '', f.v, f.m4, f.ab, false, false); });
       });
     });
     host.innerHTML = h;
@@ -81,11 +81,18 @@ function rebobinador(o) {
   const mover = n => { parar(); fijar(Math.max(dMin, Math.min(D.hoy, K.dia + n))); };
   return { fijar, play, parar, velocidad, mover, dMin };
 }
-const porMarca = () => ['BK', 'PLK', 'TH'].map(k => { const rs = D.rest.filter(r => r.m === k); return { k, n: MARCA_N[k], locales: rs.length, v: media(rs.map(r => r.m4)), ab: ABIERTAS.filter(a => a.marca === MARCA_N[k]).length }; });
+/* Los tipos que haya en los datos, con los del reto primero; sin dato de maestro, «Sin clasificar» */
+const porTipologia = () => {
+  const claves = [...Object.keys(TIPOLOGIA), ...new Set(D.rest.map(r => r.tipTxt ? r.tip : null))].filter((k, i, xs) => xs.indexOf(k) === i);
+  return claves.map(k => {
+    const rs = D.rest.filter(r => (r.tipTxt ? r.tip : null) === k), ids = new Set(rs.map(r => r.id));
+    return { n: k == null ? 'Sin clasificar' : TIPOLOGIA[k] || k, locales: rs.length, v: media(rs.map(r => r.m4)), ab: ABIERTAS.filter(a => ids.has(a.restaurante_id)).length };
+  }).filter(x => x.locales);
+};
 
-/* ---------- La red: mapa grande con rebobinar flotante; marcas en círculo */
+/* ---------- La red: mapa grande con rebobinar flotante; tipos de local en círculo */
 function vRed(m) {
-  m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">La red</h1><p class="sub">De lo general a lo concreto: país → región → local. Nada se pierde; solo se pliega.</p></div></header>
+  m.innerHTML = `<header class="cab-vista"><div><h1 class="titulo">La red</h1><p class="sub">De lo general a lo concreto: comunidad → provincia → local. Nada se pierde; solo se pliega.</p></div></header>
     <div class="fila-red">
       <section class="ventana v-mapa grande" aria-label="Mapa de la red"><div class="mapa-lienzo" id="mapa-r"></div>
         <div class="ley-flota arriba"><span class="esc"><small>cae</small><i style="background:${LEYENDA_ESC}"></i><small>sube</small></span><span><i class="pul"></i>alerta abierta</span></div>
@@ -97,11 +104,11 @@ function vRed(m) {
           <span class="rb-fecha"><button type="button" class="fecha num" id="rb-f" aria-label="Elegir una fecha" title="Elegir una fecha" aria-haspopup="dialog" aria-expanded="false"></button><div class="cal" id="rb-cal" role="dialog" aria-label="Elegir una fecha" hidden></div></span>
           <button type="button" class="hoy" id="rb-hoy">Hoy</button></div><span class="asa" aria-hidden="true"></span></section>
       <div class="pila">
-        <section class="ventana"><h2 class="h2">Por marca</h2><p class="sub">Ventas de las últimas 4 semanas frente a lo habitual</p><div class="marcas">${porMarca().map(x => gauge({ n: pct(x.v), fmt: 'texto', sinContar: true, cls: x.v < 0 ? 'baja-tx' : 'sube-tx', txt: x.n, sub: `${x.locales} locales · ${x.ab ? x.ab + (x.ab === 1 ? ' abierta' : ' abiertas') : 'sin alertas'}`, f: 1, col: 'url(#gEsc)', marca: (x.v + 5) / 10, ext: ['−5', '+5'], peq: true })).join('')}</div></section>
+        <section class="ventana"><h2 class="h2">Por tipo de local</h2><p class="sub">Ventas de las últimas 4 semanas frente a lo habitual</p><div class="marcas">${porTipologia().map(x => gauge({ n: pct(x.v), fmt: 'texto', sinContar: true, cls: x.v < 0 ? 'baja-tx' : 'sube-tx', txt: x.n, sub: `${x.locales} locales · ${x.ab ? x.ab + (x.ab === 1 ? ' abierta' : ' abiertas') : 'sin alertas'}`, f: 1, col: 'url(#gEsc)', marca: (x.v + 5) / 10, ext: ['−5', '+5'], peq: true })).join('')}</div></section>
         <section class="ventana"><h2 class="h2" id="rb-tit">Abiertas</h2><p class="sub" id="rb-s"></p><div class="lis" id="rb-lista"></div></section>
       </div>
     </div>
-    <section class="ventana"><div class="cab-v"><h2 class="h2">Semana a semana, por niveles</h2><span class="sub">pulsa un país o una región para desplegarla</span></div><div id="mz" style="overflow-x:auto"></div></section>`;
+    <section class="ventana"><div class="cab-v"><h2 class="h2">Semana a semana, por niveles</h2><span class="sub">pulsa una comunidad o una provincia para desplegarla</span></div><div id="mz" style="overflow-x:auto"></div></section>`;
   MAPA = mapaRed($('#mapa-r', m), { alLocal: consulta });
   matrizNiveles($('#mz', m), { alLocal: consulta });
   let ultima = '';
@@ -114,7 +121,7 @@ function vRed(m) {
       $('#rb-tit').textContent = x.hoy ? 'Abiertas hoy' : 'Abiertas ese día'; $('#rb-s').textContent = x.abiertas.length ? `${x.abiertas.length} alertas · la red ${pct(x.red)} esa semana` : 'Ninguna alerta abierta';
       /* la lista solo se repinta si cambia, para que no parpadee al reproducir */
       const firma = x.abiertas.slice(0, 6).map(y => y.id).join(); if (firma === ultima) return; ultima = firma;
-      $('#rb-lista').innerHTML = x.abiertas.slice(0, 6).map(y => `<button type="button" class="r" data-r="${y.rid}"><span class="anillo-mini" style="--v:${y.sc}">${y.sc}</span><span><b>${esc(nombreR(y.rid))}</b><small>${esc(y.canal)} · ${tipoTxt(y.tipo)}</small></span><span class="v num" style="color:${colImp(y.imp)}">${eurK(y.imp)}</span></button>`).join('') || '<p class="sub">Nada abierto ese día.</p>';
+      $('#rb-lista').innerHTML = x.abiertas.slice(0, 6).map(y => `<button type="button" class="r" data-r="${y.rid}"><span class="anillo-mini" style="--v:${y.sc}">${y.sc}</span><span><b>${esc(nombreR(y.rid))}</b><small>${esc((REST.get(y.rid) || {}).prov || '')} · ${esc(y.canal)} · ${tipoTxt(y)}</small></span><span class="v num" style="color:${colImp(y.imp)}">${eurK(y.imp)}</span></button>`).join('') || '<p class="sub">Nada abierto ese día.</p>';
       $$('#rb-lista .r').forEach(el => el.onclick = () => { const a = ABIERTAS.find(a => a.restaurante_id === el.dataset.r); a ? abrirAlerta(a.alerta_id, el) : preguntar('¿Cómo va ' + nombreR(el.dataset.r) + '?'); });
     }
   });

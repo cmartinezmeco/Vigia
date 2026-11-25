@@ -45,11 +45,12 @@ temporal en tres bandas.
 - **Hoy.** Saludo con lo que hay que mirar, el mapa de la red (las regiones con alertas abiertas laten; al pulsar
   una se acerca a sus locales), las cifras del día en arcos, el briefing en baraja (una carta por alerta abierta,
   con su gráfico y el plan de la IA para aceptarlo), la red semana a semana, el simulador «¿y si no hacemos
-  nada?», la bandeja de tareas y el pulso por país.
+  nada?», la bandeja de tareas y el pulso por comunidad.
 - **Alertas.** Todas las alertas en tarjetas con su anillo de prioridad, abiertas primero. Filtros por estado,
-  marca, país, canal, dirección y tipo, o escribiendo al asistente como se habla («BK de Madrid que caen»).
-- **La red.** Mapa con rebobinar (reproduce día a día qué alertas habría tenido abiertas Vigía), cada marca frente
-  a lo habitual y la matriz semana a semana por niveles: país → región → local.
+  comunidad, provincia, canal, prioridad, caída o subida, tamaño, tipo de local y ubicación, o escribiendo al asistente
+  como se habla («Madrid que caen»). Las opciones salen de los datos.
+- **La red.** Mapa con rebobinar (reproduce día a día qué alertas habría tenido abiertas Vigía), cada tipo de local frente
+  a lo habitual y la matriz semana a semana por niveles: comunidad → provincia → local.
 - **Tareas.** Los pasos de los planes aceptados, de «Pendiente» a «En curso» y «Hecho».
 - **Ajustes y ayuda.** Tema, sonido, pesos de la prioridad y una guía rápida.
 - **Detalle de una alerta.** Ventana grande con un índice lateral numerado y cada apartado en su tarjeta: resumen,
@@ -114,8 +115,14 @@ por http, la app consulta `/api/estado`; si hay IA, el asistente, las preguntas 
 por el servidor. Las valoraciones de la app («Sí, era real», «Tenía explicación», «Falsa alarma») se guardan como
 `util`, `conocida` y `ruido`.
 
-El mapa agrupa los locales por región y sitúa cada uno en la capital de su provincia: posición aproximada,
-suficiente para ver zonas pero no direcciones. La interfaz lleva las 40 alertas más prioritarias con medio año de
+Los códigos de los datos se traducen en `js/datos.js` (lugares, canales, tipo de local, tamaño y ubicación); sin dato,
+«Sin ubicación». La interfaz está solo en español: el selector de idioma aparece si `IDIOMAS` (`i18n.js`) tiene más de uno.
+
+El mapa pinta las provincias de España (Canarias, en un recuadro): el color es su desviación y el número, sus locales con
+alerta. Al pulsar una, sus locales salen en una lista agrupada por ubicación. No hay un punto por local porque los datos
+solo dicen la provincia. Los que no la tienen quedan fuera del mapa, pero siguen en la tabla y en las alertas. Los contornos
+(`provincias.json`, es-atlas, MIT, con datos del IGN, CC BY 4.0) se generan con `scripts/mapa_provincias.py`.
+La interfaz lleva las 40 alertas más prioritarias con medio año de
 serie; el fichero pesa unos 0,5 MB con 48 restaurantes. Con más datos se recorta el histórico embebido
 (`PUNTOS_MAX` en `web.py`).
 

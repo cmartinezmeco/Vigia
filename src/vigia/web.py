@@ -122,7 +122,7 @@ def datos_app(res: Resultado) -> dict:
         jt = g.index[g.canal == TOTAL]
         vol = float(np.nanmedian(v.y[-90:, jt[0]])) if len(jt) and np.isfinite(v.y[-90:, jt[0]]).any() else 0.0
         restaurantes.append({"id": rid, "nombre": s.nombre, "marca": s.marca, "pais": s.pais, "provincia": s.provincia,
-                             "zona": s.zona, "tipologia": s.tipologia, "lat": coord[0] if coord else None,
+                             "zona": s.zona, "tipologia": s.tipologia, "tamano": s.get("tamano"), "ubicacion": s.get("ubicacion"), "lat": coord[0] if coord else None,
                              "lon": coord[1] if coord else None, "vol": round(vol),
                              "canales": [c for c in g.canal if c != TOTAL],
                              "apertura": _limpio(s.fecha_apertura) if pd.notna(s.fecha_apertura) else None,
@@ -180,6 +180,11 @@ def _desv_std(xs: list) -> float:
     return math.sqrt(sum((x - m) ** 2 for x in xs) / len(xs))
 
 
+def _texto(v) -> str | None:
+    """Texto de un código del maestro; None si no hay dato (NaN, vacío, guion o N/D)."""
+    return None if v is None or (isinstance(v, float) and math.isnan(v)) or str(v).strip() in ("", "-", "N/D") else str(v)
+
+
 def datos_front(res: Resultado, n_top: int = 40, dias: int = 182) -> dict:
     """Lo que pinta la interfaz: alertas prioritarias con su ventana de serie, red semanal, mapa y matriz.
 
@@ -221,13 +226,14 @@ def datos_front(res: Resultado, n_top: int = 40, dias: int = 182) -> dict:
     rest, mat = [], []
     for r in D["restaurantes"]:
         lat, lon = r["lat"], r["lon"]
-        if lat is None or lon is None:                         # sin coordenadas: centro aproximado del país
-            lat, lon = geo.situar("", r["pais"]) or (40.4, -3.7)
-        x, y = P(lat, lon)
+        # sin coordenadas no se inventa una posición: el local sale en la tabla y en las alertas, no en el mapa
+        x, y = P(lat, lon) if lat is not None and lon is not None else (None, None)
         m4 = media4(D["matriz"].get(r["id"]))
         item = {"id": r["id"], "n": r["nombre"], "m": MARCA_CORTA.get(r["marca"], r["marca"]), "pais": r["pais"],
-                "prov": r["provincia"], "zona": r["zona"], "tip": r["tipologia"], "x": round((x - vb[0]) / vb[2] * 100, 2),
-                "y": round((y - vb[1]) / vb[3] * 100, 2), "vol": r["vol"], "m4": m4, "ab": abiertas_por_rest.get(r["id"], 0)}
+                "prov": _texto(r["provincia"]), "zona": _texto(r["zona"]), "tip": _texto(r["tipologia"]),
+                "tam": _texto(r["tamano"]), "ubi": _texto(r["ubicacion"]),
+                "x": None if x is None else round((x - vb[0]) / vb[2] * 100, 2),
+                "y": None if y is None else round((y - vb[1]) / vb[3] * 100, 2), "vol": r["vol"], "m4": m4, "ab": abiertas_por_rest.get(r["id"], 0)}
         rest.append(item)
         v = D["matriz"].get(r["id"])
         if v:

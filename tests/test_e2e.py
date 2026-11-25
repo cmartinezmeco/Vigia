@@ -19,7 +19,7 @@ import threading
 import pytest
 
 playwright = pytest.importorskip("playwright.sync_api")
-from vigia import web  # noqa: E402
+from vigia import montaje, web  # noqa: E402
 
 VISTAS = ["inicio", "alertas", "red", "tareas", "ajustes"]
 TAMANOS = [(1440, 900), (1024, 768), (390, 844)]
@@ -102,8 +102,8 @@ def test_vistas_sin_errores_ni_desbordes(navegador, url, ancho, alto, tema):
 def test_recorrido_completo(navegador, url):
     pg, errores = _pagina(navegador, url)
 
-    # Hoy: el mapa pinta una burbuja por región y al pulsar una se acerca a sus locales
-    n_reg = pg.evaluate("REGIONES.length")
+    # Hoy: el mapa pinta cada provincia con datos y al pulsar una salen sus locales en una lista
+    n_reg = pg.evaluate("EN_MAPA.length")
     assert pg.locator("#mapa-i .m-reg").count() == n_reg
     pg.locator("#mapa-i .m-reg").first.dispatch_event("click")
     pg.wait_for_selector("#mapa-i .m-loc")
@@ -126,19 +126,19 @@ def test_recorrido_completo(navegador, url):
     assert total == pg.evaluate("listaAlertas().length")
     pg.locator("#b-filt2").click()
     assert pg.locator("#panel-f.on").count() == 1
-    pg.locator('#filtros [data-fk="estado"][data-fv="abierta"]').click()
+    pg.locator('#filtros [data-fk="dir"][data-fv="-1"]').click()
     pg.wait_for_timeout(300)
-    abiertas = pg.evaluate("TOP.filter(a => a.estado === 'abierta').length")
-    assert pg.locator("#mos .tarj").count() == abiertas
+    caidas = pg.evaluate("TOP.filter(a => a.direccion !== 'subida').length")
+    assert pg.locator("#mos .tarj").count() == caidas
     assert pg.locator("#activos .f-activo").count() == 1
     pg.keyboard.press("Escape")
     pg.locator('#activos [data-quita="*"]').click()
     assert pg.locator("#mos .tarj").count() == total
     pg.locator("#b-buscar").click()                                      # «Buscar» abre el asistente
-    pg.locator("#bot-in").fill("drive abiertas")
+    pg.locator("#bot-in").fill("autoking abiertas")
     pg.keyboard.press("Enter")
     pg.wait_for_function("document.querySelectorAll('#activos .f-activo').length === 2")
-    esperadas = pg.evaluate("TOP.filter(a => a.estado === 'abierta' && a.canal === 'Drive').length")
+    esperadas = pg.evaluate("TOP.filter(a => a.estado === 'abierta' && a.canal === 'Autoking').length")
     assert pg.locator("#mos .tarj").count() == esperadas or (esperadas == 0 and pg.locator("#mos .vacio").count() == 1)
     pg.keyboard.press("Escape")
     pg.locator('#activos [data-quita="*"]').click()
@@ -289,3 +289,66 @@ def test_asistente_escribe_en_el_idioma_desde_el_principio(navegador, url, idiom
         assert final and all(final.startswith(f) for f in fotogramas), (idioma, q, final, fotogramas[:2])
         if idioma == "es" and q.startswith("Simula"):      # simula: ni filtra la lista ni devuelve el informe
             assert "caídas abiertas siguen igual" in final, final
+
+
+def test_solo_lo_que_hay_en_los_datos(navegador, url):
+    """Ni marcas, países, canales o tipos retirados en la interfaz; los códigos, en lenguaje de negocio."""
+    pg, errores = _pagina(navegador, url, vista="alertas")
+    fijos = pg.evaluate("[...FILTROS.map(f => f[1]), ...SUG, ...GUIA.flat(), ...Object.values(CANALES), $('#filtros').textContent, $('#barra-o').innerHTML, $('.bot-msgs')?.innerText || ''].join(' ')")
+    for retirado in ("Popeyes", "Tim Hortons", "Portugal", "Italia", "Para llevar", "Delivery", "tendencia", "Cambio de nivel", "País"):
+        assert retirado not in fijos, retirado
+    assert pg.locator("#filtros h4").all_text_contents()[:2] == ["Comunidad", "Provincia"]
+    _ir(pg, "ajustes")
+    assert pg.locator("[data-idi]").count() == 0                         # un solo idioma: sin selector
+    assert pg.locator("#vista").inner_text().count("Popeyes") == 0
+    assert pg.evaluate("['castilla-y-leon', 'la-coruna', 'comunidad-de-madrid', 'Madrid', null, '-', 'N/D', 'Sin provincia'].map(lugarTxt)") == [
+        "Castilla y León", "La Coruña", "Comunidad de Madrid", "Madrid"] + ["Sin ubicación"] * 4
+    assert pg.evaluate("['sala', 'domicilio', 'autoking', 'Delivery'].map(canalTxt)") == ["Sala", "Domicilio", "Autoking", "Domicilio"]
+    assert not errores
+
+
+def test_filtros_por_lugar_y_tipo_de_local(navegador, url):
+    pg, errores = _pagina(navegador, url, vista="alertas")
+    pg.locator("#b-filt2").click()
+    # la provincia depende de la comunidad y, si deja de encajar, se quita
+    com = pg.evaluate("COMS[0]")
+    pg.select_option("[data-fs=com]", com)
+    provs = pg.locator("[data-fs=prov] option").all_inner_texts()
+    assert provs == ["Todas"] + pg.evaluate("c => provinciasDe(c)", com)
+    assert pg.evaluate("listaAlertas().every(x => REST.get(x.a.restaurante_id)?.com === COMS[0])")
+    pg.evaluate("E.filtro = { com: COMS[0], prov: 'no existe' }")
+    pg.select_option("[data-fs=com]", "")
+    assert pg.evaluate("E.filtro.prov") is None
+    # escribiendo: lugar, canal, sentido y prioridad a la vez, sin confundir «prioridad baja» con una caída
+    f = pg.evaluate("""() => { PROVS.push('Sevilla', 'León'); COMS.push('Castilla y León');
+        return ['Sevilla domicilio suben prioridad alta', 'prioridad baja', 'Castilla y León caídas', 'León'].map(q => { const { txt, ...f } = filtroNatural(q); return f; }); }""")
+    assert f == [{"prio": "alta", "prov": "Sevilla", "canal": "Domicilio", "dir": 1}, {"prio": "baja"},
+                 {"com": "Castilla y León", "dir": -1}, {"prov": "León"}]
+    assert not errores
+
+
+def test_restaurantes_sin_ubicacion(navegador, resultado, tmp_path):
+    """Sin provincia no se inventa una posición: fuera del mapa, pero en la tabla, los filtros y las alertas."""
+    d = web.datos_front(resultado)
+    for r in [x for x in d["rest"] if x["id"] == d["top"][0]["restaurante_id"]]:
+        r.update(prov=None, zona=None, tip=None, tam=None, ubi=None, x=None, y=None)
+    d["top"][0].update(provincia=None, zona=None)
+    html = tmp_path / "sin.html"
+    html.write_text(montaje.construir_html(d), encoding="utf-8")
+    pg, errores = _pagina(navegador, html.as_uri(), vista="alertas")
+    aid = d["top"][0]["alerta_id"]
+    assert "Sin ubicación" in pg.locator(f'.tarj[data-id="{aid}"]').inner_text()
+    assert pg.evaluate("aplicarFiltro(TOP, { prov: SIN_UBI }).length") >= 1 and pg.evaluate("REGIONES.find(g => g.n === SIN_UBI).k") == 1
+    assert pg.evaluate("!EN_MAPA.some(g => g.n === SIN_UBI)")
+    assert pg.evaluate("COMUNIDADES.at(-1).n") == "Sin ubicación"
+    for vista in ("inicio", "red"):
+        _ir(pg, vista)
+        assert "Sin ubicación" not in pg.locator(".m-svg").first.text_content()
+    pg.evaluate("id => abrirAlerta(id)", aid)
+    pg.wait_for_selector("#lateral.on .p-lugar")
+    assert pg.locator(".p-lugar").inner_text().endswith("Sin ubicación")
+    assert not errores
+
+
+def test_los_codigos_del_maestro_sin_dato_llegan_vacios():
+    assert [web._texto(v) for v in ("fs", "-", "", "N/D", None, float("nan"))] == ["fs", None, None, None, None, None]

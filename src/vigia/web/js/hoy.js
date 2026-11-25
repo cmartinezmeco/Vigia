@@ -39,8 +39,8 @@ function vInicio(m) {
       <div class="acc"><button class="btn pri" id="b-brief">${ic('chispa', 15)} Empezar el briefing</button><a class="btn" href="#red">Abrir la red ${ic('dcha', 14, 2.2)}</a></div></header>
     <div class="fila-heroe">
       <section class="ventana v-mapa" aria-label="Mapa de la red"><div class="mapa-lienzo" id="mapa-i"></div>
-        <div class="ley-flota abajo"><span class="esc"><small>cae</small><i style="background:${LEYENDA_ESC}"></i><small>sube</small></span><span><i class="pul"></i>alerta abierta</span><span>tamaño = nº de locales</span></div>
-        <p class="pista-m">Las regiones que laten tienen alertas abiertas. Pulsa una para acercarte.</p><span class="asa" aria-hidden="true"></span></section>
+        <div class="ley-flota abajo"><span class="esc"><small>cae</small><i style="background:${LEYENDA_ESC}"></i><small>sube</small></span><span><i class="pul"></i>alerta abierta</span><span>número = locales con alerta</span></div>
+        <p class="pista-m">Pulsa una provincia para ver sus locales.</p><span class="asa" aria-hidden="true"></span></section>
       <section class="ventana v-cifras" aria-label="Hoy en cifras"><h2 class="h2">Hoy en cifras</h2><div class="gauges">
         ${gauge({ n: ABIERTAS.length, txt: 'alertas abiertas', sub: `${altas()} de prioridad alta`, f: altas() / Math.max(1, ABIERTAS.length), col: 'url(#gradAnillo)' })}
         ${gauge({ n: sumCaidas, fmt: 'eurk', cls: 'baja-tx', txt: 'acumulados en caídas', sub: `de ${eurK(-tot4)} si siguen 4 semanas`, f: Math.abs(sumCaidas) / Math.max(1, tot4), col: 'url(#gBajaH)' })}
@@ -53,7 +53,7 @@ function vInicio(m) {
       <section class="ventana v-sim"><h2 class="h2">¿Y si no hacemos nada?</h2><p class="sub">Gira el dial: semanas sin actuar sobre las ${caidasAb.length} caídas abiertas.</p><div class="dial" id="dial"></div><p class="sub pie">más, sobre los <b>${eur(sumCaidas)}</b> ya perdidos</p></section>
       <section class="ventana" id="t-mini"></section>
     </div>
-    <section class="ventana"><div class="cab-v"><h2 class="h2">Pulso por país</h2><span class="sub">despliega un país para ver sus regiones</span></div><div id="mz" class="matriz-pulso"></div></section>`;
+    <section class="ventana"><div class="cab-v"><h2 class="h2">Pulso por comunidad</h2><span class="sub">despliega una comunidad para ver sus provincias</span></div><div id="mz" class="matriz-pulso"></div></section>`;
   contar($('.v-cifras', m)); animarGauges(m);
   MAPA = mapaRed($('#mapa-i', m), { alLocal: consulta });
   pintarGuia(); pintarTareasMini(); dialSim($('#dial', m));

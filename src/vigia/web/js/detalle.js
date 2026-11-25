@@ -11,6 +11,8 @@ function contexto(a) {
   out.push(['Otros canales del local', a.canales_afectados ? 'también: ' + a.canales_afectados : (a.canal === 'Todos los canales' ? 'afecta al total del local' : 'sin ninguna alerta')]);
   return out;
 }
+/* comunidad, tipo de local y ubicación, si se conocen */
+const lugarDetalle = a => { const r = REST.get(a.restaurante_id) || {}; return [r.com !== r.prov && r.com !== SIN_UBI ? r.com : null, r.tipTxt, r.ubiTxt && r.ubi !== 'ordinal' ? r.ubiTxt : null].filter(Boolean).map(x => ' · ' + esc(x)).join(''); };
 function planIA(a) { return E.planes[a.alerta_id] || planBase(a); }
 function planBase(a) {
   const sube = a.impacto_eur > 0;
@@ -56,9 +58,9 @@ function htmlPanel(a) {
   return `
   <header class="p-head">
     <div class="p-top">${anillo(sc, 64, 6)}<div class="p-meta">
-      <div class="p-chips"><span class="chip">${tipoTxt(a.tipo_alerta)}</span><span class="chip">${esc(a.canal)}</span>${ab ? `<span class="chip ab">Abierta · ${a.dias} días</span>` : `<span class="chip">Cerrada · ${a.dias} días</span>`}<span class="chip ${a.confianza === 'Alta' ? 'ok' : ''}">${a.confianza === 'Alta' ? ic('ok', 12, 2.8) : ''} Confianza ${String(a.confianza).toLowerCase()}</span></div>
+      <div class="p-chips"><span class="chip">${tipoTxt(a)}</span><span class="chip">${esc(a.canal)}</span>${ab ? `<span class="chip ab">Abierta · ${a.dias} días</span>` : `<span class="chip">Cerrada · ${a.dias} días</span>`}<span class="chip ${a.confianza === 'Alta' ? 'ok' : ''}">${a.confianza === 'Alta' ? ic('ok', 12, 2.8) : ''} Confianza ${String(a.confianza).toLowerCase()}</span></div>
       <h2 class="p-tit">${esc(a.titulo)}</h2>
-      <div class="p-lugar">${esc(a.restaurante)} · ${esc(a.marca)} · ${esc(a.provincia)}, ${PAIS[a.pais]} · zona ${esc(a.zona)}</div></div>
+      <div class="p-lugar">${esc(etiquetaR(a.restaurante_id))}${lugarDetalle(a)}</div></div>
       <button class="p-cerrar" data-cerrar aria-label="Cerrar">${ic('cerrar', 20)}</button></div>
     <nav class="p-indice" aria-label="Secciones de la alerta">${SECCIONES.map(([k, n], i) => `<a href="#ps-${k}" data-ir-sec="${k}" class="${i === 0 ? 'on' : ''}">${n}</a>`).join('')}</nav>
   </header>
@@ -77,7 +79,7 @@ function htmlPanel(a) {
     ${sec('plan', 'Qué hacer', `
       <div class="p-acciones"><button class="btn pri" data-acc="plan">${ic('chispa', 15)} Aceptar el plan de la IA</button>
         <div class="menu"><button class="btn" data-menu aria-haspopup="true" aria-expanded="false">Otras acciones ${ic('abajo', 14, 2.4)}</button>
-          <div class="menu-lista" role="menu"><button role="menuitem" data-acc="asignar">Asignar a la zona ${esc(a.zona)}</button><button role="menuitem" data-acc="correo">Redactar correo al gerente</button><button role="menuitem" data-acc="tarea">Crear tarea suelta</button><button role="menuitem" data-acc="posponer">Posponer 7 días</button><button role="menuitem" data-acc="explicada">Tenía explicación</button></div></div></div>
+          <div class="menu-lista" role="menu"><button role="menuitem" data-acc="asignar">Asignar a ${esc(a.zona === SIN_UBI ? 'operaciones' : a.zona)}</button><button role="menuitem" data-acc="correo">Redactar correo al gerente</button><button role="menuitem" data-acc="tarea">Crear tarea suelta</button><button role="menuitem" data-acc="posponer">Posponer 7 días</button><button role="menuitem" data-acc="explicada">Tenía explicación</button></div></div></div>
       <ol class="p-plan">${pasosPlan(plan)}</ol>
       <form class="p-pide" data-replan><label class="oculto" for="rp-${a.alerta_id}">Indicación para la IA</label><input id="rp-${a.alerta_id}" autocomplete="off" maxlength="300" placeholder="Pide un cambio: «el gerente está de vacaciones»…"><button class="btn" type="submit">${ic('chispa', 14)} Rehacer el plan</button></form>`)}
     ${sec('ruido', 'Por qué no es ruido', `<ul class="p-lista">${contexto(a).map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('')}</ul><p class="p-nota">${esc(a.confianza_motivo || '')}</p>`)}

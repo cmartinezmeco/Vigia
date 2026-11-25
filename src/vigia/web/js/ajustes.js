@@ -3,16 +3,16 @@
 function prefsHTML(fila) {
   return [fila('Tema oscuro', 'Para salas con poca luz', `<button class="sw" role="switch" aria-checked="${K.tema === 'oscuro'}" data-sw="tema" aria-label="Tema oscuro"></button>`),
   fila('Sonido al completar', 'Un tono suave al asignar o terminar', `<button class="sw" role="switch" aria-checked="${E.sonido}" data-sw="sonido" aria-label="Sonido"></button>`),
-  fila('Idioma', 'Interfaz, alertas y asistente', `<span class="idiomas" role="radiogroup" aria-label="Idioma">${IDIOMAS.map(([k, n]) => `<button type="button" role="radio" data-idi="${k}" aria-checked="${IDI === k}" lang="${k}">${n}</button>`).join('')}</span>`),
-  fila('Pesos de la prioridad', `€ ${E.w.wi} · severidad ${E.w.ws} · duración ${E.w.wp}`, `<button class="btn" data-pesos-def>Restablecer</button>`)].join('');
+  IDIOMAS.length > 1 && fila('Idioma', 'Interfaz, alertas y asistente', `<span class="idiomas" role="radiogroup" aria-label="Idioma">${IDIOMAS.map(([k, n]) => `<button type="button" role="radio" data-idi="${k}" aria-checked="${IDI === k}" lang="${k}">${n}</button>`).join('')}</span>`),
+  fila('Pesos de la prioridad', `€ ${E.w.wi} · severidad ${E.w.ws} · duración ${E.w.wp}`, `<button class="btn" data-pesos-def>Restablecer</button>`)].filter(Boolean).join('');
 }
 const GUIA = [
   ['Cómo leer una alerta', 'Cada alerta resume qué pasa en una frase, cómo va su serie frente a lo habitual y su prioridad (de 0 a 100). Al abrirla, el índice de arriba te lleva a cada sección: resumen, ventas, qué hacer, por qué no es ruido, prioridad, impacto y fuentes. Cualquier sección se pliega pulsando su título.'],
   ['Qué significa la prioridad', 'Combina los euros en juego, lo rara que es la desviación para ese local y cuántos días dura. Puedes cambiar el peso de cada una en la sección «Prioridad» de cualquier alerta y todo se reordena.'],
   ['El plan de la IA y las tareas', 'Cada alerta trae un plan de tres pasos. Al aceptarlo, los pasos pasan a Tareas, donde los avanzas de «Pendiente» a «Hecho».'],
-  ['Buscar y filtrar', 'Escribe como hablas: «BK de Madrid que caen», «drive abiertas», «Sevilla». También puedes abrir los filtros y combinarlos.'],
+  ['Buscar y filtrar', 'Escribe como hablas: «Madrid que caen», «autoking prioridad alta», «Sevilla». También puedes abrir los filtros y combinarlos.'],
   ['El asistente', 'El círculo de abajo a la derecha. Púlsalo (o pulsa /) y pregunta. Si escribes una frase sin interrogación, filtra las alertas por ti.'],
-  ['La red y los 1.300 locales', 'El mapa agrupa los locales por región; al pulsar una, se acerca a sus locales. La tabla por niveles se despliega: país, región y local. «Rebobinar» reproduce cómo habría avisado Vigía día a día.'],
+  ['La red y sus locales', 'El mapa colorea cada provincia según sus ventas frente a lo habitual y dice cuántos de sus locales tienen alerta; al pulsar una, salen sus locales en una lista. Los locales sin ubicación salen solo en la tabla y en las alertas. La tabla por niveles se despliega: comunidad, provincia y local. «Rebobinar» reproduce cómo habría avisado Vigía día a día.'],
   ['Atajos', '/ abre el asistente · Esc cierra paneles.']];
 function conectarPrefs(root, rehacer) {
   $$('[data-sw]', root).forEach(b => b.onclick = () => { const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', on); if (b.dataset.sw === 'tema') cambiarTema(on ? 'oscuro' : 'claro'); else { E.sonido = on; sonido(); kitGuardar(); } });
