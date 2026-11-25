@@ -6,7 +6,7 @@
 
 | Para quién | Qué recibe |
 |---|---|
-| El jurado y los sistemas de RBE | `anomalias.csv`: una fila por restaurante, canal y día, con la caída o subida y su puntuación |
+| RBE y sus sistemas | `anomalias.csv`: una fila por restaurante, canal y día, con la caída o subida y su puntuación |
 | Operaciones y BI | Tabla de alertas con impacto en euros, urgencia, explicación breve y recomendación de revisión, del día y del histórico |
 | Responsables de zona y dirección | Aplicación web: «Hoy» como centro de mando, histórico, detalle de cada alerta y la red por marca y región |
 | Cualquiera que pregunte | Asistente que consulta los datos con herramientas propias y responde en lenguaje de negocio |

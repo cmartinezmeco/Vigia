@@ -13,7 +13,7 @@ tipografía dentro del mismo fichero. Se usa de dos maneras con la misma interfa
 | Explicación de cada alerta | La del motor, en lenguaje de negocio | Con IA, la redacta la IA (`/api/explicar`) con el mismo control de cifras |
 | Valoraciones | Se quedan en la sesión del navegador | Además se guardan en `outputs/feedback.csv` (`/api/feedback`) |
 
-Se eligió así por el contexto: una demo en una sala donde la red puede fallar, y un jurado al que se le puede
+Se eligió así por el contexto: una demo en una sala donde la red puede fallar, y alguien a quien se le puede
 enviar un solo fichero. Si el servidor o la IA fallan, la app sigue funcionando con las respuestas del navegador.
 
 ## El estilo: Retrofuturo
