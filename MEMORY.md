@@ -7,12 +7,12 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 - 2026-11-25: quitamos la barra vertical del pulso por país al ampliar celdas y suavizamos los cambios de mano del batido.
 - 2026-11-25: cambiamos el icono del asistente por el robot que saluda y bebe un batido.
 - 2026-11-18: prototipo Vigía funcionando sobre datos sintéticos (F1 por evento 0,76; detalle en `docs/INFORME_TECNICO.md`). Plantillas de PR e issues listas.
-- Esperando los datos de RBE (llegan en la plataforma el 25/11).
+- 2026-11-25: los datos de RBE cargan con `config/rbe.yaml`: calendario por provincia, sin rellenar huecos con ceros (#26).
 
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| Arquitectura, paso a producción y costes | djfuga | #54 · `docs/produccion-y-costes` |
+| Cargar los datos de RBE con su calendario por provincia | djfuga | #26 · `feat/datos-rbe` |
 
 ## Decisiones
 - 2026-11-18: desarrollo en GitHub; el viernes 27 se sube el código al GitLab de la plataforma.
@@ -20,7 +20,6 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 - 2026-11-18: sin reparto fijo de áreas; cada uno coge la issue que le toca a quien esté libre.
 
 ## Pendiente
-- Recibir los datos de RBE y escribir `config/rbe.yaml` (guía en `docs/DATOS_REALES.md`).
 - Saber qué servicio de IA generativa da la plataforma (claves en el canal general de Teams) y conectarlo en `genai.py`.
 - Comprobar si el pipeline corre en Databricks o hay que adaptarlo a notebooks.
 - Pasar el código a GitLab antes del viernes 27 a las 10:00.
