@@ -226,8 +226,12 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .bot-btn:active{transform:scale(.95)}
 .bot-aro{position:absolute;inset:-5px;border-radius:50%;background:var(--bot-aro, conic-gradient(from 0deg,transparent 0 60%,currentColor 100%));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:aroGira 3.5s linear infinite;opacity:.9;pointer-events:none}
 @keyframes aroGira{to{transform:rotate(360deg)}}
-.bot-svg{width:40px;height:40px;overflow:visible}
+.bot-svg{width:46px;height:46px;overflow:visible}
 .bot-cara{fill:var(--bot-cara, rgba(255,255,255,.16));stroke:currentColor;stroke-width:2.2}
+.bot-brazos{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.bot-cuerpo{fill:currentColor}
+.bot-delantal{fill:var(--bot-delantal, var(--pri-bg, var(--ac)));stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.bot-bolsillo{fill:var(--bot-bolsillo, rgba(255,255,255,.55))}
 .bot-ant-l{stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .bot-ant{fill:var(--bot-ant, #FFD166);animation:antena 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 .bot-ojo{fill:currentColor;transform-box:fill-box;transform-origin:center;animation:parpadeoBot 4.2s infinite}

@@ -617,11 +617,14 @@ function accion(k, a, root, cb = {}) {
 /* ---------------------------------------------------------------- bot: círculo animado que se despliega en un chat
    o = { abrir(id), filtrar(f, q) -> bool, nombre, lema, placeholder } */
 function iconoBot() {
-  return `<svg class="bot-svg" viewBox="0 0 40 40" aria-hidden="true"><g class="bot-cabeza">
-    <line class="bot-ant-l" x1="20" y1="5.5" x2="20" y2="10.5"/><circle class="bot-ant" cx="20" cy="5" r="2.4"/>
-    <rect class="bot-cara" x="7" y="10.5" width="26" height="21" rx="8"/>
-    <g class="bot-ojos"><ellipse class="bot-ojo" cx="14.5" cy="20" rx="2.4" ry="3.1"/><ellipse class="bot-ojo" cx="25.5" cy="20" rx="2.4" ry="3.1"/></g>
-    <path class="bot-boca" d="M16 26q4 2.6 8 0"/></g></svg>`;
+  return `<svg class="bot-svg" viewBox="0 0 40 40" aria-hidden="true">
+    <path class="bot-brazos" d="M11 27.5q-4 1.5-4 6M29 27.5q4 1.5 4 6"/><rect class="bot-cuerpo" x="10.5" y="22.5" width="19" height="17" rx="5"/>
+    <path class="bot-delantal" d="M15.5 22.5v4.5q0 2-5 3v5q0 4.5 4.5 4.5h10q4.5 0 4.5-4.5v-5q-5-1-5-3v-4.5h-2.5q-2 3.5-4 0z"/><path class="bot-bolsillo" d="M15.5 31.5h9v2q0 3-3 3h-3q-3 0-3-3z"/>
+    <g class="bot-cabeza">
+    <line class="bot-ant-l" x1="20" y1="2" x2="20" y2="5"/><circle class="bot-ant" cx="20" cy="1" r="2"/>
+    <rect class="bot-cara" x="8" y="5" width="24" height="17.5" rx="7"/>
+    <g class="bot-ojos"><ellipse class="bot-ojo" cx="15" cy="12.5" rx="2.1" ry="2.700"/><ellipse class="bot-ojo" cx="25" cy="12.5" rx="2.1" ry="2.700"/></g>
+    <path class="bot-boca" d="M16.5 17.5q3.5 2.3 7 0"/></g></svg>`;
 }
 function montarBot(o = {}) {
   const raiz = document.createElement('div'); raiz.className = 'bot'; raiz.id = 'bot';
