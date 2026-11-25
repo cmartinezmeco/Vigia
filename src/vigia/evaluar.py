@@ -80,6 +80,84 @@ def _prf(pred: np.ndarray, y: np.ndarray) -> dict:
             "recall": round(r, 4), "f1": round(2 * p * r / max(p + r, 1e-9), 4)}
 
 
+def _claves(a: pd.DataFrame) -> set:
+    return set(zip(a.restaurante_id, a.canal, a.fecha))
+
+
+def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
+                 umbrales_z=(3.0, 3.5, 4.0, 4.1, 4.5, 5.0), bandas=(0.3, 0.4, 0.5, 0.6, 0.7)) -> dict:
+    """Cómo cambian las alertas al mover los dos umbrales de la definición (sin etiquetas).
+
+    - error típico de un día normal frente a lo esperado (para situar la banda de materialidad);
+    - frecuencia con que un día normal supera cada umbral de variabilidad, frente a lo que daría el azar puro
+      (distribución normal), para situar el umbral estadístico;
+    - para cada valor: alertas, candidatos que caen en días de evento general y alertas que se mantienen
+      respecto al valor anterior.
+    """
+    from math import erfc, sqrt
+    res = res or reto.referencia_historica(D)
+    hay = ~np.isnan(D.V)
+    normal = hay & ~res.explicado
+    with np.errstate(all="ignore"):
+        lv = np.log(D.V / res.esperado_v)
+        lk = np.log(D.K / res.esperado_k)
+    ok = normal & np.isfinite(lv)
+    dev = np.abs(np.expm1(lv[ok]))
+    inf = {"dia_normal": {"desviacion_mediana_pct": round(float(np.median(dev)) * 100, 1),
+                          "desviacion_media_pct": round(float(np.mean(np.clip(dev, 0, 5))) * 100, 1),
+                          "p90_pct": round(float(np.percentile(dev, 90)) * 100, 1),
+                          "dias": int(ok.sum())}}
+    with np.errstate(all="ignore"):
+        zmax = np.fmax(np.abs(res.zv), np.abs(res.zk))
+    zn = zmax[normal & np.isfinite(zmax)]
+    inf["frecuencia_z"] = {str(z): {"real_1_de": int(round(len(zn) / max(int((zn > z).sum()), 1))),
+                                   "azar_1_de": int(round(1 / (1 - (1 - erfc(z / sqrt(2))) ** 2))),
+                                   "dias_reales": int((zn > z).sum())} for z in umbrales_z}
+
+    def barrido(param, valores):
+        filas, previo = [], None
+        for v in valores:
+            kw = {"umbral_z": v} if param == "z" else {"banda": (float(np.exp(-v)), float(np.exp(v)))}
+            a = reto.alertas_historicas(res, **kw)
+            u = kw.get("umbral_z", reto.UMBRAL_Z)
+            b = kw.get("banda", (float(np.exp(-reto.BANDA_LOG)), float(np.exp(reto.BANDA_LOG))))
+            with np.errstate(all="ignore"):
+                cand = normal & ((((D.V / res.esperado_v) < b[0]) | ((D.V / res.esperado_v) > b[1])) & (np.abs(res.zv) > u)
+                                 | (((D.K / res.esperado_k) < b[0]) | ((D.K / res.esperado_k) > b[1])) & (np.abs(res.zk) > u))
+            n_cand = int(cand.sum())
+            k = _claves(a)
+            fila = {"valor": v, "alertas": len(a), "candidatos": n_cand,
+                    "en_eventos_generales_pct": round(100 * (n_cand - len(a)) / max(n_cand, 1), 1)}
+            if previo is not None:
+                fila["se_mantienen_pct"] = round(100 * len(k & previo) / max(len(previo), 1), 1)
+                fila["nuevas"] = len(k - previo)
+            filas.append(fila)
+            previo = k
+        return filas
+
+    inf["umbral_variabilidad"] = barrido("z", umbrales_z)
+    inf["banda_log"] = barrido("banda", bandas)
+    return inf
+
+
+def resumen_sensibilidad(s: dict) -> str:
+    d = s["dia_normal"]
+    L = ["ANÁLISIS DE SENSIBILIDAD DE LA DEFINICIÓN (sin etiquetas)", "",
+         f"Un día normal se aparta de lo esperado una mediana del {d['desviacion_mediana_pct']} % "
+         f"(media {d['desviacion_media_pct']} %, el 90 % de los días menos del {d['p90_pct']} %; {d['dias']:,} días)", "",
+         "Con qué frecuencia un día normal supera cada umbral de variabilidad (real frente a azar puro):"]
+    for z, v in s["frecuencia_z"].items():
+        L.append(f"   > {z}: 1 de cada {v['real_1_de']:,} días ({v['dias_reales']:,} días) · por azar: 1 de cada {v['azar_1_de']:,}")
+    for nombre, clave, fmt in (("Umbral de variabilidad (banda fija ±0,5)", "umbral_variabilidad", "×{}"),
+                               ("Banda logarítmica (umbral de variabilidad fijo ×4,1)", "banda_log", "±{}")):
+        L += ["", nombre + ":"]
+        for f in s[clave]:
+            extra = f" · se mantienen {f['se_mantienen_pct']} % de las anteriores · {f['nuevas']:,} nuevas" if "nuevas" in f else ""
+            L.append(f"   {fmt.format(f['valor']):>6}: {f['alertas']:,} alertas · {f['en_eventos_generales_pct']} % de los "
+                     f"candidatos caen en eventos generales{extra}")
+    return "\n".join(L)
+
+
 def evaluar(directorio: str | Path, salida: str | Path = "outputs", arboles: int = 300, umbral: float = 0.5,
             verbose: bool = True) -> dict:
     """Entrena el clasificador hasta el corte y mide en el último año frente a la definición."""
@@ -114,10 +192,11 @@ def evaluar(directorio: str | Path, salida: str | Path = "outputs", arboles: int
     R[[fid[f] for f in rs.fecha], [sid[f"{r}|{c}"] for r, c in zip(rs.restaurante_id, rs.canal)]] = True
     inf["regla_readme"] = _prf(R[t[te], j[te]], yt)
     inf["importancia"] = C.importancia({"modelos": [m]}).head(15).to_dict("records")
+    inf["sensibilidad"] = sensibilidad(D, ref)
     out = Path(salida)
     out.mkdir(parents=True, exist_ok=True)
     (out / "evaluacion.json").write_text(json.dumps(inf, ensure_ascii=False, indent=2), encoding="utf-8")
-    texto = resumen(inf)
+    texto = resumen(inf) + "\n\n" + resumen_sensibilidad(inf["sensibilidad"])
     (out / "evaluacion.txt").write_text(texto, encoding="utf-8")
     log(texto)
     return inf
