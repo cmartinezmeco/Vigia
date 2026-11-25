@@ -366,7 +366,7 @@ def referencia_historica(D: Datos, semanas: int = 8, min_semanas: int = 5, excl_
                      motivos=motivos, mercado_v=mv, mercado_k=mk)
 
 
-UMBRAL_Z = 4.1                 # veces la variabilidad propia de la serie
+UMBRAL_Z = 4.0                 # veces la variabilidad propia de la serie (codo del análisis de sensibilidad)
 BANDA_LOG = 0.5                # |log(real / esperado)| > 0,5: caída por debajo del 61 %, subida por encima del 165 %
 NEUTRO_COMUNIDAD = 0.20        # día neutro si se desvía el 20 % de los locales de una comunidad…
 NEUTRO_ESPANA = 0.04           # …o el 4 % de todos los locales de España

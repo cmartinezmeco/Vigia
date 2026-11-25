@@ -85,7 +85,7 @@ def _claves(a: pd.DataFrame) -> set:
 
 
 def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
-                 umbrales_z=(3.0, 3.5, 4.0, 4.1, 4.5, 5.0), bandas=(0.3, 0.4, 0.5, 0.6, 0.7)) -> dict:
+                 umbrales_z=(3.0, 3.5, 4.0, 4.5, 5.0, 5.5), bandas=(0.3, 0.4, 0.5, 0.6, 0.7)) -> dict:
     """Cómo cambian las alertas al mover los dos umbrales de la definición (sin etiquetas).
 
     - error típico de un día normal frente a lo esperado (para situar la banda de materialidad);
@@ -149,7 +149,7 @@ def resumen_sensibilidad(s: dict) -> str:
     for z, v in s["frecuencia_z"].items():
         L.append(f"   > {z}: 1 de cada {v['real_1_de']:,} días ({v['dias_reales']:,} días) · por azar: 1 de cada {v['azar_1_de']:,}")
     for nombre, clave, fmt in (("Umbral de variabilidad (banda fija ±0,5)", "umbral_variabilidad", "×{}"),
-                               ("Banda logarítmica (umbral de variabilidad fijo ×4,1)", "banda_log", "±{}")):
+                               (f"Banda logarítmica (umbral de variabilidad fijo ×{reto.UMBRAL_Z:g})", "banda_log", "±{}")):
         L += ["", nombre + ":"]
         for f in s[clave]:
             extra = f" · se mantienen {f['se_mantienen_pct']} % de las anteriores · {f['nuevas']:,} nuevas" if "nuevas" in f else ""
