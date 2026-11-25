@@ -85,6 +85,7 @@ a{color:inherit}
 
 /* matriz por niveles */
 .matriz-niv{font-size:12px}
+.matriz-pulso{overflow-x:auto;overflow-y:hidden;padding-bottom:8px}
 .mn-f{display:grid;grid-template-columns:minmax(150px,210px) repeat(26,minmax(0,1fr)) 56px 26px;gap:2px;align-items:center;padding:2px 0;border-radius:8px;transition:background-color .2s}
 .mn-f[role=button]{cursor:pointer}
 .mn-f[role=button]:hover{background:var(--sup2)}
@@ -226,18 +227,19 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .bot-btn:active{transform:scale(.95)}
 .bot-robot{display:block;width:100%;aspect-ratio:144/109;pointer-events:none;transform-origin:50% 85%;background:url("data:image/png;base64,__ROBOT_PNG__") no-repeat 0 0/100% 100%}
 .bot-robot[data-gesto="batido"]{
-  background-image:url("data:image/webp;base64,__ROBOT_BATIDO__");background-size:6600% 200%;
-  animation:botColumna 2.2s steps(66,jump-none) 2,botFila 4.4s step-end,botInclinarBatido 4.4s linear;
+  background-image:url("data:image/webp;base64,__ROBOT_BATIDO__");background-size:6600% 400%;
+  animation:botColumna 1.1s steps(66,jump-none) 4,botFilasBatido 4.4s steps(4,jump-none),botInclinarBatido 4.4s linear;
 }
 .bot-robot[data-gesto="saludo"]{
   background-image:url("data:image/webp;base64,__ROBOT_SALUDO__");background-size:3900% 200%;
   animation:botColumna 1.3s steps(39,jump-none) 2,botFila 2.6s step-end,botInclinarSaludo 2.6s ease-in-out;
 }
-/* Cada fila contiene la mitad del gesto, muestreado a 30 fotogramas por segundo. */
+/* El saludo usa dos filas a 30 fps y el batido cuatro a 60 fps. */
 @keyframes botColumna{from{background-position-x:0%}to{background-position-x:100%}}
 @keyframes botFila{0%{background-position-y:0%}50%,100%{background-position-y:100%}}
-/* el batido: se inclina y da un saltito justo cuando el vaso cambia de mano */
-@keyframes botInclinarBatido{0%{transform:translateY(0px) rotate(0deg)}7.73%{transform:translateY(0px) rotate(-0.88deg)}9.43%{transform:translateY(-3.5px) rotate(-1.08deg)}11.53%{transform:translateY(0px) rotate(-1.32deg)}15.31%{transform:translateY(0px) rotate(-1.75deg)}17.01%{transform:translateY(-3.5px) rotate(-1.94deg)}19.11%{transform:translateY(0px) rotate(-2.18deg)}35%{transform:translateY(0px) rotate(-4deg)}65%{transform:translateY(0px) rotate(-4deg)}72.88%{transform:translateY(0px) rotate(-3.1deg)}74.58%{transform:translateY(-3.5px) rotate(-2.91deg)}76.68%{transform:translateY(0px) rotate(-2.67deg)}80.46%{transform:translateY(0px) rotate(-2.23deg)}82.16%{transform:translateY(-3.5px) rotate(-2.04deg)}84.26%{transform:translateY(0px) rotate(-1.8deg)}100%{transform:translateY(0px) rotate(0deg)}}
+@keyframes botFilasBatido{from{background-position-y:0%}to{background-position-y:100%}}
+/* el batido: mantiene una inclinación suave cuando el vaso cambia de mano */
+@keyframes botInclinarBatido{0%{transform:translateY(0px) rotate(0deg)}7.73%{transform:translateY(0px) rotate(-0.88deg)}9.43%{transform:translateY(-1px) rotate(-1.08deg)}11.53%{transform:translateY(0px) rotate(-1.32deg)}15.31%{transform:translateY(0px) rotate(-1.75deg)}17.01%{transform:translateY(-1px) rotate(-1.94deg)}19.11%{transform:translateY(0px) rotate(-2.18deg)}35%{transform:translateY(0px) rotate(-4deg)}65%{transform:translateY(0px) rotate(-4deg)}72.88%{transform:translateY(0px) rotate(-3.1deg)}74.58%{transform:translateY(-1px) rotate(-2.91deg)}76.68%{transform:translateY(0px) rotate(-2.67deg)}80.46%{transform:translateY(0px) rotate(-2.23deg)}82.16%{transform:translateY(-1px) rotate(-2.04deg)}84.26%{transform:translateY(0px) rotate(-1.8deg)}100%{transform:translateY(0px) rotate(0deg)}}
 @keyframes botInclinarSaludo{0%,100%{transform:rotate(0)}72%{transform:rotate(5deg)}}
 .bot-aviso{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;border-radius:11px;background:var(--bot-aviso, #FF3B5C);color:#fff;font:700 11.5px/22px var(--f-num);padding:0 6px;box-shadow:0 0 0 3px var(--bg);animation:pop .4s var(--curva-s) .6s both}
 .bot-aviso[hidden]{display:none}

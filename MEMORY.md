@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-25: quitamos la barra vertical del pulso por país al ampliar celdas y suavizamos los cambios de mano del batido.
 - 2026-11-25: cambiamos el icono del asistente por el robot que saluda y bebe un batido.
 - 2026-11-18: prototipo Vigía funcionando sobre datos sintéticos (F1 por evento 0,76; detalle en `docs/INFORME_TECNICO.md`). Plantillas de PR e issues listas.
 - Esperando los datos de RBE (llegan en la plataforma el 25/11).
