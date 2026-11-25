@@ -278,6 +278,11 @@ def construir_html(res: Resultado) -> str:
         for familia, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2"),
                                   ("Barlow Condensed", "barlow-condensed.woff2"), ("Vigia Mono", "vigia-mono.woff2")))
     css = (WEB / "app.css").read_text(encoding="utf-8").replace("/*__FUENTE__*/", fuentes)
+    robot = base64.b64encode((WEB / "robot.png").read_bytes()).decode("ascii")
+    css = css.replace("__ROBOT_PNG__", robot)
+    for gesto in ("saludo", "batido"):
+        atlas = base64.b64encode((WEB / f"robot-{gesto}.webp").read_bytes()).decode("ascii")
+        css = css.replace(f"__ROBOT_{gesto.upper()}__", atlas)
     return (html.replace("/*__CSS__*/", css)
                 .replace("/*__JS__*/", "\n".join((WEB / f).read_text(encoding="utf-8") for f in ("i18n.js", "app.js"))
                          .replace("</script", "<\\/script"))

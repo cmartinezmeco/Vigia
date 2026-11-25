@@ -617,34 +617,49 @@ function accion(k, a, root, cb = {}) {
 
 /* ---------------------------------------------------------------- bot: círculo animado que se despliega en un chat
    o = { abrir(id), filtrar(f, q) -> bool, nombre, lema, placeholder } */
-function iconoBot() {
-  return `<svg class="bot-svg" viewBox="0 0 40 40" aria-hidden="true">
-    <path class="bot-brazos" d="M11 27.5q-4 1.5-4 6M29 27.5q4 1.5 4 6"/><rect class="bot-cuerpo" x="10.5" y="22.5" width="19" height="17" rx="5"/>
-    <path class="bot-delantal" d="M15.5 22.5v4.5q0 2-5 3v5q0 4.5 4.5 4.5h10q4.5 0 4.5-4.5v-5q-5-1-5-3v-4.5h-2.5q-2 3.5-4 0z"/><path class="bot-bolsillo" d="M15.5 31.5h9v2q0 3-3 3h-3q-3 0-3-3z"/>
-    <g class="bot-cabeza">
-    <line class="bot-ant-l" x1="20" y1="2" x2="20" y2="5"/><circle class="bot-ant" cx="20" cy="1" r="2"/>
-    <rect class="bot-cara" x="8" y="5" width="24" height="17.5" rx="7"/>
-    <g class="bot-ojos"><ellipse class="bot-ojo" cx="15" cy="12.5" rx="2.1" ry="2.700"/><ellipse class="bot-ojo" cx="25" cy="12.5" rx="2.1" ry="2.700"/></g>
-    <path class="bot-boca" d="M16.5 17.5q3.5 2.3 7 0"/></g></svg>`;
+function animarBot(btn) {
+  const robot = $('.bot-robot', btn);
+  const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
+  const reposo = () => delete robot.dataset.gesto;
+  const gestos = [['saludo', 3000], ['batido', 4000]];
+  let temporizador, siguiente = 0;
+  const programar = () => {
+    clearTimeout(temporizador);
+    reposo();
+    if (movimientoReducido.matches || document.hidden || btn.getAttribute('aria-expanded') === 'true') return;
+    const [gesto, pausa] = gestos[siguiente];
+    temporizador = setTimeout(() => {
+      robot.dataset.gesto = gesto;
+      siguiente = (siguiente + 1) % gestos.length;
+    }, pausa);
+  };
+  robot.addEventListener('animationend', evento => {
+    if (evento.animationName === 'botFila') programar();
+  });
+  document.addEventListener('visibilitychange', programar);
+  movimientoReducido.addEventListener('change', programar);
+  programar();
+  return programar;
 }
 function montarBot(o = {}) {
   const raiz = document.createElement('div'); raiz.className = 'bot'; raiz.id = 'bot';
   raiz.innerHTML = `
     <section class="bot-panel" role="dialog" aria-label="Asistente de Vigía" aria-hidden="true">
-      <header class="bot-cab"><span class="bot-mini">${iconoBot()}</span><div><b>${esc(o.nombre || 'Vigía')}</b><small>${esc(o.lema || 'La IA redacta; las cifras salen del motor')}</small></div><button class="bot-x" aria-label="Cerrar">${ic('cerrar', 18)}</button></header>
+      <header class="bot-cab"><span class="bot-mini"><span class="bot-robot" aria-hidden="true"></span></span><div><b>${esc(o.nombre || 'Vigía')}</b><small>${esc(o.lema || 'La IA redacta; las cifras salen del motor')}</small></div><button class="bot-x" aria-label="Cerrar">${ic('cerrar', 18)}</button></header>
       <div class="bot-msgs" aria-live="polite"></div>
       <div class="bot-sug"></div>
       <form class="bot-form"><label class="oculto" for="bot-in">Pregunta a Vigía</label><input id="bot-in" autocomplete="off" placeholder="${esc(o.placeholder || 'Pregunta o escribe para filtrar…')}"><button class="bot-env" aria-label="Enviar">${ic('enviar', 18)}</button></form>
     </section>
-    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-aro"></span>${iconoBot()}<span class="bot-aviso" hidden>${ABIERTAS.length}</span></button>`;
+    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-robot" aria-hidden="true"></span><span class="bot-aviso" hidden>${ABIERTAS.length}</span></button>`;
   document.body.appendChild(raiz);
   const btn = $('.bot-btn', raiz), panel = $('.bot-panel', raiz), msgs = $('.bot-msgs', raiz), inp = $('#bot-in', raiz), sug = $('.bot-sug', raiz);
+  const programarGestos = animarBot(btn);
   const pintarSug = () => { sug.innerHTML = SUG.slice(0, 4).map(x => `<button class="chip-b" data-s="${esc(x)}">${esc(x)}</button>`).join(''); $$('[data-s]', sug).forEach(b => b.onclick = () => preguntar(b.dataset.s)); };
   msgs.innerHTML = `<div class="bm bot-m">Hola. Puedo contarte qué mirar primero, explicar una alerta, comparar regiones o preparar un correo. ${o.filtrar ? 'Si escribes algo como «BK de Madrid que caen», filtro la lista por ti.' : ''}<span class="bm-pie" data-pie-bot>${ic('ok', 11, 3)} Respuestas preparadas en el navegador con los datos de Vigía</span></div>`;
   pintarSug();
   SRV.listo.then(() => { const pie = $('[data-pie-bot]', raiz); if (pie && SRV.ia) pie.innerHTML = `${ic('chispa', 11)} IA conectada: redacta la IA y las cifras las comprueba el motor`; });
-  const abrir = () => { raiz.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); panel.setAttribute('aria-hidden', 'false'); $('.bot-aviso', raiz).hidden = true; setTimeout(() => inp.focus(), 380); };
-  const cerrar = () => { raiz.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); panel.setAttribute('aria-hidden', 'true'); };
+  const abrir = () => { raiz.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); programarGestos(); panel.setAttribute('aria-hidden', 'false'); $('.bot-aviso', raiz).hidden = true; setTimeout(() => inp.focus(), 380); };
+  const cerrar = () => { raiz.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); programarGestos(); panel.setAttribute('aria-hidden', 'true'); };
   btn.onclick = () => raiz.classList.contains('on') ? cerrar() : abrir();
   $('.bot-x', raiz).onclick = cerrar;
   function preguntar(q) {
@@ -654,14 +669,12 @@ function montarBot(o = {}) {
     if (o.filtrar && f.txt && !/[?¿]/.test(q) && !SIMULA.test(sinTilde(q)) && o.filtrar(f, q)) {
       msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m">Hecho: he filtrado la lista por <b>${esc(f.txt)}</b>.</div>`); msgs.scrollTop = 1e6; sonido(); return;
     }
-    raiz.classList.add('piensa');
     msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m" data-pens><span class="puntos-esc"><i></i><i></i><i></i></span></div>`); msgs.scrollTop = 1e6;
     Promise.all([responderIA(q, E.sel && POR_ID.get(E.sel)), esperar(MOV ? 650 : 0)]).then(([R]) => {
       const m = $('[data-pens]', msgs); m.dataset.origen = R.ia ? 'ia' : 'navegador'; m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
       /* se traduce entera antes de escribirla: por trozos la traducción no la reconoce y se vería en español */
       const el = $('.bm-tx', m), pal = tr(R.txt).split(/(\s+)/); let k = 0;
       const fin = () => {
-        raiz.classList.remove('piensa');
         m.insertAdjacentHTML('beforeend', (R.cards.length ? `<span class="bm-cards">${R.cards.map(a => `<button class="bm-card" data-a="${a.alerta_id}">${anillo(scoreDe(a), 30, 3.5)}<span><b>${esc(a.restaurante)} · ${esc(a.canal)}</b><small>${tipoTxt(a.tipo_alerta)}</small></span><em class="num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</em></button>`).join('')}</span>` : '')
           + (R.copiar ? `<button class="chip-b bm-cop">${ic('copiar', 13)} Copiar</button>` : '') + (R.sug ? `<span class="bm-cards">${SUG.map(x => `<button class="chip-b" data-s2="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '') + `<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span>`);
         $$('[data-a]', m).forEach(b => b.onclick = () => { o.abrir && o.abrir(b.dataset.a); });
