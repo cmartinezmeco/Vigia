@@ -33,6 +33,10 @@ datos:
   nivel_ticket: false
 
 baseline:
+  diario: false                  # el perfil RBE activa el ajuste diario causal del calendario
+  calendario_min_observaciones: 200
+  calendario_min_indicador: 20
+  calendario_limite_log: 1.0     # excluye residuos extremos al ajustar el calendario diario
   lags_rapido: [7, 14, 21, 28, 35, 42]          # mismo día de la semana, 6 semanas previas
   lags_lento: [35, 42, 49, 56, 63, 70, 77, 84]  # semanas 5 a 12 hacia atrás (referencia "antes del cambio")
   min_obs_rapido: 3
@@ -71,6 +75,23 @@ deteccion:
   # Capa ML (Isolation Forest) como segunda opinión multivariante
   usar_isolation_forest: true
   contaminacion_if: 0.01
+
+explicados:
+  # Días que no pueden ser anomalía según el enunciado (src/vigia/explicados.py)
+  periodo_inicio: null            # con datos del reto: 2023-08-05 (config/rbe.yaml)
+  periodo_fin: null
+  fechas_fijas: ["12-24", "12-25", "12-31", "01-01", "01-05", "01-06"]
+  semanas_apertura: 8             # tras la apertura del restaurante o el alta del canal
+  semanas_cierre: 4               # antes del cierre del restaurante o la baja del canal
+  cierre_largo_dias: 7            # un cierre de 7 días o más es una reforma…
+  margen_cierre_dias: 7           # …y se excluyen los 7 días de antes y de después
+  min_ventas_esperadas: 150       # canal muy pequeño ese día
+  min_tickets_esperados: 25
+  # Días compartidos (neutros): al menos esta proporción de los restaurantes de una comunidad o de España se
+  # desvía más de este porcentaje en el mismo sentido. Provisional: se ajusta en la calibración.
+  compartido_desviacion: 0.30
+  compartido_proporcion: 0.50
+  compartido_min_restaurantes: 20
 
 priorizacion:
   impacto_ref_eur: 2500           # impacto con el que la componente económica vale 0,5

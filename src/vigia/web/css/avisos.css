@@ -1,0 +1,20 @@
+/* avisos, tooltip, confeti */
+.avisos{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.aviso{pointer-events:auto;background:var(--aviso-bg, var(--tx));color:var(--aviso-tx, var(--bg));padding:10px 16px 10px 10px;border-radius:999px;font-size:14px;font-weight:600;box-shadow:var(--sh-l);display:flex;gap:10px;align-items:center;animation:avisoE .4s var(--curva-s) both}
+.av-ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--ok-tx);color:#fff;animation:pop .45s var(--curva-s) .1s both}
+.aviso.sale{animation:avisoS .25s ease-in both}
+.aviso button{background:transparent;border:0;color:inherit;text-decoration:underline;cursor:pointer;font-weight:700}
+@keyframes avisoE{from{opacity:0;transform:translateY(14px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes avisoS{to{opacity:0;transform:translateY(10px)}}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.tip{position:fixed;z-index:210;pointer-events:none;background:var(--tip-bg, var(--tx));color:var(--tip-tx, var(--bg));font-size:12.5px;line-height:1.45;padding:8px 11px;border-radius:9px;box-shadow:var(--sh-l);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;max-width:260px}
+.tip.on{opacity:1;transform:none}
+.tip small{opacity:.7}
+.confeti{position:fixed;inset:0;pointer-events:none;z-index:300}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .m-pulso,.m-halo{display:none}
+}
+

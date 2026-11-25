@@ -50,4 +50,8 @@ def cargar_config(ruta: str | os.PathLike | None = None, **overrides: Any) -> Cf
         with open(ruta, encoding="utf-8") as f:
             cfg = _fusionar(cfg, yaml.safe_load(f) or {})
     cfg = _fusionar(cfg, overrides)
+    datos = (RAIZ / cfg["datos"]["dir"]).resolve()
+    carpeta_rbe = (RAIZ / "data" / "rbe").resolve()
+    if (ruta and Path(ruta).stem.casefold() == "rbe") or datos.is_relative_to(carpeta_rbe):
+        cfg["salida"]["dir"] = "outputs/rbe"
     return _envolver(cfg)

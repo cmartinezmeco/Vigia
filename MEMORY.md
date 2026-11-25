@@ -3,22 +3,26 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-25: calculamos el patrón diario de ventas y tickets y lo usamos para aplicar los mínimos y detectar días compartidos (#30 y #29).
+- 2026-11-25: aislamos las salidas reales en `outputs/rbe/` y añadimos una comprobación de archivos preparados para commit (#28).
+- 2026-11-25: front separado por vistas en `web/js` y `web/css`; el orden está en `montaje.py` y la guía de qué fichero tocar, en `docs/FRONT.md`.
+- 2026-11-25: quitamos la barra vertical del pulso por país al ampliar celdas y suavizamos los cambios de mano del batido.
 - 2026-11-25: cambiamos el icono del asistente por el robot que saluda y bebe un batido.
 - 2026-11-18: prototipo Vigía funcionando sobre datos sintéticos (F1 por evento 0,76; detalle en `docs/INFORME_TECNICO.md`). Plantillas de PR e issues listas.
-- Esperando los datos de RBE (llegan en la plataforma el 25/11).
+- 2026-11-25: los datos de RBE cargan con `config/rbe.yaml`: calendario por provincia, sin rellenar huecos con ceros (#26).
 
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| | | |
+| Marcar los días con explicación y los días compartidos | djfuga | #29 · `feat/dias-explicados` |
 
 ## Decisiones
+- 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
 - 2026-11-18: desarrollo en GitHub; el viernes 27 se sube el código al GitLab de la plataforma.
 - 2026-11-18: commits y títulos de PR en Conventional Commits en español; PR a `main` con plantilla y 1 aprobación; ramas `tipo/descripcion-breve`.
 - 2026-11-18: sin reparto fijo de áreas; cada uno coge la issue que le toca a quien esté libre.
 
 ## Pendiente
-- Recibir los datos de RBE y escribir `config/rbe.yaml` (guía en `docs/DATOS_REALES.md`).
 - Saber qué servicio de IA generativa da la plataforma (claves en el canal general de Teams) y conectarlo en `genai.py`.
 - Comprobar si el pipeline corre en Databricks o hay que adaptarlo a notebooks.
 - Pasar el código a GitLab antes del viernes 27 a las 10:00.

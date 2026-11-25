@@ -10,7 +10,6 @@ Sin dependencias extra: el servidor es `http.server` de la librería estándar.
 """
 from __future__ import annotations
 
-import base64
 import csv
 import json
 import math
@@ -25,9 +24,9 @@ import pandas as pd
 from . import explain, genai, geo
 from .config import RAIZ
 from .io import FLAGS, TOTAL
+from .montaje import WEB, construir_html
 from .pipeline import Resultado, serie_alerta
 
-WEB = Path(__file__).with_name("web")
 CAMBIOS = ("cambio_nivel", "cambio_tendencia", "recuperacion")
 CAMPOS = ["alerta_id", "prioridad", "score", "restaurante_id", "restaurante", "marca", "pais", "provincia", "zona",
           "canal", "tipo_alerta", "tipo_negocio", "direccion", "fecha_inicio", "fecha_fin", "fecha_deteccion", "dias",
@@ -267,40 +266,17 @@ def datos_front(res: Resultado, n_top: int = 40, dias: int = 182) -> dict:
             "met": {"f1": g.get("f1"), "p": g.get("precision"), "r": g.get("recall")}}
 
 
-def construir_html(res: Resultado) -> str:
-    """Ensambla plantilla + estilos + lógica + datos en un único documento."""
-    front = res.front if hasattr(res, "front") else datos_front(res)       # datos reales: ya calculados por `vigia detectar`
-    carga = json.dumps(front, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    html = (WEB / "app.html").read_text(encoding="utf-8")
-    # La tipografía va incrustada: la página no depende de internet (la sala del hackathon puede no tenerlo)
-    fuentes = "".join(
-        f"@font-face{{font-family:'{familia}';font-style:normal;font-weight:300 800;font-display:swap;"
-        f"src:url(data:font/woff2;base64,{base64.b64encode((WEB / fichero).read_bytes()).decode('ascii')}) format('woff2')}}"
-        for familia, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2"),
-                                  ("Barlow Condensed", "barlow-condensed.woff2"), ("Vigia Mono", "vigia-mono.woff2")))
-    css = (WEB / "app.css").read_text(encoding="utf-8").replace("/*__FUENTE__*/", fuentes)
-    robot = base64.b64encode((WEB / "robot.png").read_bytes()).decode("ascii")
-    css = css.replace("__ROBOT_PNG__", robot)
-    for gesto in ("saludo", "batido"):
-        atlas = base64.b64encode((WEB / f"robot-{gesto}.webp").read_bytes()).decode("ascii")
-        css = css.replace(f"__ROBOT_{gesto.upper()}__", atlas)
-    return (html.replace("/*__CSS__*/", css)
-                .replace("/*__JS__*/", "\n".join((WEB / f).read_text(encoding="utf-8") for f in ("i18n.js", "app.js"))
-                         .replace("</script", "<\\/script"))
-                .replace("/*__DATOS__*/null", carga))
-
-
 def generar_app(res: Resultado, ruta: str | Path | None = None) -> Path:
     ruta = Path(ruta or Path(res.cfg.salida.dir) / "vigia_app.html")
     ruta = ruta if ruta.is_absolute() else RAIZ / ruta
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(construir_html(res), encoding="utf-8")
+    ruta.write_text(construir_html(res.front if hasattr(res, "front") else datos_front(res)), encoding="utf-8")
     return ruta
 
 
 # ------------------------------------------------------------------ servidor
 def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") -> ThreadingHTTPServer:
-    html = construir_html(res).encode("utf-8")
+    html = construir_html(res.front if hasattr(res, "front") else datos_front(res)).encode("utf-8")
     llm = genai.crear_llm(res.cfg)
     proveedor, modelo = genai.proveedor_y_modelo(res.cfg)
     salida = Path(res.cfg.salida.dir)

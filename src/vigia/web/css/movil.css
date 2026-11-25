@@ -1,0 +1,71 @@
+/* ---------- móvil (hasta 760 px): el riel pasa a ser una barra de pestañas abajo, los filtros y el asistente
+   salen justo encima, todo va a una columna con 16 px de margen y el detalle ocupa la pantalla entera */
+@media (max-width:760px){
+  .escena{padding:18px 16px 120px;gap:24px}
+  .riel{left:16px;right:16px;top:auto;bottom:12px;translate:none;flex-direction:row;align-items:center;gap:2px;padding:6px;border-radius:26px}
+  .riel:hover,.riel:has(:focus-visible){border-radius:26px}
+  .riel .logo,.riel .sep{display:none}
+  .riel .grupo{flex-direction:row;flex:1;justify-content:space-between;gap:2px}
+  .riel .ind{right:auto;width:48px}
+  .riel a,.riel button{justify-content:center;gap:0;padding:0;min-width:48px;flex:1}
+  .riel .t,.riel:hover .t,.riel:has(:focus-visible) .t{display:none}
+  .riel .ib{flex:none;width:48px}
+  .riel .n{left:auto;right:calc(50% - 22px);top:4px}
+  .ornamento{left:16px;right:16px;width:auto;translate:none;bottom:80px}
+  .panel-f{max-height:min(60vh,520px);overflow-y:auto;padding:16px;border-radius:24px}
+  .panel-f .in{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .bot{right:16px;bottom:82px;width:56px;height:56px}
+  .bot-btn{width:56px;height:56px}
+  .bot-panel{height:min(560px,calc(100vh - 110px))}
+  .avisos{left:16px;right:16px;bottom:150px;transform:none}
+  .saludo{font-size:34px}
+  .titulo{font-size:32px}
+  .ventana{padding:20px 18px;border-radius:26px}
+  .asa{width:80px;margin-left:-40px}
+  .v-mapa{min-height:0}
+  .mapa-lienzo{padding:58px 4px 70px}
+  .ley-flota{gap:6px 12px;padding:7px 12px;border-radius:16px;font-size:12px}
+  .ley-flota.abajo{left:10px;right:10px;bottom:10px}
+  .ley-flota.abajo span:last-child{display:none}
+  .ley-flota.arriba{left:10px;right:auto;top:auto;bottom:74px}
+  .ley-flota .esc i{width:56px}
+  .v-mapa.grande .mapa-lienzo{padding:58px 4px 124px}
+  .rebob-o{gap:8px;height:52px;bottom:12px;width:calc(100% - 20px)}
+  .rebob-o .play{width:38px;height:38px}
+  .rebob-o .fecha{min-width:0;font-size:12px}
+  .rebob-o .vel{display:none}
+  .g-c{width:118px;height:118px}
+  .g-c b{font-size:23px}.g-c b.largo{font-size:18px}
+  .g-t small{font-size:12.5px}
+  .v-brief{padding:20px 16px 22px}
+  .nav-b{margin-left:0;width:100%;justify-content:space-between}
+  .baraja{margin-top:64px}
+  .carta-b{padding:20px 18px;gap:18px;border-radius:24px;min-height:0}
+  .ojeada{left:18px;right:18px}
+  .carta-b h3{font-size:22px}
+  .carta-b p{font-size:14.5px}
+  .mosaico{grid-template-columns:minmax(0,1fr);gap:14px}
+  .tarj{padding:18px;border-radius:24px}
+  .marcas .g-c{width:92px;height:92px}
+  .marcas .g-c b{font-size:16px}
+  .prog-c{width:100%;border-radius:28px;padding:12px 16px 12px 12px}
+  .kanban{gap:16px}
+  .col{min-height:0}
+  .lateral{width:100%;height:100%;border-radius:0;border:0}
+  .lateral .p-head{padding:16px 16px 14px}
+  .lateral .p-top{gap:12px;align-items:flex-start}
+  .lateral .p-top .anillo-p{width:50px!important;height:50px!important;font-size:18px}
+  .lateral .p-top .anillo-p svg{width:50px;height:50px}
+  .lateral .p-tit{font-size:19px}
+  .lateral .p-cerrar{width:38px;height:38px}
+  .lateral .p-scroll{padding:14px 10px 60px}
+  .lateral .p-sec{padding:2px 14px 4px;border-radius:20px;margin-bottom:12px}
+  .pc-n{width:30px;height:30px;font-size:13px}
+  .pc-t b{font-size:16.5px}
+  .lateral .p-hechos b{font-size:19px}
+  .lateral .p-hechos>div{padding:12px}
+  .p-dos{grid-template-columns:minmax(0,1fr)}
+  .p-acciones{flex-wrap:wrap}
+  .graf{margin-left:38px}
+}
+

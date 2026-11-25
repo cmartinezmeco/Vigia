@@ -1,0 +1,35 @@
+/* matriz por niveles */
+.matriz-niv{font-size:12px}
+.matriz-pulso{overflow-x:auto;overflow-y:hidden;padding-bottom:8px}
+.mn-f{display:grid;grid-template-columns:minmax(150px,210px) repeat(26,minmax(0,1fr)) 56px 26px;gap:2px;align-items:center;padding:2px 0;border-radius:8px;transition:background-color .2s}
+.mn-f[role=button]{cursor:pointer}
+.mn-f[role=button]:hover{background:var(--sup2)}
+.mn-f i{display:block;height:14px;border-radius:3px;transition:transform .15s var(--curva)}
+.mn-f i:hover{transform:scale(1.5);position:relative;z-index:2}
+.mn-n{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+.mn-t{overflow:hidden;text-overflow:ellipsis}
+.mn-n small{color:var(--tx3);font-size:11px;flex:none}
+.mn-flecha{width:14px;flex:none;display:inline-grid;place-items:center;transition:transform .25s var(--curva);color:var(--tx3)}
+.mn-f.abierto .mn-flecha{transform:rotate(90deg)}
+.mn-pais{font-weight:700;font-size:13px;margin-top:8px}
+.mn-pais i{height:18px}
+.mn-reg .mn-n{padding-left:16px;font-weight:600}
+.mn-loc .mn-n{padding-left:36px}
+.mn-loc i{height:11px}
+.mn-loc{animation:entra .3s var(--curva) both}
+.mn-reg{animation:entra .3s var(--curva) both}
+.mn-p{text-align:right;font:600 11.5px var(--f-num)}
+.mn-ab{text-align:center;display:grid;place-items:center}
+.mn-ab b{min-width:18px;height:18px;border-radius:9px;background:var(--ab-bg);color:var(--ab-tx);font:700 10.5px/18px var(--f-num);padding:0 5px}
+.mn-cab{color:var(--tx3);font-size:10.5px;cursor:default}
+
+/* barras semanales */
+.barras{display:flex;align-items:center;gap:3px;height:80px}
+.barras .bw{flex:1;height:100%;display:flex;flex-direction:column}
+.barras .bw>div{flex:1;display:flex}
+.barras .bw>div:first-child{align-items:flex-end}
+.barras .bw>div:last-child{align-items:flex-start;border-top:1px solid var(--ln)}
+.barras b{display:block;width:100%;border-radius:3px;transform-origin:bottom;animation:crece .7s var(--curva) both}
+.barras .bw>div:last-child b{transform-origin:top}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+

@@ -3,7 +3,10 @@ __pycache__/
 .venv/
 .pytest_cache/
 data/rbe/
+/outputs/rbe/
 .env
+.env.*
+anomalias.csv
 CLAUDE.md
 
 # Reglas de la plantilla de IndesIA: no subir datos ni archivos pesados

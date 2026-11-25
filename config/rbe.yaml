@@ -1,0 +1,40 @@
+# Datos reales del reto (Burger King España). Los ficheros van en data/rbe/, que está en .gitignore: no se suben.
+#   vigia -c config/rbe.yaml ejecutar
+# Solo lleva lo que cambia respecto a config/default.yaml.
+
+datos:
+  dir: data/rbe
+  ficheros:
+    ventas: ventas_diarias          # ventas_diarias.csv; restaurantes.csv y calendario.csv mantienen su nombre
+  cache_parquet: true               # copia en parquet en data/rbe/.cache para cargar en menos de un segundo
+  columnas:
+    restaurantes:
+      zona: comunidad_autonoma
+      fecha_apertura: primera_venta # primer día con ventas del restaurante
+      fecha_cierre: ultima_venta    # último día con ventas del restaurante
+  # Los 11 restaurantes sin datos de maestro solo traen marca y fechas: así comparan con el resto del país
+  restaurantes_defecto:
+    marca: Burger King
+    pais: España
+  # El calendario de RBE es por provincia y día. Los locales sin provincia usan un calendario nacional de respaldo
+  # (para cada día, el valor que tiene la mayoría de provincias).
+  calendario_por: provincia
+  calendario_columnas: [tipo_festivo, vispera_festivo, post_festivo, puente, navidad, semana_santa,
+                        fecha_especial, tipo_dia, periodo_especial]
+  # Indicadores que usa el cálculo de lo esperado. tipo_dia no sirve: su «vispera» incluye los viernes y su
+  # «festivo», los sábados.
+  calendario_flags:
+    festivo: [tipo_festivo, fecha_especial]
+    no_lectivo: [vispera_festivo]
+  # anomalias.csv solo admite estos canales: la serie TOTAL del restaurante es interna y no se entrega
+  canales_entrega: [sala, domicilio, autoking]
+
+baseline:
+  diario: true
+  # Comparables nacionales por canal; alternativas: [zona], [tipologia] o [zona, tipologia].
+  segmentos_comparables: []
+
+# Periodo que evalúa el jurado; julio de 2023 solo sirve de histórico
+explicados:
+  periodo_inicio: 2023-08-05
+  periodo_fin: 2026-09-30

@@ -35,7 +35,7 @@ temporal en tres bandas.
   ser una barra de pestañas abajo. Los filtros se abren desde «Filtros» en Alertas y la búsqueda en lenguaje
   natural, desde el asistente.
 - **Claro y oscuro**, con colores propios para cada modo.
-- **Logo: el catalejo.** Un catalejo en 3D (tramos vistos en perspectiva, `LOGO` en `app.js`; prototipo en
+- **Logo: el catalejo.** Un catalejo en 3D (tramos vistos en perspectiva, `LOGO` en `js/logo.js`; prototipo en
   `prototipos/logo/catalejo-clasico.html`). Fijo en el riel y en el favicon. Al abrir la app, la primera vez en cada
   sesión, corre una vez: gira hacia nosotros, nos acercamos al ocular y su aro se convierte en el visor con la línea
   de ventas y el pico. Se salta con un clic o Esc y no aparece con «reducir movimiento».
@@ -73,15 +73,41 @@ Aprendidas a base de iterar; conviene no romperlas:
 
 ```
 src/vigia/web.py                 datos_app() arma el JSON completo; datos_front() lo compacta para la interfaz;
-                                 construir_html() lo ensambla en un fichero; crear_servidor() expone la API
+                                 crear_servidor() expone la API
+src/vigia/montaje.py             construir_html() junta plantilla, estilos, lógica y datos en un fichero; aquí está el
+                                 orden de las partes
 src/vigia/web/app.html           estructura: fondo, riel, escena, filtros, detalle
-src/vigia/web/app.css            estilo base y, al final, Retrofuturo (variables para claro y oscuro; móvil por debajo de 760 px)
-src/vigia/web/app.js             tres partes: núcleo (datos, gráficos SVG, mapa, matriz, detalle, asistente),
-                                 kit (filtros, plan, tareas, rebobinar, ajustes, rutas, servidor) y la composición
+src/vigia/web/js/                lógica, un fichero por vista; nucleo y datos primero, arranque el último
+src/vigia/web/css/               estilos por capas, un fichero por vista
+src/vigia/web/i18n.js            idiomas
 src/vigia/web/*.woff2             tipografías Funnel, Barlow Condensed y Vigia Mono (OFL)
 src/vigia/web/mapa.json          contornos de países (Natural Earth, dominio público, vía world-atlas)
 src/vigia/geo.py                 coordenadas aproximadas de provincias; si el maestro trae lat y lon, se usan esas
 ```
+
+### Qué fichero tocar
+
+| Quiero cambiar | JS (`web/js/`) | CSS (`web/css/`) |
+|---|---|---|
+| Formato, estado común, tema, avisos | `nucleo.js` | `base.css`, `avisos.css` |
+| Datos derivados y llamadas al servidor | `datos.js` | |
+| Iconos, gráficos, anillos | `componentes.js` | `base.css` |
+| Filtros y barra de búsqueda | `filtros.js` | `filtros.css` |
+| Mapa | `mapa.js` | `mapa.css` |
+| Hoy | `hoy.js` | `hoy.css` |
+| Alertas | `historico.js` | `historico.css` |
+| La red | `red.js` | `red.css`, `matriz.css` |
+| Detalle de una alerta | `detalle.js` | `detalle-base.css`, `detalle.css` |
+| Tareas | `tareas.js` | `tareas.css` |
+| Asistente | `chat.js` | `chat-base.css`, `chat.css` |
+| Ajustes | `ajustes.js` | `ajustes.css` |
+| Logo, fondo y arranque | `logo.js`, `arranque.js` | `arranque.css` |
+| Riel, móvil, piezas sueltas y estilo Retrofuturo | `arranque.js` | `cristal.css`, `movil.css`, `extras.css`, `retro.css`, `retro-cierre.css` |
+
+- Todo acaba en un único `<script>` y un único `<style>`: los nombres son compartidos entre ficheros.
+- Un fichero nuevo se añade a la lista de `montaje.py`; si falta, falla `tests/test_montaje.py`.
+- El orden del CSS decide qué regla manda. `retro.css` y `chat.css` van después de las vistas y pueden ganarles.
+- Cada vista toca solo sus ficheros. Lo de `movil.css`, `extras.css` y `retro.css` es común: se avisa antes de cambiarlo.
 
 API del servidor: `GET /api/estado`, `POST /api/copilot`, `POST /api/explicar`, `POST /api/feedback`. Al abrirse
 por http, la app consulta `/api/estado`; si hay IA, el asistente, las preguntas del detalle y la explicación pasan
