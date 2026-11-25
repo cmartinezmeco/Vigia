@@ -295,8 +295,7 @@ def generar_app(res: Resultado, ruta: str | Path | None = None) -> Path:
 def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     html = construir_html(res).encode("utf-8")
     llm = genai.crear_llm(res.cfg)
-    proveedor = (os.environ.get("VIGIA_LLM_PROVIDER") or res.cfg.genai.proveedor or "none").lower()
-    modelo = os.environ.get("VIGIA_LLM_MODEL") or res.cfg.genai.modelo or ""
+    proveedor, modelo = genai.proveedor_y_modelo(res.cfg)
     salida = Path(res.cfg.salida.dir)
     salida = salida if salida.is_absolute() else RAIZ / salida
     cerrojo = threading.Lock()

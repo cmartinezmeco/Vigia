@@ -31,3 +31,66 @@ def test_ia_caida_no_rompe(resultado):
         raise TimeoutError("sin red")
     r = genai.responder("¿Qué miro primero?", resultado.alertas, falla)
     assert r["origen"] == "plantilla" and "IA no disponible" in r["aviso"]
+
+
+# ---------------------------------------------------------------- Azure OpenAI
+def _sin_variables_ia(monkeypatch):
+    for v in ("VIGIA_LLM_PROVIDER", "VIGIA_LLM_MODEL", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY",
+              "AZURE_OPENAI_DEPLOYMENT", "AZURE_OPENAI_API_VERSION"):
+        monkeypatch.delenv(v, raising=False)
+
+
+def _openai_falso(monkeypatch, rechaza_max_tokens=False):
+    """Sustituye el paquete openai por uno falso que registra las llamadas."""
+    import sys
+    import types
+    llamadas = {"cliente": None, "chat": []}
+
+    class Completions:
+        def create(self, **kw):
+            llamadas["chat"].append(kw)
+            if rechaza_max_tokens and "max_tokens" in kw:
+                raise RuntimeError("Unsupported parameter: 'max_tokens'")
+            msg = types.SimpleNamespace(content="respuesta de prueba")
+            return types.SimpleNamespace(choices=[types.SimpleNamespace(message=msg)])
+
+    class AzureOpenAI:
+        def __init__(self, **kw):
+            llamadas["cliente"] = kw
+            self.chat = types.SimpleNamespace(completions=Completions())
+
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(AzureOpenAI=AzureOpenAI))
+    return llamadas
+
+
+def test_azure_sin_configurar_usa_plantillas(resultado, monkeypatch):
+    _sin_variables_ia(monkeypatch)
+    monkeypatch.setenv("VIGIA_LLM_PROVIDER", "azure")
+    assert genai.crear_llm(resultado.cfg) is None
+
+
+def test_azure_usa_endpoint_clave_y_despliegue(resultado, monkeypatch):
+    _sin_variables_ia(monkeypatch)
+    llamadas = _openai_falso(monkeypatch)
+    monkeypatch.setenv("VIGIA_LLM_PROVIDER", "azure")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://ejemplo.openai.azure.com/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "clave-de-prueba")
+    monkeypatch.setenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
+    llm = genai.crear_llm(resultado.cfg)
+    assert llm("sistema", "usuario") == "respuesta de prueba"
+    assert llamadas["cliente"]["azure_endpoint"] == "https://ejemplo.openai.azure.com/"
+    assert llamadas["cliente"]["api_key"] == "clave-de-prueba"
+    assert llamadas["chat"][0]["model"] == "gpt-4o"
+    assert genai.proveedor_y_modelo(resultado.cfg) == ("azure", "gpt-4o")
+
+
+def test_azure_modelo_de_razonamiento_reintenta_sin_max_tokens(resultado, monkeypatch):
+    _sin_variables_ia(monkeypatch)
+    llamadas = _openai_falso(monkeypatch, rechaza_max_tokens=True)
+    monkeypatch.setenv("VIGIA_LLM_PROVIDER", "azure")
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://ejemplo.openai.azure.com/")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "clave-de-prueba")
+    monkeypatch.setenv("AZURE_OPENAI_DEPLOYMENT", "o4-mini")
+    llm = genai.crear_llm(resultado.cfg)
+    assert llm("sistema", "usuario") == "respuesta de prueba"
+    assert "max_completion_tokens" in llamadas["chat"][-1] and "temperature" not in llamadas["chat"][-1]

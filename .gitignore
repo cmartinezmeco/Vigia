@@ -5,3 +5,18 @@ __pycache__/
 data/rbe/
 .env
 CLAUDE.md
+
+# Reglas de la plantilla de IndesIA: no subir datos ni archivos pesados
+**/*.pdf
+**/*.xlxs
+**/*.csv
+**/*.xls
+**/*.ods
+**/*.parquet
+**/*.avro
+**/*.log
+**/*.csv.gz
+**/*.json.gz
+**/*.tar.gz
+**/*.zip
+**/*.test
