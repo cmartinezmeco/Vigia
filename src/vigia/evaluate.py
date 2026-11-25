@@ -166,3 +166,58 @@ def resumen_texto(res: dict) -> str:
     c = res["celda_restaurante_dia_puntual"]
     lin.append(f"Celda restaurante·día (puntuales): precision {c['precision']:.3f} · recall {c['recall']:.3f} · F1 {c['f1']:.3f}")
     return "\n".join(lin)
+
+
+# ------------------------------------------------------------------ métricas del reto (una fila por restaurante · canal · día)
+CLAVE = ["restaurante_id", "canal", "fecha"]
+
+
+def _normalizar(df: pd.DataFrame) -> pd.DataFrame:
+    out = df.copy()
+    out["restaurante_id"] = out["restaurante_id"].astype(str)
+    out["canal"] = out["canal"].astype(str)
+    out["fecha"] = pd.to_datetime(out["fecha"]).dt.strftime("%Y-%m-%d")
+    out["tipo"] = out["tipo"].astype(str)
+    return out
+
+
+def metricas_reto(alertas: pd.DataFrame, clave: pd.DataFrame, neutros: pd.DataFrame | None = None) -> dict:
+    """Métricas del enunciado. `alertas`: restaurante_id, canal, fecha, tipo y, opcional, score (sin score vale 0).
+    `clave`: restaurante_id, canal, fecha, tipo y, opcional, impacto_eur. `neutros`: celdas (restaurante_id, canal,
+    fecha) que no cuentan: una alerta en ellas ni suma ni resta.
+
+    - Acierto: restaurante, canal y día exactos **y** el mismo tipo (caída o subida).
+    - F1 (con tipo), la métrica principal; F1 detección: lo mismo sin mirar el tipo.
+    - precision@100: aciertos entre las 100 alertas de más score, **dividido siempre entre 100**. A igual score
+      desempata el orden de las filas.
+    - Recall por impacto: Σ |impacto €| de las anomalías acertadas / Σ |impacto €| de todas.
+    """
+    a, k = _normalizar(alertas), _normalizar(clave)
+    a["_orden"] = np.arange(len(a))
+    if neutros is not None and len(neutros):
+        n = neutros.copy()
+        n["fecha"] = pd.to_datetime(n["fecha"]).dt.strftime("%Y-%m-%d")
+        fuera = set(map(tuple, n[CLAVE].astype(str).values))
+        a = a[[tuple(x) not in fuera for x in a[CLAVE].values]]
+    tipo_clave = {tuple(x[:3]): x[3] for x in k[CLAVE + ["tipo"]].values}
+    celda = [tuple(x) for x in a[CLAVE].values]
+    a["_detecta"] = [c in tipo_clave for c in celda]
+    a["_acierta"] = [tipo_clave.get(c) == t for c, t in zip(celda, a["tipo"])]
+    n_a, n_k = len(a), len(k)
+
+    def f1(p: float, r: float) -> float:
+        return 2 * p * r / (p + r) if p + r else 0.0
+
+    aciertos, detectadas = int(a._acierta.sum()), int(a._detecta.sum())
+    p, r = (aciertos / n_a if n_a else 0.0), (aciertos / n_k if n_k else 0.0)
+    pd_, rd = (detectadas / n_a if n_a else 0.0), (detectadas / n_k if n_k else 0.0)
+    score = a["score"] if "score" in a else pd.Series(0.0, index=a.index)
+    top = a.assign(_s=pd.to_numeric(score, errors="coerce").fillna(0)).sort_values(["_s", "_orden"],
+                                                                                    ascending=[False, True]).head(100)
+    acertadas = {c for c, ok in zip(celda, a._acierta) if ok}
+    imp = k["impacto_eur"].abs() if "impacto_eur" in k else pd.Series(1.0, index=k.index)
+    total_imp = float(imp.sum())
+    imp_ok = float(imp[[tuple(x) in acertadas for x in k[CLAVE].values]].sum())
+    return {"alertas": n_a, "anomalias": n_k, "aciertos": aciertos, "precision": p, "recall": r, "f1": f1(p, r),
+            "f1_deteccion": f1(pd_, rd), "precision_100": int(top._acierta.sum()) / 100,
+            "recall_impacto": imp_ok / total_imp if total_imp else 0.0}
