@@ -1,47 +1,65 @@
 # Guía para conectar los datos de RBE
 
-El enunciado anuncia datos de ventas a nivel de ticket y canal para un conjunto acotado de restaurantes, más
-calendario y maestro de restaurantes. Varias cosas están marcadas como pendientes de validar (granularidad, histórico,
-anonimización, variables y etiquetas), así que esta guía cubre las dos formas en que pueden llegar.
+Los datos del reto son las ventas diarias de 541 restaurantes Burger King de España por canal (sala, domicilio y
+autoking), del 01/07/2023 al 30/09/2026, con el maestro de restaurantes y un calendario por provincia y día.
+**Nunca se suben al repositorio**: `data/rbe/` está en `.gitignore`.
 
 ## 1. Colocar los ficheros
 
+Del paquete del reto se copian a `data/rbe/` **solo** los ficheros para estudiantes:
+
 ```
 data/rbe/
-  ventas.csv          (o .parquet)
-  calendario.csv
-  restaurantes.csv
-  etiquetas.csv       (opcional)
+  ventas_diarias.csv    restaurante · fecha · canal · ventas · tickets · ticket_medio
+  restaurantes.csv      maestro: provincia, tipología, tamaño… y primera_venta / ultima_venta
+  calendario.csv        una fila por provincia y día: festivos, vísperas, puentes, Navidad, Semana Santa…
 ```
 
-## 2. Escribir `config/rbe.yaml`
+## 2. Cargar con `config/rbe.yaml`
 
-Solo lo que cambia respecto a `config/default.yaml`. A la izquierda el nombre canónico; a la derecha, el de RBE.
-
-```yaml
-datos:
-  dir: data/rbe
-  nivel_ticket: false
-  columnas:
-    ventas:
-      restaurante_id: store_id
-      fecha: business_date
-      canal: channel
-      ventas: net_sales
-      tickets: transactions
-    restaurantes:
-      restaurante_id: store_id
-      nombre: store_name
-      marca: brand
-      pais: country
-      fecha_apertura: open_date
-      fecha_cierre: close_date
-    calendario:
-      fecha: date
-      pais: country
-      festivo: is_holiday
-      campania: is_campaign
+```bash
+vigia -c config/rbe.yaml ejecutar
 ```
+
+`config/rbe.yaml` solo lleva lo que cambia respecto a `config/default.yaml`:
+
+| Ajuste | Qué hace |
+|---|---|
+| `ficheros.ventas: ventas_diarias` | Nombre del fichero de ventas, configurable (por defecto `ventas`) |
+| `cache_parquet: true` | Guarda una copia en parquet en `data/rbe/.cache/`; las siguientes cargas leen la copia mientras el CSV no cambie |
+| `columnas.restaurantes` | `primera_venta` y `ultima_venta` son la apertura y el cierre; `comunidad_autonoma` es la zona |
+| `restaurantes_defecto` | Marca y país para los 11 restaurantes sin datos de maestro |
+| `calendario_por: provincia` | El calendario se cruza por **fecha + provincia**, no por país |
+| `calendario_columnas` | Columnas del calendario que se conservan para cada serie: `tipo_festivo, vispera_festivo, post_festivo, puente, navidad, semana_santa, fecha_especial, tipo_dia, periodo_especial` |
+| `calendario_flags` | `festivo` = `tipo_festivo` o `fecha_especial` con valor; `no_lectivo` = `vispera_festivo = 1` |
+| `canales_entrega` | Canales que admite `anomalias.csv`: la serie TOTAL del restaurante es interna |
+
+### Decisiones de la carga
+
+- **Un día sin fila no es un cero.** Es un día sin ventas (cierre, canal sin servicio o dato que falta) y no se
+  evalúa. Antes se rellenaba con 0 y cada hueco acababa siendo una falsa caída.
+- **El calendario se lee con `keep_default_na=False`**: un vacío significa «no», no «dato que falta».
+- **`tipo_dia` no sirve para descontar días:** su «vispera» incluye los viernes y su «festivo», los sábados. Se
+  conserva, pero los indicadores salen de `tipo_festivo`, `vispera_festivo` y `fecha_especial`.
+- **Los 11 restaurantes sin datos de maestro** se cargan igual. Como no tienen provincia, usan un calendario
+  nacional de respaldo: para cada día, el valor que tiene la mayoría de provincias. Quedan marcados en
+  `panel.series.calendario_respaldo`.
+- **Alta y baja de cada canal:** el primer y el último día con ventas de cada serie, en `alta_canal` y
+  `baja_canal`. La apertura y el cierre del restaurante salen de `primera_venta` y `ultima_venta`.
+- **La serie TOTAL** (suma de los canales del restaurante) se sigue calculando para uso interno, con
+  `entrega = False`: lo que se entregue debe filtrar por `panel.series.entrega`.
+
+### Comprobaciones (`tests/test_datos_rbe.py`)
+
+Con los datos en `data/rbe/`, las pruebas comprueban que:
+
+- Los recuentos coinciden con el enunciado: 1.377.194 filas, 541 restaurantes, 1.188 días, 48 provincias,
+  57.024 filas de calendario y las filas y restaurantes de cada canal.
+- El panel tiene exactamente 1.377.194 datos en las 1.325 series entregables y ningún cero inventado.
+- Los 11 restaurantes sin maestro tienen serie y calendario de respaldo.
+- La carga tarda menos de 30 s con la caché en parquet.
+
+Sin los datos, estas pruebas se saltan y el resto usa ficheros pequeños inventados con el mismo formato.
 
 ### Si llegan a nivel de ticket
 
@@ -62,18 +80,11 @@ Si las columnas de ticket tienen otros nombres, renómbralas antes o ajusta los 
 | `etiquetas.csv` | No se calcula F1; se valida revisando el top de alertas |
 | Fechas de apertura y cierre | Los primeros 70 días de cada serie quedan igualmente sin puntuar |
 
-## 3. Ejecutar y comprobar
-
-```bash
-vigia -c config/rbe.yaml ejecutar
-```
-
-Lista de comprobación tras la primera ejecución:
+## 3. Comprobar tras la primera ejecución
 
 - [ ] El número de restaurantes, series y días del primer mensaje coincide con lo esperado.
 - [ ] `outputs/efectos_calendario.csv` tiene sentido (un festivo sube o baja lo que negocio esperaría).
 - [ ] No hay cientos de alertas el mismo día: si las hay, falta un festivo o evento en el calendario.
-- [ ] Las alertas de «venta cero» corresponden a cierres reales y no a huecos de carga.
 - [ ] Las 20 primeras alertas, revisadas con el mentor, tienen sentido.
 
 ## 4. Etiquetas y calibración
