@@ -15,8 +15,6 @@ data/rbe/
   calendario.csv        una fila por provincia y día: festivos, vísperas, puentes, Navidad, Semana Santa…
 ```
 
-La carpeta del jurado que viene en el mismo paquete no se copia ni se abre.
-
 ## 2. Cargar con `config/rbe.yaml`
 
 ```bash
