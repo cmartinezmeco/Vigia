@@ -1,0 +1,4 @@
+{
+ "error": "Faltan las alertas precalculadas.",
+ "que_hacer": "Ejecuta `vigia -c config/rbe.yaml hoy`."
+}
