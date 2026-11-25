@@ -43,3 +43,14 @@ explicados:
 # y el mercado del detector por episodios (el código se conserva)
 deteccion:
   tipos_activos: [puntual]
+
+# Umbrales de la definición de anomalía (reto.py). Los elige `vigia calibrar` con validación temporal.
+reto:
+  umbral_z: 4.0             # veces la variabilidad propia de la serie
+  banda_log: 0.5            # cambio que importa: caída por debajo del 61 %, subida por encima del 165 %
+  neutro_comunidad: 0.20    # día compartido: parte de los locales de una comunidad que se desvía a la vez
+  neutro_espana: 0.04       # o de toda España
+  neutro_min_locales: 8     # y siempre al menos estos locales
+  semanas: 8                # semanas previas con las que se calcula lo esperado
+  min_semanas: 5
+  ventana_escala:           # días para medir la variabilidad; vacío: todo el histórico

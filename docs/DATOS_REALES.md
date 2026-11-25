@@ -108,21 +108,9 @@ de ejecución con `chmod +x .git/hooks/pre-commit`.
 python scripts/comprobar_datos.py || exit $?
 ```
 
-## 4. Etiquetas y calibración
+## 4. Calibración
 
-`etiquetas.csv` necesita: `evento_id, restaurante_id, canal, tipo, fecha_inicio, fecha_fin` (y `pais` para eventos
-de mercado, con `restaurante_id = *`). `tipo` debe ser `puntual`, `cambio_nivel`, `cambio_tendencia` o `mercado`;
-`canal` puede ser `TODOS`.
-
-Si las etiquetas de RBE tienen otra forma (por ejemplo una marca por restaurante y día), hay que convertirlas:
-días contiguos del mismo restaurante forman un evento `puntual`; periodos largos, un `cambio_nivel`.
-
-```bash
-vigia -c config/rbe.yaml calibrar            # escribe config/calibrado.yaml
-```
-
-La calibración elige umbrales en el primer 60 % del periodo y los valida en el resto. Para usarlos, copia el bloque
-`deteccion` de `config/calibrado.yaml` a `config/rbe.yaml`.
+Con `vigia calibrar`, sin etiquetas y con validación temporal: `docs/CALIBRACION.md`.
 
 ## 5. Umbrales que más mueven el resultado
 

@@ -274,6 +274,18 @@ def alertas(res: Resultado, umbral_z: float = 4.0, min_desv: float = 0.30, max_d
     return df.sort_values("score", ascending=False).reset_index(drop=True)
 
 
+# Umbrales de la definición: viven en config/rbe.yaml (bloque `reto`) y los elige `vigia calibrar`
+UMBRALES = dict(cargar_config(RAIZ / "config" / "rbe.yaml")["reto"])
+UMBRAL_Z = float(UMBRALES["umbral_z"])                  # veces la variabilidad propia de la serie
+BANDA_LOG = float(UMBRALES["banda_log"])                # |log(real / esperado)| a partir del que el cambio importa
+NEUTRO_COMUNIDAD = float(UMBRALES["neutro_comunidad"])  # día compartido: parte de los locales de una comunidad…
+NEUTRO_ESPANA = float(UMBRALES["neutro_espana"])        # …o de toda España
+NEUTRO_MIN_LOCALES = int(UMBRALES["neutro_min_locales"])
+SEMANAS = int(UMBRALES["semanas"])                      # semanas previas con las que se calcula lo esperado
+MIN_SEMANAS = int(UMBRALES["min_semanas"])
+VENTANA_ESCALA = UMBRALES.get("ventana_escala") or None # días para medir la variabilidad (None: todo el histórico)
+
+
 def _mediana_previa(Y: np.ndarray, valido: np.ndarray, semanas: int, minimo: int) -> np.ndarray:
     """Mediana del mismo día de la semana en las `semanas` anteriores (solo pasado, días válidos)."""
     T, S = Y.shape
@@ -285,8 +297,8 @@ def _mediana_previa(Y: np.ndarray, valido: np.ndarray, semanas: int, minimo: int
     return med
 
 
-def referencia_historica(D: Datos, semanas: int = 8, min_semanas: int = 5, excl_cfg: dict | None = None,
-                         escala_tipo: str = "iqr") -> Resultado:
+def referencia_historica(D: Datos, semanas: int = SEMANAS, min_semanas: int = MIN_SEMANAS, excl_cfg: dict | None = None,
+                         escala_tipo: str = "iqr", ventana_escala: int | None = VENTANA_ESCALA) -> Resultado:
     """Esperado = mediana del mismo día de la semana en los dos últimos meses × evolución de la cadena ese día.
 
     La evolución de la cadena es la mediana, entre todos los restaurantes con ese canal, del cociente
@@ -319,6 +331,9 @@ def referencia_historica(D: Datos, semanas: int = 8, min_semanas: int = 5, excl_
 
     def escala(L):
         X = np.where(base, L, np.nan)
+        if ventana_escala:                       # solo los días anteriores: no mira al futuro
+            r = pd.DataFrame(X).shift(1).rolling(int(ventana_escala), min_periods=56)
+            return ((r.quantile(0.75) - r.quantile(0.25)) / 1.349).to_numpy()
         with np.errstate(all="ignore"):
             if escala_tipo == "iqr":
                 q1, q3 = np.nanpercentile(X, [25, 75], axis=0)
@@ -334,11 +349,6 @@ def referencia_historica(D: Datos, semanas: int = 8, min_semanas: int = 5, excl_
                      motivos=motivos, mercado_v=mv, mercado_k=mk)
 
 
-UMBRAL_Z = 4.0                 # veces la variabilidad propia de la serie (codo del análisis de sensibilidad)
-BANDA_LOG = 0.5                # |log(real / esperado)| > 0,5: caída por debajo del 61 %, subida por encima del 165 %
-NEUTRO_COMUNIDAD = 0.20        # día neutro si se desvía el 20 % de los locales de una comunidad…
-NEUTRO_ESPANA = 0.04           # …o el 4 % de todos los locales de España
-NEUTRO_MIN_LOCALES = 8         # (siempre al menos 8 locales)
 
 
 def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,

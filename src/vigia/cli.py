@@ -9,8 +9,9 @@
   vigia hoy          analiza un día como si fuera hoy                   (simulacion.py)
   vigia entrega      genera anomalias.csv y lo valida                   (entrega.py)
   vigia banco        mide con anomalías inyectadas y métricas del reto  (banco.py)
+  vigia calibrar     elige los umbrales con validación temporal        (calibrar.py)
 
-Los tres últimos los pone su módulo: `comando(cfg, args) -> int` y, si quiere opciones propias,
+Los cuatro últimos los pone su módulo: `comando(cfg, args) -> int` y, si quiere opciones propias,
 `argumentos(parser)`. Para completarlos no hay que tocar este fichero (docs/CONTRATO.md).
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ DIFERIDOS = {
     "hoy": ("simulacion", "Analiza un día como si fuera hoy", 39),
     "entrega": ("entrega", "Genera anomalias.csv y lo valida", 34),
     "banco": ("banco", "Mide con anomalías inyectadas y las métricas del reto", 32),
+    "calibrar": ("calibrar", "Elige los umbrales con validación temporal", 33),
 }
 
 
