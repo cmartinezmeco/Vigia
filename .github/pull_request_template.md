@@ -36,6 +36,7 @@
 ## Antes de pedir revisión
 
 - [ ] El PR va contra `main` desde una rama propia
+- [ ] He revisado `main` y los PR abiertos justo antes de subir: la rama está al día y las pruebas pasan
 - [ ] No incluye claves de API, contraseñas ni datos reales de RBE
 - [ ] Si cambian `outputs/` o `data/sintetico/`, es porque se han regenerado a propósito
 - [ ] He actualizado la documentación si cambia cómo se usa o se configura algo
