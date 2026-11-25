@@ -858,17 +858,17 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 /* ---------- fondo: techo de lámparas redondas y la línea temporal en el suelo */
 .entorno{background:var(--lienzo)!important}
 .retro-fondo{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.retro-techo{position:absolute;inset:0;width:100%;height:100%;opacity:.45;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.35),#000 30%,#000 55%,transparent 80%);mask-image:linear-gradient(180deg,rgba(0,0,0,.35),#000 30%,#000 55%,transparent 80%)}
-.retro-techo ellipse{fill:var(--lampara)}
-[data-tema=oscuro] .retro-techo{opacity:.22}
-.retro-suelo{position:absolute;inset:0;width:100%;height:100%}
-.retro-suelo .b{fill:none;stroke-linecap:round}
-.retro-suelo .rama{stroke-dasharray:1;stroke-dashoffset:1;animation:retro-rama 2.4s cubic-bezier(.22,1,.36,1) .6s forwards}
-@keyframes retro-rama{to{stroke-dashoffset:0}}
-.retro-pulso{offset-rotate:0deg;animation:retro-viaja 9s linear infinite;opacity:.9}
-.retro-pulso.p2{animation-delay:-4.5s}
-@keyframes retro-viaja{from{offset-distance:0%}to{offset-distance:100%}}
-.retro-dia{display:none}
+.retro-fondo svg{position:absolute;inset:0;width:100%;height:100%}
+.rf-luz{fill:#FFF4D6;offset-rotate:0deg;animation:rf-luz 9.2s linear infinite}
+@keyframes rf-luz{from{offset-distance:0%}to{offset-distance:100%}}
+.rf-rama{stroke-dasharray:1;stroke-dashoffset:1;animation:rf-rama 7s cubic-bezier(.45,0,.25,1) infinite}
+@keyframes rf-rama{0%{stroke-dashoffset:1;opacity:1}30%{stroke-dashoffset:0;opacity:1}80%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.rf-roja{fill:#FFF4D6;stroke:var(--rama);stroke-width:3;offset-rotate:0deg;animation:rf-roja 7s cubic-bezier(.45,0,.25,1) infinite}
+@keyframes rf-roja{0%{offset-distance:0%;opacity:0}5%{opacity:1}30%{offset-distance:100%;opacity:1}38%,100%{offset-distance:100%;opacity:0}}
+.rf-orbita{fill:#FFF4D6;offset-rotate:0deg;animation:rf-orbita 6s ease-in-out infinite alternate}
+@keyframes rf-orbita{from{offset-distance:0%}to{offset-distance:100%}}
+.rf-medio{animation:rf-medio 6s ease-in-out infinite alternate}@keyframes rf-medio{from{transform:translateY(0)}to{transform:translateY(-16px)}}
+.rf-est{animation:rf-est 4s ease-in-out infinite}@keyframes rf-est{0%,100%{opacity:.25}50%{opacity:1}}
 
 /* ---------- consolas: ventanas crema con bisel, rótulos enmarcados */
 .ventana,.tarj,.carta-b,.lis .r,.tk,.prog-c{border-width:1.5px!important}
@@ -959,4 +959,4 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .arranque{background:var(--lienzo)!important}
 .arranque .retro-fondo{z-index:-1}
 .arranque text,.arranque .marca b{font-family:var(--f-cartel)!important}
-@media (prefers-reduced-motion:reduce){.retro-pulso,.retro-suelo .rama,.v-mapa .mapa-lienzo::before,.c-graf::before{animation:none!important}.retro-suelo .rama{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.retro-fondo *,.v-mapa .mapa-lienzo::before,.c-graf::before{animation:none!important}.rf-rama{stroke-dashoffset:0}.rf-roja{opacity:0}}
