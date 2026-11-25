@@ -228,7 +228,7 @@ function mapaRed(host, o = {}) {
   function pintar(anim) {
     host.classList.toggle('sin-anim', !anim); host.classList.toggle('con-foco', !!st.foco);
     const s = esc1(), foco = st.foco, now = performance.now(), fP = `animation-delay:-${(now % 2400).toFixed(0)}ms`, fH = `animation-delay:-${(now % 3200).toFixed(0)}ms`;
-    gH.innerHTML = REGIONES.filter(g => st.abReg(g) && (!foco || foco === g.id)).map(g => `<circle class="m-halo" style="${fH}" cx="${g.x}" cy="${g.y}" r="${(22 + 14 * Math.sqrt(g.k / kmax)) * s * 1.6}" fill="url(#halo-${host.id})"/>`).join('');
+    gH.innerHTML = foco ? '' : REGIONES.filter(g => st.abReg(g)).map(g => `<circle class="m-halo" style="${fH}" cx="${g.x}" cy="${g.y}" r="${(22 + 14 * Math.sqrt(g.k / kmax)) * s * 1.6}" fill="url(#halo-${host.id})"/>`).join('');
     gR.innerHTML = foco ? '' : REGIONES.map((g, i) => {
       const rr = (11 + 16 * Math.sqrt(g.k / kmax)), v = st.valorReg(g);
       return `<g class="m-reg" data-g="${g.id}" tabindex="0" role="button" aria-label="${esc(g.n)}: ${g.k} locales, ${pct(v)}" style="--d:${i * 30}ms">
@@ -253,7 +253,7 @@ function mapaRed(host, o = {}) {
     tip.fuera(); st.foco = id; const g = REGIONES.find(x => x.id === id), pts = g.locales.map(PX);
     const x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0])), y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
     let w = Math.max(70, (x1 - x0) * 2.2), h = w * VB[3] / VB[2]; h = Math.max(h, (y1 - y0) * 2.2); w = h * VB[2] / VB[3];
-    gR.innerHTML = ''; animarVB([(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h]); o.alEnfocar && o.alEnfocar(g);
+    gR.innerHTML = gH.innerHTML = ''; animarVB([(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h]); o.alEnfocar && o.alEnfocar(g);
   }
   function general() { tip.fuera(); st.foco = null; gL.innerHTML = ''; animarVB(VB.slice()); o.alEnfocar && o.alEnfocar(null); }
   host.addEventListener('click', ev => {
