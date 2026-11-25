@@ -1,0 +1,4 @@
+.arranque{background:var(--lienzo)!important}
+.arranque .retro-fondo{z-index:-1}
+.arranque text,.arranque .marca b{font-family:var(--f-cartel)!important}
+@media (prefers-reduced-motion:reduce){.retro-fondo *,.v-mapa .mapa-lienzo::before,.c-graf::before{animation:none!important}.rf-rama{stroke-dashoffset:0}.rf-roja{opacity:0}}

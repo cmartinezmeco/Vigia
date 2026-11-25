@@ -1,0 +1,30 @@
+/* ---------- la red */
+.fila-red{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:26px;align-items:start}
+@media (max-width:1180px){.fila-red{grid-template-columns:1fr}}
+.v-mapa.grande .mapa-lienzo{padding:64px 18px 96px}
+.rebob-o{position:absolute;left:50%;bottom:18px;translate:-50% 0;display:flex;align-items:center;gap:8px;width:min(760px,calc(100% - 36px));height:58px;padding:0 10px 0 8px;border-radius:29px;background:var(--cr-fuerte);border:1px solid var(--cr-b);box-shadow:var(--sh-orn)}
+.rebob-o .play{width:44px;height:44px;border-radius:50%;border:0;background:var(--pri-bg);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;box-shadow:var(--sh-ac);transition:scale .2s var(--curva-s)}
+.rebob-o .play:hover{scale:1.06}
+.rebob-o input{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--pri-bg) var(--p,100%),var(--pista) var(--p,100%));cursor:pointer}
+.rebob-o input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--sup);border:3px solid var(--pri-bg);box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.rebob-o input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--sup);border:3px solid var(--pri-bg)}
+.rebob-o .paso,.rebob-o .vel{flex:none;height:36px;min-width:36px;border:0;border-radius:999px;background:transparent;color:var(--tx2);display:grid;place-items:center;cursor:pointer;transition:background-color .2s,color .2s}
+.rebob-o .vel{padding:0 10px;font:700 12.5px var(--f-num);background:var(--cr-luz, rgb(var(--ac-rgb) / .08));color:var(--ac-txt)}
+@media (hover:hover) and (pointer:fine){.rebob-o .paso:hover,.rebob-o .vel:hover{background:rgb(var(--ac-rgb) / .12);color:var(--tx)}}
+.rebob-o .paso:active,.rebob-o .vel:active{scale:.94}
+.rb-fecha{position:relative;flex:none}
+.rebob-o .fecha{border:0;background:transparent;color:var(--tx);font:700 13.5px var(--f-num);white-space:nowrap;min-width:150px;text-align:right;cursor:pointer;padding:6px 4px;border-radius:8px;text-decoration:underline dotted rgb(var(--ac-rgb) / .5);text-underline-offset:4px}
+@media (hover:hover) and (pointer:fine){.rebob-o .fecha:hover{color:var(--ac-txt)}}
+
+.rebob-o .hoy{border:0;border-radius:999px;padding:7px 12px;background:var(--tx);color:var(--bg);font:700 12.5px var(--f-ui);cursor:pointer;animation:pop .3s var(--curva-s)}
+.rebob-o .hoy[hidden]{display:none}
+.pila{display:flex;flex-direction:column;gap:26px}
+.marcas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:14px}
+.marcas .g-t small{font-size:13px}.marcas .g-t em{font-size:12px}
+.lis{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.lis .r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 14px 10px 10px;border-radius:20px;background:var(--cr-fuerte);border:1px solid var(--cr-b);cursor:pointer;font:inherit;color:var(--tx);transition:translate .3s var(--curva),background-color .2s;animation:pop .35s var(--curva-s) backwards}
+.lis .r:hover{translate:4px 0;background:var(--cr-solido)}
+.lis b{display:block;font-size:14px;line-height:1.3;font-weight:650}.lis small{display:block;font-size:12.5px;color:var(--tx2)}
+.lis .v{font-weight:700;font-size:14.5px}
+.anillo-mini{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:700 12.5px var(--f-num);background:radial-gradient(closest-side,var(--cr-solido) 74%,transparent 76% 100%),conic-gradient(var(--pri-bg) calc(var(--v) * 1%),var(--pista) 0)}
+

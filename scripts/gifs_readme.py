@@ -99,7 +99,7 @@ async def red(pg: Page) -> None:
 
 async def grabar_logo(tmp: Path) -> list[tuple[Path, float]]:
     """La animación del logo al abrir la app, fotograma a fotograma: como el logo se pinta en función del tiempo
-    (LOGO.pintar(svg, t) en app.js), cada instante se pinta y se captura. Sale exacta y a ritmo constante."""
+    (LOGO.pintar(svg, t) en js/logo.js), cada instante se pinta y se captura. Sale exacta y a ritmo constante."""
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={"width": 640, "height": 360}, device_scale_factor=2)
