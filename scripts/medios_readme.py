@@ -24,7 +24,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 WEB = RAIZ / "src" / "vigia" / "web"
 SALIDA = RAIZ / "docs" / "media"
 
-# Colores de Retrofuturo (modo claro), los mismos que src/vigia/web/app.css
+# Colores de Retrofuturo (modo claro), los mismos que src/vigia/web/css/retro.css
 TX, TX2, TX3 = "#24201A", "#5A5246", "#786F60"
 AC, BAJA, SUBE = "#E2561B", "#C62E1F", "#2B8243"
 PISTA = "rgba(60,45,20,.12)"
@@ -174,7 +174,7 @@ def grafico(x: float, y: float, w: float, h: float, esperado: list[float], real:
 
 # ------------------------------------------------------------------ el logo: el catalejo en 3D, en reposo
 def catalejo(x: float, y: float, lado: float) -> str:
-    """El logo de la app (LOGO en src/vigia/web/app.js) en su postura de reposo, con la misma geometría 3D:
+    """El logo de la app (LOGO en src/vigia/web/js/logo.js) en su postura de reposo, con la misma geometría 3D:
     tramos cilíndricos y cónicos vistos en perspectiva, pintados de lejos a cerca y rellenos del degradado del fondo."""
     W, C, D, S, L, N, TR = 40, 20, 45, 1.95, 14.6, 56, 1.5
     tramos = [(0, 2.3, .95, .95, None), (2.3, 7.4, 1.45, 1.45, [4.9]), (7.4, 8.3, 1.95, 1.95, "macizo"), (8.3, L, 2.1, 2.85, [11.3])]

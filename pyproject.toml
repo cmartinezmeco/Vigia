@@ -30,4 +30,4 @@ where = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-vigia = ["web/*"]
+vigia = ["web/*", "web/js/*", "web/css/*"]
