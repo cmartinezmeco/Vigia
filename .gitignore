@@ -20,3 +20,6 @@ CLAUDE.md
 **/*.tar.gz
 **/*.zip
 **/*.test
+# Resultados calculados con los datos reales de RBE: no se suben (se generan con `vigia detectar`).
+# La entrega (outputs/anomalias.csv) se añade a mano el día de la entrega con: git add -f outputs/anomalias.csv
+outputs/

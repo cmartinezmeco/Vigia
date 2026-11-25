@@ -269,7 +269,8 @@ def datos_front(res: Resultado, n_top: int = 40, dias: int = 182) -> dict:
 
 def construir_html(res: Resultado) -> str:
     """Ensambla plantilla + estilos + lógica + datos en un único documento."""
-    carga = json.dumps(datos_front(res), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    front = res.front if hasattr(res, "front") else datos_front(res)       # datos reales: ya calculados por `vigia detectar`
+    carga = json.dumps(front, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     html = (WEB / "app.html").read_text(encoding="utf-8")
     # La tipografía va incrustada: la página no depende de internet (la sala del hackathon puede no tenerlo)
     fuentes = "".join(

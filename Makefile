@@ -1,12 +1,10 @@
-.PHONY: instalar datos ejecutar app test todo
+.PHONY: instalar detectar servir test todo
 instalar:
-	pip install -e ".[app,dev]"
-datos:
-	vigia generar
-ejecutar:
-	vigia ejecutar
-app:
-	vigia app
+	pip install -e ".[dev]"
+detectar:
+	vigia detectar
+servir:
+	vigia servir
 test:
 	pytest -q
-todo: datos ejecutar test
+todo: detectar test

@@ -1,6 +1,6 @@
 /* Vigía · front Cristal. core (datos, gráficos, panel, bot) + kit (comportamiento) + composición */
 /* ============================================================ Vigía · núcleo común de los prototipos
-   Datos reales (sintéticos) de outputs/vigia_app.html. Sin dependencias.
+   Datos de outputs/vigia_datos.json (los calcula `vigia detectar`). Sin dependencias.
    Cada app define su propia estructura y estilo y usa estas piezas. */
 'use strict';
 const D = window.__VIGIA__;
@@ -1006,7 +1006,7 @@ const leyTareas = () => `<div class="ley3"><span><i style="background:var(--ok-t
 /* ---------- Hoy: el mapa manda; cifras en círculo al lado; briefing en baraja */
 function vInicio(m) {
   const pend = pendientes(), tot4 = Math.abs(sumCaidas) + Math.abs(ritmoCaidas * 4);
-  m.innerHTML = `<header class="saludo-e"><div><span class="eti">${ic('reloj', 12)} Datos hasta el ${fecha(D.hoy, true)} · ${D.rest.length} restaurantes · sintéticos</span>
+  m.innerHTML = `<header class="saludo-e"><div><span class="eti">${ic('reloj', 12)} Datos hasta el ${fecha(D.hoy, true)} · ${D.rest.length} restaurantes${D.sinteticos ? ' · sintéticos' : ''}</span>
       <h1 class="saludo">Buenos días. <span class="realce">${pend.length ? `Hoy hay ${pend.length} ${pend.length === 1 ? 'cosa' : 'cosas'} que mirar.` : 'La bandeja está al día.'}</span></h1></div>
       <div class="acc"><button class="btn pri" id="b-brief">${ic('chispa', 15)} Empezar el briefing</button><a class="btn" href="#red">Abrir la red ${ic('dcha', 14, 2.2)}</a></div></header>
     <div class="fila-heroe">
