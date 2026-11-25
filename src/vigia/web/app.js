@@ -147,7 +147,8 @@ function contar(root) {
 
 /* Gráfico de área con degradado. modo: 'semanal' (suavizado) o 'diario'. */
 function area(host, a, o = {}) {
-  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, W = Math.max(160, Math.round((host.clientWidth || 640) - 44));
+  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, ce = getComputedStyle(host), hueco = parseFloat(ce.paddingLeft) + parseFloat(ce.paddingRight) || 0;
+  const W = Math.max(160, Math.round((host.clientWidth || 640) - hueco - 44));
   const r = modo === 'semanal' ? suave(S.r) : S.r, e = modo === 'semanal' ? suave(S.e) : S.e, N = r.length;
   const k = (modo === 'semanal' ? .7 : 1.4) * (S.sd || 0), sup = e.map(v => v == null ? null : v + k), inf = e.map(v => v == null ? null : Math.max(0, v - k));
   const hi = Math.max(...r.concat(sup).filter(v => v != null)) * 1.1, lo = 0;
@@ -616,34 +617,49 @@ function accion(k, a, root, cb = {}) {
 
 /* ---------------------------------------------------------------- bot: círculo animado que se despliega en un chat
    o = { abrir(id), filtrar(f, q) -> bool, nombre, lema, placeholder } */
-function iconoBot() {
-  return `<svg class="bot-svg" viewBox="0 0 40 40" aria-hidden="true">
-    <path class="bot-brazos" d="M11 27.5q-4 1.5-4 6M29 27.5q4 1.5 4 6"/><rect class="bot-cuerpo" x="10.5" y="22.5" width="19" height="17" rx="5"/>
-    <path class="bot-delantal" d="M15.5 22.5v4.5q0 2-5 3v5q0 4.5 4.5 4.5h10q4.5 0 4.5-4.5v-5q-5-1-5-3v-4.5h-2.5q-2 3.5-4 0z"/><path class="bot-bolsillo" d="M15.5 31.5h9v2q0 3-3 3h-3q-3 0-3-3z"/>
-    <g class="bot-cabeza">
-    <line class="bot-ant-l" x1="20" y1="2" x2="20" y2="5"/><circle class="bot-ant" cx="20" cy="1" r="2"/>
-    <rect class="bot-cara" x="8" y="5" width="24" height="17.5" rx="7"/>
-    <g class="bot-ojos"><ellipse class="bot-ojo" cx="15" cy="12.5" rx="2.1" ry="2.700"/><ellipse class="bot-ojo" cx="25" cy="12.5" rx="2.1" ry="2.700"/></g>
-    <path class="bot-boca" d="M16.5 17.5q3.5 2.3 7 0"/></g></svg>`;
+function animarBot(btn) {
+  const robot = $('.bot-robot', btn);
+  const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
+  const reposo = () => delete robot.dataset.gesto;
+  const gestos = [['saludo', 3000], ['batido', 4000]];
+  let temporizador, siguiente = 0;
+  const programar = () => {
+    clearTimeout(temporizador);
+    reposo();
+    if (movimientoReducido.matches || document.hidden || btn.getAttribute('aria-expanded') === 'true') return;
+    const [gesto, pausa] = gestos[siguiente];
+    temporizador = setTimeout(() => {
+      robot.dataset.gesto = gesto;
+      siguiente = (siguiente + 1) % gestos.length;
+    }, pausa);
+  };
+  robot.addEventListener('animationend', evento => {
+    if (evento.animationName === 'botFila') programar();
+  });
+  document.addEventListener('visibilitychange', programar);
+  movimientoReducido.addEventListener('change', programar);
+  programar();
+  return programar;
 }
 function montarBot(o = {}) {
   const raiz = document.createElement('div'); raiz.className = 'bot'; raiz.id = 'bot';
   raiz.innerHTML = `
     <section class="bot-panel" role="dialog" aria-label="Asistente de Vigía" aria-hidden="true">
-      <header class="bot-cab"><span class="bot-mini">${iconoBot()}</span><div><b>${esc(o.nombre || 'Vigía')}</b><small>${esc(o.lema || 'La IA redacta; las cifras salen del motor')}</small></div><button class="bot-x" aria-label="Cerrar">${ic('cerrar', 18)}</button></header>
+      <header class="bot-cab"><span class="bot-mini"><span class="bot-robot" aria-hidden="true"></span></span><div><b>${esc(o.nombre || 'Vigía')}</b><small>${esc(o.lema || 'La IA redacta; las cifras salen del motor')}</small></div><button class="bot-x" aria-label="Cerrar">${ic('cerrar', 18)}</button></header>
       <div class="bot-msgs" aria-live="polite"></div>
       <div class="bot-sug"></div>
       <form class="bot-form"><label class="oculto" for="bot-in">Pregunta a Vigía</label><input id="bot-in" autocomplete="off" placeholder="${esc(o.placeholder || 'Pregunta o escribe para filtrar…')}"><button class="bot-env" aria-label="Enviar">${ic('enviar', 18)}</button></form>
     </section>
-    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-aro"></span>${iconoBot()}<span class="bot-aviso" hidden>${ABIERTAS.length}</span></button>`;
+    <button class="bot-btn" aria-label="Abrir el asistente de Vigía" aria-expanded="false"><span class="bot-robot" aria-hidden="true"></span><span class="bot-aviso" hidden>${ABIERTAS.length}</span></button>`;
   document.body.appendChild(raiz);
   const btn = $('.bot-btn', raiz), panel = $('.bot-panel', raiz), msgs = $('.bot-msgs', raiz), inp = $('#bot-in', raiz), sug = $('.bot-sug', raiz);
+  const programarGestos = animarBot(btn);
   const pintarSug = () => { sug.innerHTML = SUG.slice(0, 4).map(x => `<button class="chip-b" data-s="${esc(x)}">${esc(x)}</button>`).join(''); $$('[data-s]', sug).forEach(b => b.onclick = () => preguntar(b.dataset.s)); };
   msgs.innerHTML = `<div class="bm bot-m">Hola. Puedo contarte qué mirar primero, explicar una alerta, comparar regiones o preparar un correo. ${o.filtrar ? 'Si escribes algo como «BK de Madrid que caen», filtro la lista por ti.' : ''}<span class="bm-pie" data-pie-bot>${ic('ok', 11, 3)} Respuestas preparadas en el navegador con los datos de Vigía</span></div>`;
   pintarSug();
   SRV.listo.then(() => { const pie = $('[data-pie-bot]', raiz); if (pie && SRV.ia) pie.innerHTML = `${ic('chispa', 11)} IA conectada: redacta la IA y las cifras las comprueba el motor`; });
-  const abrir = () => { raiz.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); panel.setAttribute('aria-hidden', 'false'); $('.bot-aviso', raiz).hidden = true; setTimeout(() => inp.focus(), 380); };
-  const cerrar = () => { raiz.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); panel.setAttribute('aria-hidden', 'true'); };
+  const abrir = () => { raiz.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); programarGestos(); panel.setAttribute('aria-hidden', 'false'); $('.bot-aviso', raiz).hidden = true; setTimeout(() => inp.focus(), 380); };
+  const cerrar = () => { raiz.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); programarGestos(); panel.setAttribute('aria-hidden', 'true'); };
   btn.onclick = () => raiz.classList.contains('on') ? cerrar() : abrir();
   $('.bot-x', raiz).onclick = cerrar;
   function preguntar(q) {
@@ -653,14 +669,12 @@ function montarBot(o = {}) {
     if (o.filtrar && f.txt && !/[?¿]/.test(q) && !SIMULA.test(sinTilde(q)) && o.filtrar(f, q)) {
       msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m">Hecho: he filtrado la lista por <b>${esc(f.txt)}</b>.</div>`); msgs.scrollTop = 1e6; sonido(); return;
     }
-    raiz.classList.add('piensa');
     msgs.insertAdjacentHTML('beforeend', `<div class="bm bot-m" data-pens><span class="puntos-esc"><i></i><i></i><i></i></span></div>`); msgs.scrollTop = 1e6;
     Promise.all([responderIA(q, E.sel && POR_ID.get(E.sel)), esperar(MOV ? 650 : 0)]).then(([R]) => {
       const m = $('[data-pens]', msgs); m.dataset.origen = R.ia ? 'ia' : 'navegador'; m.removeAttribute('data-pens'); m.innerHTML = `<span class="bm-tx"></span>`;
       /* se traduce entera antes de escribirla: por trozos la traducción no la reconoce y se vería en español */
       const el = $('.bm-tx', m), pal = tr(R.txt).split(/(\s+)/); let k = 0;
       const fin = () => {
-        raiz.classList.remove('piensa');
         m.insertAdjacentHTML('beforeend', (R.cards.length ? `<span class="bm-cards">${R.cards.map(a => `<button class="bm-card" data-a="${a.alerta_id}">${anillo(scoreDe(a), 30, 3.5)}<span><b>${esc(a.restaurante)} · ${esc(a.canal)}</b><small>${tipoTxt(a.tipo_alerta)}</small></span><em class="num" style="color:${colImp(a.impacto_eur)}">${eurK(a.impacto_eur)}</em></button>`).join('')}</span>` : '')
           + (R.copiar ? `<button class="chip-b bm-cop">${ic('copiar', 13)} Copiar</button>` : '') + (R.sug ? `<span class="bm-cards">${SUG.map(x => `<button class="chip-b" data-s2="${esc(x)}">${esc(x)}</button>`).join('')}</span>` : '') + `<span class="bm-pie">${ic('ok', 11, 3)} ${pieRespuesta(R)}</span>`);
         $$('[data-a]', m).forEach(b => b.onclick = () => { o.abrir && o.abrir(b.dataset.a); });
@@ -1313,20 +1327,28 @@ const LOGO = (() => {
   return { nuevo, pintar, fijo, favicon, FIN };
 })();
 
-/* ---------- fondo «Retrofuturo»: techo de lámparas redondas en perspectiva y la línea temporal en tres bandas,
-   de la que se separa una rama roja (una anomalía). Se pinta una vez; solo se animan los pulsos (transform). */
+/* ---------- fondo «Retrofuturo»: la línea temporal en tres cintas que cruzan la pantalla en una S, con luces que
+   las recorren. Una hebra roja se separa de la cinta central, cae y vuelve a unirse (una anomalía que se recupera).
+   Alrededor, formas de cartel de los 70: un cuarto de círculo a franjas, un medio sol que asoma y estrellas.
+   Se pinta una vez; solo se animan transform, opacity y el avance de las luces por su trazado. */
 function fondoRetro() {
-  const lamp = [];
-  for (let k = 0; k < 18; k++) {
-    const z = 1.25 * 1.17 ** k, y = 330 - 470 / z; if (y < -30) continue;
-    const op = Math.max(0, Math.min(1, (y + 30) / 120)) * Math.max(.15, 1 - k / 18);
-    for (let c = -14; c <= 14; c++) { const x = 720 + c * 230 / z; if (x > -60 && x < 1500) lamp.push(`<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(1)}" rx="${(46 / z).toFixed(1)}" ry="${(11 / z).toFixed(1)}" opacity="${op.toFixed(2)}"/>`); }
-  }
-  const B = 'M1500 420 C 1180 420, 960 470, 800 600 S 480 900, 180 1010';
-  return `<div class="retro-fondo"><svg class="retro-techo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice">${lamp.join('')}</svg>
-    <svg class="retro-suelo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">${[0, 1, 2].map(i => `<path class="b" transform="translate(${i * 22} ${i * 30})" d="${B}" stroke="var(--banda${i + 1})" stroke-width="26"/>`).join('')}
-    <path class="b rama" pathLength="1" d="M960 470 C 1060 520, 1180 610, 1240 700 S 1380 860, 1480 900" stroke="var(--rama)" stroke-width="12"/>
-    <circle class="retro-pulso" r="6" fill="#FFF4D6" style="offset-path:path('${B}')" transform="translate(22 30)"/><circle class="retro-pulso p2" r="4.5" fill="#FFF4D6" style="offset-path:path('${B}')"/></svg></div>`;
+  const bez = (p, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const P = [[-80, 760], [330, 760], [520, 360], [900, 360]], Q = [[900, 360], [1220, 360], [1300, 560], [1540, 470]];
+  const f = t => t < .5 ? bez(P, t * 2) : bez(Q, t * 2 - 1);   /* dos tramos con la misma tangente en la cresta: sin quiebro */
+  const nor = t => { const a = f(Math.max(0, t - 1e-3)), b = f(Math.min(1, t + 1e-3)), dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1; return [-dy / n, dx / n]; };
+  const linea = (off, n, t0 = 0, t1 = 1) => { let d = ''; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, [x, y] = f(t), [nx, ny] = nor(t), o = off(t); d += (i ? 'L' : 'M') + (x + nx * o).toFixed(1) + ' ' + (y + ny * o).toFixed(1); } return d; };
+  const SEP = 32, cintas = [0, 1, 2].map(i => linea(() => (i - 1) * SEP, 160));
+  const tramo = linea(t => 130 * Math.exp(-(((t - .74) / .07) ** 2)), 90, .6, .88);
+  const est = 'M0 -9L2.3 -2.3 9 0 2.3 2.3 0 9-2.3 2.3-9 0-2.3-2.3Z';
+  return `<div class="retro-fondo"><svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    ${[[40, 3], [62, 2], [84, 1]].map(([r, b]) => `<circle cx="0" cy="0" r="${r}" fill="none" stroke="var(--banda${b})" stroke-width="13"/>`).join('')}
+    <circle class="rf-orbita" r="3.5" style="offset-path:path('M62 0 A62 62 0 0 1 0 62')"/>
+    <g class="rf-medio"><circle cx="1320" cy="905" r="250" fill="none" stroke="var(--ln2)" stroke-width="2"/>${[[200, 1], [150, 2], [100, 3]].map(([r, b]) => `<circle cx="1320" cy="905" r="${r}" fill="var(--banda${b})"/>`).join('')}</g>
+    ${[[1180, 150], [1290, 230], [620, 610], [300, 250], [960, 690]].map(([x, y], k) => `<path class="rf-est" style="animation-delay:${-k * 1.3}s" transform="translate(${x} ${y})" fill="var(--banda3)" d="${est}"/>`).join('')}
+    <path class="rf-rama" d="${tramo}" fill="none" stroke="var(--rama)" stroke-width="9" stroke-linecap="round" pathLength="1"/>
+    ${cintas.map((d, i) => `<path d="${d}" fill="none" stroke="var(--banda${i + 1})" stroke-width="26" stroke-linecap="round"/>`).join('')}
+    ${cintas.map((d, i) => [0, 1].map(j => `<circle class="rf-luz" r="${6 - i}" style="offset-path:path('${d}');animation-delay:${(-i * 3.1 - j * 4.6).toFixed(1)}s"/>`).join('')).join('')}
+    <circle class="rf-roja" r="7" style="offset-path:path('${tramo}')"/></svg></div>`;
 }
 
 /* ---------- arranque animado: la primera vez en cada sesión, el logo corre una vez antes de la portada.
@@ -1362,7 +1384,7 @@ montarApp({
     document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
       <linearGradient id="gEsc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--baja)"/><stop offset=".5" style="stop-color:var(--neutro)"/><stop offset="1" style="stop-color:var(--sube)"/></linearGradient>
       <linearGradient id="gBajaH" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-baja2)"/><stop offset="1" style="stop-color:var(--g-baja1)"/></linearGradient>
-      <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:#0F9A70"/><stop offset="1" style="stop-color:#38C6A0"/></linearGradient></defs></svg>`);
+      <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-sube2)"/><stop offset="1" style="stop-color:var(--g-sube1)"/></linearGradient></defs></svg>`);
     $('.entorno').innerHTML = fondoRetro(); montarRiel(); pintarOrnamento(); pintarFiltros(); LOGO.favicon(); arranque();
     /* paralaje: la variable vive en el propio fondo (no en la raíz, que recalcularía toda la página) y se aplica una vez por fotograma */
     if (MOV) { const en = $('.entorno'); let x = 0, y = 0, pend = false; addEventListener('pointermove', ev => { x = ev.clientX / innerWidth - .5; y = ev.clientY / innerHeight - .5; if (pend) return; pend = true; requestAnimationFrame(() => { en.style.setProperty('--px', x.toFixed(3)); en.style.setProperty('--py', y.toFixed(3)); pend = false; }); }, { passive: true }); }

@@ -16,15 +16,20 @@ tipografía dentro del mismo fichero. Se usa de dos maneras con la misma interfa
 Se eligió así por el contexto: una demo en una sala donde la red puede fallar, y un jurado al que se le puede
 enviar un solo fichero. Si el servidor o la IA fallan, la app sigue funcionando con las respuestas del navegador.
 
-## El estilo: Cristal
+## El estilo: Retrofuturo
 
-Ventanas de cristal sobre un paisaje al atardecer (cielo lavanda, sol, montes) que se mueve un poco con el ratón.
+Una oficina de los 70: consolas crema, pantallas de fósforo ámbar y, de fondo, un techo de lámparas redondas y la línea
+temporal en tres bandas.
 
-- **Color.** Acento violeta `#5B3BFF` (en oscuro `#6E52FF`). Rojo y azul solo para «cae» y «sube». El degradado
-  queda para el logo y los anillos de prioridad.
-- **Tipografía.** Funnel Display en títulos y Funnel Sans en texto (licencia OFL), incrustadas en el fichero.
-- **Formas.** Círculos donde ayudan a leer: cifras en arcos, el dial del simulador, los anillos de tareas y de
-  prioridad.
+- **Color.** Acento naranja (`--ac`: `#E2561B` en claro, `#F2762B` en oscuro) y mostaza. **Rojo para lo que cae y verde
+  para lo que sube**, también dentro de las pantallas; nada de azul ni turquesa.
+- **Pantallas.** El mapa y los gráficos son oscuros en los dos modos y redefinen sus propias variables de color; los
+  números de los ejes y la línea de lo habitual van en crema.
+- **Tipografía.** Barlow Condensed en rótulos, Vigia Mono en etiquetas y textos de pantalla, Funnel Sans en el resto
+  (licencia OFL), incrustadas en el fichero.
+- **Formas.** Círculos donde ayudan a leer: cifras en arcos, el dial del simulador, los anillos de tareas y de prioridad.
+  Las cartas del briefing llevan las cuatro esquinas redondeadas y la franja de tres colores a la izquierda.
+- **Arranque.** El tema se aplica antes del primer pintado, para que no parpadee otro color al abrir.
 - **El mapa manda.** En la portada es la ventana más grande.
 - **Navegación.** Un riel vertical de secciones a la izquierda que se despliega al pasar el ratón; en móvil pasa a
   ser una barra de pestañas abajo. Los filtros se abren desde «Filtros» en Alertas y la búsqueda en lenguaje
@@ -57,24 +62,23 @@ Aprendidas a base de iterar; conviene no romperlas:
 
 - **Nada borroso.** Ni `filter: blur`, ni giros 3D, ni `translate(-50%)` (medios píxeles) sobre texto en reposo, ni
   escalar texto con `transform`.
-- **Fluidez.** Sin `backdrop-filter` en superficies grandes ni en muchas a la vez (el cristal se imita con capas
-  translúcidas); nada de variables CSS en `:root` que cambien con el ratón; animar solo `transform` y `opacity`.
+- **Fluidez.** Sin `backdrop-filter` en superficies grandes ni en muchas a la vez (las consolas son opacas); nada de variables CSS en `:root` que cambien con el ratón; animar solo `transform` y `opacity`.
 - **Repintar no anima.** Al filtrar o repintar una vista no se repite su animación de entrada.
 - **Menús rectangulares** y con `overflow: hidden`, para que nada se salga.
 - **Nombres de clase propios.** Los gráficos usan `.activo` en `.graf`; no se reutilizan nombres genéricos para otras cosas.
 - **Cifras y unidades juntas.** «14,9 %» o «−32 k€» nunca se parten entre dos líneas.
-- **«Reducir movimiento»** apaga el paralaje, las barajas y las entradas.
+- **«Reducir movimiento»** apaga las barajas, el fondo animado y las entradas.
 
 ## Cómo está construido
 
 ```
 src/vigia/web.py                 datos_app() arma el JSON completo; datos_front() lo compacta para la interfaz;
                                  construir_html() lo ensambla en un fichero; crear_servidor() expone la API
-src/vigia/web/app.html           estructura: paisaje, riel, escena, filtros, detalle
-src/vigia/web/app.css            estilo Cristal (variables de color para claro y oscuro; móvil por debajo de 760 px)
+src/vigia/web/app.html           estructura: fondo, riel, escena, filtros, detalle
+src/vigia/web/app.css            estilo base y, al final, Retrofuturo (variables para claro y oscuro; móvil por debajo de 760 px)
 src/vigia/web/app.js             tres partes: núcleo (datos, gráficos SVG, mapa, matriz, detalle, asistente),
-                                 kit (filtros, plan, tareas, rebobinar, ajustes, rutas, servidor) y la composición Cristal
-src/vigia/web/funnel-*.woff2     tipografía Funnel (OFL)
+                                 kit (filtros, plan, tareas, rebobinar, ajustes, rutas, servidor) y la composición
+src/vigia/web/*.woff2             tipografías Funnel, Barlow Condensed y Vigia Mono (OFL)
 src/vigia/web/mapa.json          contornos de países (Natural Earth, dominio público, vía world-atlas)
 src/vigia/geo.py                 coordenadas aproximadas de provincias; si el maestro trae lat y lon, se usan esas
 ```
