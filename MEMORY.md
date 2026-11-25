@@ -17,6 +17,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 | Marcar los días con explicación y los días compartidos | djfuga | #29 · `feat/dias-explicados` |
 
 ## Decisiones
+- 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
 - 2026-11-18: desarrollo en GitHub; el viernes 27 se sube el código al GitLab de la plataforma.
 - 2026-11-18: commits y títulos de PR en Conventional Commits en español; PR a `main` con plantilla y 1 aprobación; ramas `tipo/descripcion-breve`.
 - 2026-11-18: sin reparto fijo de áreas; cada uno coge la issue que le toca a quien esté libre.
