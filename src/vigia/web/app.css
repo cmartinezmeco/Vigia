@@ -224,26 +224,20 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .bot-btn{position:absolute;right:0;bottom:0;width:68px;height:68px;border-radius:50%;border:0;padding:0;cursor:pointer;display:grid;place-items:center;background:var(--bot-bg, var(--ac));color:var(--bot-tx, #fff);box-shadow:var(--bot-sh, 0 14px 34px -10px rgba(0,0,0,.45));transition:transform .35s var(--curva-s),opacity .25s;z-index:2}
 .bot-btn:hover{transform:scale(1.06) rotate(-4deg)}
 .bot-btn:active{transform:scale(.95)}
-.bot-aro{position:absolute;inset:-5px;border-radius:50%;background:var(--bot-aro, conic-gradient(from 0deg,transparent 0 60%,currentColor 100%));-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:aroGira 3.5s linear infinite;opacity:.9;pointer-events:none}
-@keyframes aroGira{to{transform:rotate(360deg)}}
-.bot-svg{width:46px;height:46px;overflow:visible}
-.bot-cara{fill:var(--bot-cara, rgba(255,255,255,.16));stroke:currentColor;stroke-width:2.2}
-.bot-brazos{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-.bot-cuerpo{fill:currentColor}
-.bot-delantal{fill:var(--bot-delantal, var(--pri-bg, var(--ac)));stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-.bot-bolsillo{fill:var(--bot-bolsillo, rgba(255,255,255,.55))}
-.bot-ant-l{stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-.bot-ant{fill:var(--bot-ant, #FFD166);animation:antena 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-.bot-ojo{fill:currentColor;transform-box:fill-box;transform-origin:center;animation:parpadeoBot 4.2s infinite}
-.bot-ojos{animation:mira 7s ease-in-out infinite}
-.bot-boca{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.bot-cabeza{animation:flota 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes parpadeoBot{0%,90%,100%{transform:scaleY(1)}93%{transform:scaleY(.1)}}
-@keyframes mira{0%,40%,100%{transform:translateX(0)}50%,60%{transform:translateX(2px)}70%,80%{transform:translateX(-2px)}}
-@keyframes antena{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.7}}
-@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
-.bot.piensa .bot-ojos{animation:piensa .7s ease-in-out infinite}
-@keyframes piensa{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(2.5px)}}
+.bot-robot{display:block;width:100%;aspect-ratio:144/109;pointer-events:none;transform-origin:50% 85%;background:url("data:image/png;base64,__ROBOT_PNG__") no-repeat 0 0/100% 100%}
+.bot-robot[data-gesto="batido"]{
+  background-image:url("data:image/webp;base64,__ROBOT_BATIDO__");background-size:6000% 200%;
+  animation:botColumna 2s steps(60,jump-none) 2,botFila 4s step-end,botInclinarBatido 4s ease-in-out;
+}
+.bot-robot[data-gesto="saludo"]{
+  background-image:url("data:image/webp;base64,__ROBOT_SALUDO__");background-size:3900% 200%;
+  animation:botColumna 1.3s steps(39,jump-none) 2,botFila 2.6s step-end,botInclinarSaludo 2.6s ease-in-out;
+}
+/* Cada fila contiene la mitad del gesto, muestreado a 30 fotogramas por segundo. */
+@keyframes botColumna{from{background-position-x:0%}to{background-position-x:100%}}
+@keyframes botFila{0%{background-position-y:0%}50%,100%{background-position-y:100%}}
+@keyframes botInclinarBatido{0%,100%{transform:rotate(0)}35%,65%{transform:rotate(-4deg)}}
+@keyframes botInclinarSaludo{0%,100%{transform:rotate(0)}72%{transform:rotate(5deg)}}
 .bot-aviso{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;border-radius:11px;background:var(--bot-aviso, #FF3B5C);color:#fff;font:700 11.5px/22px var(--f-num);padding:0 6px;box-shadow:0 0 0 3px var(--bg);animation:pop .4s var(--curva-s) .6s both}
 .bot-aviso[hidden]{display:none}
 .bot-panel{position:absolute;right:0;bottom:0;width:min(410px,calc(100vw - 32px));height:min(600px,calc(100vh - 48px));display:flex;flex-direction:column;background:var(--bot-panel, var(--sup));color:var(--tx);border-radius:26px;box-shadow:var(--sh-l);overflow:hidden;
@@ -257,7 +251,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .bot-cab small{font-size:12px;opacity:.85}
 .bot-cab>div{flex:1}
 .bot-mini{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16)}
-.bot-mini .bot-svg{width:30px;height:30px}
+.bot-mini .bot-robot{width:40px}
 .bot-x{border:0;background:rgba(255,255,255,.18);color:inherit;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer;transition:transform .25s var(--curva)}
 .bot-x:hover{transform:rotate(90deg)}
 .bot-msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -278,7 +272,6 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .bot-form input{flex:1;min-width:0;border:1.5px solid var(--ln2);border-radius:999px;padding:11px 16px;background:var(--bg);outline:0;font-size:14px}
 .bot-form input:focus{border-color:var(--ac)}
 .bot-env{width:44px;height:44px;border-radius:50%;border:0;background:var(--ac);color:var(--ac-tx);display:grid;place-items:center;cursor:pointer;flex:none}
-@media (prefers-reduced-motion:reduce){.bot-aro,.bot-cabeza,.bot-ojos,.bot-ant{animation:none!important}}
 .bot-sug[hidden]{display:none}
 body:has(.lateral.on) .bot{opacity:0;pointer-events:none;transition:opacity .2s}
 
@@ -645,7 +638,6 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .lateral .p-ia{border-radius:20px}
 
 /* asistente: solo el bot animado */
-.bot-aro{display:none}
 .mn-loc,.mn-reg{animation-fill-mode:backwards}
 @media (prefers-reduced-motion:reduce){.entorno .luz{animation:none}.carta-b{transition:none}}
 .m-tit{backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -915,13 +907,7 @@ body{overflow-x:hidden;background:var(--suelo);font-family:var(--f-ui);letter-sp
 .m-tit,.ley-flota{background:#16140D!important;color:#FFD99A!important;border:1.5px solid rgba(255,179,71,.5)!important;border-radius:4px!important;font-family:var(--f-crt);text-transform:uppercase;letter-spacing:.05em;font-size:11px!important}
 .ley-flota small{color:#E7B66A!important}
 
-/* ---------- la IA: un robot de pantalla ámbar con carcasa mostaza */
 .bot-btn{background:radial-gradient(circle at 35% 30%,#F6C25A,#E39A12 60%,#B8730C)!important;box-shadow:0 3px 0 #8A560A,0 16px 30px -12px rgba(120,70,10,.7)!important;color:#FFB347!important}
-.bot-cara{fill:#17140C!important;stroke:#2B2410!important}
-.bot-ojo{fill:#FFB347!important}
-.bot-boca{stroke:#FFB347!important}
-.bot-ant{fill:#E2561B!important}
-.bot-btn{--bot-delantal:#E2561B;--bot-bolsillo:rgba(255,236,200,.7)}
 .bot-cab{background:#2E2A20!important;color:#F6E7C8!important}
 .bot-panel{border:1.5px solid var(--cr-b)}
 .bm.bot-m{background:#16140D!important;color:#FFD99A!important;font-family:var(--f-crt);font-size:13.5px;border-radius:6px 14px 14px 14px!important;box-shadow:inset 0 0 18px rgba(0,0,0,.7)}
