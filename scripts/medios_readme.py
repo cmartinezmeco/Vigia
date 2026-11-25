@@ -1,10 +1,10 @@
-"""Genera las ilustraciones animadas del README (docs/media/*.svg) con el estilo Cristal de la app.
+"""Genera las ilustraciones animadas del README (docs/media/*.svg) con el estilo Retrofuturo de la app.
 
     python scripts/medios_readme.py
 
-- Paisaje lavanda al atardecer, ventanas de cristal, acento violeta #5B3BFF y tipografía Funnel.
+- Fondo crema con techo de lámparas, consolas, las tres bandas naranjas y rótulos en Barlow Condensed.
 - La animación va solo en CSS dentro del SVG (sin JavaScript), así GitHub la muestra dentro de <img>.
-- Las fuentes Funnel Display y Funnel Sans (OFL) van incrustadas, recortadas a los caracteres que usa cada SVG.
+- Las fuentes Barlow Condensed y Funnel Sans (OFL) van incrustadas, recortadas a los caracteres que usa cada SVG.
 - Con «reducir movimiento» activado en el sistema, las ilustraciones se quedan quietas en su estado final.
 - Las cifras de la prioridad salen de config/default.yaml y de la fórmula de src/vigia/prioritize.py.
 """
@@ -24,10 +24,10 @@ RAIZ = Path(__file__).resolve().parents[1]
 WEB = RAIZ / "src" / "vigia" / "web"
 SALIDA = RAIZ / "docs" / "media"
 
-# Colores de Cristal (modo claro), los mismos que src/vigia/web/app.css
-TX, TX2, TX3 = "#100C2E", "#4E5173", "#5C5F80"
-AC, BAJA, SUBE = "#5B3BFF", "#E11D48", "#2F5FE8"
-PISTA = "rgba(70,60,140,.12)"
+# Colores de Retrofuturo (modo claro), los mismos que src/vigia/web/app.css
+TX, TX2, TX3 = "#24201A", "#5A5246", "#786F60"
+AC, BAJA, SUBE = "#E2561B", "#C62E1F", "#2B8243"
+PISTA = "rgba(60,45,20,.12)"
 
 
 # ------------------------------------------------------------------ utilidades
@@ -55,8 +55,8 @@ def ancho(texto: str, size: float, fuente: str = "funnel-sans.woff2", peso: int 
     return total / upm * size * (1 + max(0, peso - 400) / 400 * 0.08)
 
 
-def pastilla(x: float, y: float, texto: str, size: float = 13, fondo: str = "rgba(255,255,255,.72)",
-             color: str = TX2, peso: int = 600, borde: str = "rgba(255,255,255,.9)", anchor: str = "start") -> str:
+def pastilla(x: float, y: float, texto: str, size: float = 13, fondo: str = "#F8F2E7",
+             color: str = TX2, peso: int = 600, borde: str = "#D3C6AC", anchor: str = "start") -> str:
     w = ancho(texto, size, peso=peso) + 24
     h = size + 13
     x0 = x - w / 2 if anchor == "middle" else x
@@ -66,47 +66,32 @@ def pastilla(x: float, y: float, texto: str, size: float = 13, fondo: str = "rgb
 
 def defs_comunes() -> str:
     return f"""
-  <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9BCE8"/><stop offset=".5" stop-color="#E9DCE6"/><stop offset=".64" stop-color="#E6DFEC"/><stop offset=".78" stop-color="#E4E2F1"/><stop offset="1" stop-color="#D8D6EA"/></linearGradient>
-  <radialGradient id="sol"><stop offset="0" stop-color="#FFE2CE" stop-opacity=".95"/><stop offset=".55" stop-color="#FFE2CE" stop-opacity=".35"/><stop offset="1" stop-color="#FFE2CE" stop-opacity="0"/></radialGradient>
-  <radialGradient id="luz"><stop offset="0" stop-color="#B8A6FF" stop-opacity=".5"/><stop offset="1" stop-color="#B8A6FF" stop-opacity="0"/></radialGradient>
-  <radialGradient id="mt1"><stop offset="0" stop-color="#CDCCEA"/><stop offset=".8" stop-color="#CDCCEA"/><stop offset="1" stop-color="#CDCCEA" stop-opacity="0"/></radialGradient>
-  <radialGradient id="mt2"><stop offset="0" stop-color="#B6B8DF"/><stop offset=".8" stop-color="#B6B8DF"/><stop offset="1" stop-color="#B6B8DF" stop-opacity="0"/></radialGradient>
-  <radialGradient id="mt3"><stop offset="0" stop-color="#9EA3D2"/><stop offset=".76" stop-color="#9EA3D2"/><stop offset="1" stop-color="#9EA3D2" stop-opacity="0"/></radialGradient>
-  <linearGradient id="suelo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4E2F1" stop-opacity="0"/><stop offset=".45" stop-color="#E4E2F1"/><stop offset="1" stop-color="#D8D6EA"/></linearGradient>
-  <linearGradient id="cristal" x1="0" y1="0" x2=".45" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".76"/><stop offset="1" stop-color="#fff" stop-opacity=".82"/></linearGradient>
-  <linearGradient id="marca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B3BFF"/><stop offset=".5" stop-color="#8E3BFF"/><stop offset="1" stop-color="#C9348A"/></linearGradient>
-  <linearGradient id="anilloG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF5A7E"/><stop offset=".5" stop-color="#A63BFF"/><stop offset="1" stop-color="#5B3BFF"/></linearGradient>
-  <filter id="sombra" x="-20%" y="-20%" width="140%" height="170%"><feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#281E64" flood-opacity=".22"/></filter>"""
+  <linearGradient id="cristal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F9F4EA"/><stop offset="1" stop-color="#F3EBDA"/></linearGradient>
+  <linearGradient id="marca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E2561B"/><stop offset=".5" stop-color="#EE7A2A"/><stop offset="1" stop-color="#F2A81D"/></linearGradient>
+  <linearGradient id="anilloG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2A81D"/><stop offset=".5" stop-color="#EE7A2A"/><stop offset="1" stop-color="#E2561B"/></linearGradient>
+  <filter id="sombra" x="-20%" y="-20%" width="140%" height="170%"><feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#462D14" flood-opacity=".22"/></filter>"""
 
 
-def paisaje(w: int, h: int) -> str:
-    return f"""
-  <rect width="{w}" height="{h}" fill="url(#cielo)"/>
-  <ellipse class="luz" cx="{w * .08:.0f}" cy="{-h * .1:.0f}" rx="{w * .32:.0f}" ry="{h * .7:.0f}" fill="url(#luz)"/>
-  <g class="sol"><ellipse cx="{w * .62:.0f}" cy="{h * .34:.0f}" rx="{h * .95:.0f}" ry="{h * .95:.0f}" fill="url(#sol)"/></g>
-  <g class="monte m1"><ellipse cx="{w * .16:.0f}" cy="{h:.0f}" rx="{w * .46:.0f}" ry="{h * .62:.0f}" fill="url(#mt1)"/></g>
-  <g class="monte m2"><ellipse cx="{w * .86:.0f}" cy="{h:.0f}" rx="{w * .5:.0f}" ry="{h * .54:.0f}" fill="url(#mt2)"/></g>
-  <g class="monte m3"><ellipse cx="{w * .48:.0f}" cy="{h * 1.06:.0f}" rx="{w * .64:.0f}" ry="{h * .4:.0f}" fill="url(#mt3)"/></g>
-  <rect y="{h * .78:.0f}" width="{w}" height="{h * .22 + 1:.0f}" fill="url(#suelo)"/>"""
+def paisaje(w: int, h: int, con_bandas: bool = False) -> str:
+    """Fondo de la app: techo de lámparas redondas y la línea temporal en tres bandas."""
+    lamparas = "".join(
+        f'<ellipse cx="{(c + (f % 2) / 2) * w / 11:.0f}" cy="{18 + f * 34}" rx="{30 - f * 3}" ry="{6 - f * .7:.1f}" fill="#FFF8E6" opacity="{.8 - f * .12:.2f}"/>'
+        for f in range(5) for c in range(12))
+    bandas = "".join(
+        f'<path class="banda" d="M{-20} {h * .89 + i * 22:.0f}H{w * .5:.0f}L{w * .66:.0f} {h * .52 + i * 22:.0f}H{w + 20}" fill="none" '
+        f'stroke="{c}" stroke-width="16" stroke-linejoin="round"/>' for i, c in enumerate(("#E9775B", "#EE7A2A", "#F2A81D")))
+    return f'<rect width="{w}" height="{h}" fill="#ECE4D3"/>{lamparas}{bandas if con_bandas else ""}'
 
 
 def ventana(x: float, y: float, w: float, h: float, r: float = 28, cls: str = "") -> str:
     return (f'<g class="{cls}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="url(#cristal)" filter="url(#sombra)"/>'
-            f'<rect x="{x + .5}" y="{y + .5}" width="{w - 1}" height="{h - 1}" rx="{r - .5}" fill="none" stroke="#fff" stroke-opacity=".9"/></g>')
+            f'<rect x="{x + .5}" y="{y + .5}" width="{w - 1}" height="{h - 1}" rx="{r - .5}" fill="none" stroke="#D3C6AC"/></g>')
 
 
 CSS_BASE = """
   .s{font-family:'Funnel Sans',system-ui,sans-serif}
-  .d{font-family:'Funnel Display','Funnel Sans',system-ui,sans-serif;letter-spacing:-.02em}
+  .d{font-family:'Barlow Condensed','Funnel Sans',system-ui,sans-serif;letter-spacing:.005em}
   .num{font-variant-numeric:tabular-nums}
-  .m1{animation:deriva 26s ease-in-out infinite alternate}
-  .m2{animation:deriva 30s ease-in-out infinite alternate-reverse}
-  .m3{animation:deriva 22s ease-in-out infinite alternate;animation-delay:-6s}
-  .sol{animation:sube 16s ease-in-out infinite alternate}
-  .luz{animation:late 12s ease-in-out infinite alternate}
-  @keyframes deriva{from{transform:translateX(-12px)}to{transform:translateX(12px)}}
-  @keyframes sube{from{transform:translateY(0)}to{transform:translateY(10px)}}
-  @keyframes late{from{opacity:.6}to{opacity:1}}
   @keyframes dibuja{0%{stroke-dashoffset:1;opacity:1}38%{stroke-dashoffset:0}93%{stroke-dashoffset:0;opacity:1}99%,100%{stroke-dashoffset:0;opacity:0}}
   @keyframes pulso{0%{transform:scale(1);opacity:.85}70%,100%{transform:scale(2.6);opacity:0}}
   .pulso{transform-box:fill-box;transform-origin:center;animation:pulso 2.2s cubic-bezier(.22,1,.36,1) infinite}
@@ -115,10 +100,10 @@ CSS_QUIETO = "\n  @media (prefers-reduced-motion:reduce){*{animation:none!import
 
 
 def fuentes_css(cuerpo: str) -> str:
-    """@font-face con Funnel Display y Funnel Sans recortadas a los caracteres del SVG."""
+    """@font-face con Barlow Condensed y Funnel Sans recortadas a los caracteres del SVG."""
     texto = unescape(" ".join(re.findall(r">([^<>]+)<", cuerpo))) + " 0123456789,.%€·"
     css = ""
-    for fam, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2")):
+    for fam, fichero in (("Barlow Condensed", "barlow-condensed.woff2"), ("Funnel Sans", "funnel-sans.woff2")):
         f = TTFont(WEB / fichero)
         op = subset.Options()
         op.flavor = "woff2"
@@ -176,7 +161,7 @@ def grafico(x: float, y: float, w: float, h: float, esperado: list[float], real:
               f'fill="{BAJA}" fill-opacity=".09" style="animation-delay:{retraso}s;animation-fill-mode:backwards"/>')
     reales = real if isinstance(real[0], list) else [real]
     for k, r in enumerate(reales):
-        col = TX if len(reales) == 1 else ("#3A3570", "#6A66A0", "#9893C4")[k % 3]
+        col = TX if len(reales) == 1 else ("#24201A", "#786F60", "#A8987C")[k % 3]
         g += (f'<path class="linea" pathLength="1" stroke-dasharray="1" d="{ruta([(X(i), Y(v)) for i, v in enumerate(r)])}" fill="none" '
               f'stroke="{col}" stroke-width="{2.6 if len(reales) == 1 else 2}" stroke-linejoin="round" stroke-linecap="round" style="animation-delay:{retraso}s;animation-fill-mode:backwards"/>')
     if aviso is not None:
@@ -245,20 +230,20 @@ def catalejo(x: float, y: float, lado: float) -> str:
     estrella = (f'<path class="brillo" fill="#fff" d="M33.4 {6.6 - r}l{r * .32:.3f} {r * .68:.3f} {r * .68:.3f} {r * .32:.3f}-{r * .68:.3f} {r * .32:.3f}'
                 f'-{r * .32:.3f} {r * .68:.3f}-{r * .32:.3f}-{r * .68:.3f}-{r * .68:.3f}-{r * .32:.3f} {r * .68:.3f}-{r * .32:.3f}z"/>')
     return (f'<svg x="{x}" y="{y}" width="{lado}" height="{lado}" viewBox="0 0 {W} {W}">'
-            f'<defs><linearGradient id="logoF" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#5B3BFF"/>'
-            f'<stop offset=".38" stop-color="#A63BFF"/><stop offset=".72" stop-color="#FF4F87"/><stop offset="1" stop-color="#FF9A5C"/></linearGradient>'
-            f'<radialGradient id="logoC" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#C9B8FF" stop-opacity=".35"/>'
-            f'<stop offset="1" stop-color="#6E3BF5" stop-opacity=".55"/></radialGradient></defs>'
+            f'<defs><linearGradient id="logoF" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#E2561B"/>'
+            f'<stop offset=".38" stop-color="#EE7A2A"/><stop offset=".72" stop-color="#E2561B"/><stop offset="1" stop-color="#C62E1F"/></linearGradient>'
+            f'<radialGradient id="logoC" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#FFE3B0" stop-opacity=".35"/>'
+            f'<stop offset="1" stop-color="#F2A81D" stop-opacity=".55"/></radialGradient></defs>'
             f'<rect width="{W}" height="{W}" rx="12.5" fill="url(#logoF)"/>{g}{estrella}</svg>')
 
 
 # ------------------------------------------------------------------ 1. cabecera
 def cabecera() -> str:
     W, H = 1280, 420
-    c = paisaje(W, H)
+    c = paisaje(W, H, con_bandas=True)
     # bloque de marca
     c += pastilla(64, 64, "IndesIAhack 2026 · Reto Restaurant Brands Europe", size=13, color=AC)
-    c += f'<rect x="64" y="104" width="68" height="68" rx="21" fill="#5B3BFF" opacity=".25" filter="url(#sombra)"/>' + catalejo(64, 104, 68)
+    c += f'<rect x="64" y="104" width="68" height="68" rx="21" fill="#E2561B" opacity=".25" filter="url(#sombra)"/>' + catalejo(64, 104, 68)
     c += t(148, 160, "Vigía", cls="d", size=66, peso=750)
     c += lineas(66, 222, ["Detecta, prioriza y explica las anomalías y los", "cambios de tendencia en las ventas de unos",
                           "1.300 restaurantes, en el idioma de negocio."], paso=31, size=22, color=TX2, peso=500)
@@ -278,12 +263,12 @@ def cabecera() -> str:
     c += t(vx + 100, vy + 52, "Restaurante de ejemplo · Drive", size=13, color=TX3, peso=500)
     c += t(vx + 100, vy + 77, "Cambio de nivel: cae un 18 %", cls="d", size=21, peso=700)
     c += pastilla(vx + vw - 28 - ancho("Prioridad alta", 12.5, peso=600) - 24, vy + 34, "Prioridad alta", size=12.5,
-                  fondo="#FFE4EA", color="#BE123C", borde="#FFD0DA")
+                  fondo="#F8DED6", color="#A42617", borde="#EDBFB2")
     datos = serie(60, semilla=11)
     esp, real = datos[:60], datos[60:]
     real = [r if i < 42 else r * .82 for i, r in enumerate(real)]
     c += grafico(vx + 30, vy + 118, vw - 60, 136, esp, real, desde=42, aviso=50, lo=62, hi=124)
-    c += pastilla(vx + 30 + (vw - 60) * 50 / 59 - 150, vy + 104, "Vigía avisa a los 8 días", size=12, color=BAJA, borde="#FFD0DA", fondo="#FFF5F7")
+    c += pastilla(vx + 30 + (vw - 60) * 50 / 59 - 150, vy + 104, "Vigía avisa a los 8 días", size=12, color=BAJA, borde="#EDBFB2", fondo="#FBEDE7")
     ly = vy + vh - 26
     c += (f'<line x1="{vx + 30}" x2="{vx + 52}" y1="{ly - 4}" y2="{ly - 4}" stroke="{TX}" stroke-width="2.6" stroke-linecap="round"/>'
           + t(vx + 60, ly, "Ventas", size=12.5, color=TX2)
@@ -342,14 +327,14 @@ def pipeline() -> str:
         c += f'<rect class="foco" x="{x + 1}" y="{y0 + 1}" width="{cw - 2}" height="{ch - 2}" rx="25" fill="none" stroke="{AC}" stroke-width="2.5" style="animation-delay:{k * 2}s"/>'
         c += (f'<g transform="translate({x + 22} {y0 + 22})"><rect width="46" height="46" rx="14" fill="{AC}" fill-opacity=".1"/>'
               f'<g transform="translate(11 11)" fill="none" stroke="{AC}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{ICONOS[ic]}</g></g>')
-        c += t(x + cw - 22, y0 + 52, f"{k + 1}", cls="d num", size=30, peso=700, color="rgba(91,59,255,.28)", anchor="end")
+        c += t(x + cw - 22, y0 + 52, f"{k + 1}", cls="d num", size=30, peso=700, color="rgba(226,86,27,.28)", anchor="end")
         c += t(x + 22, y0 + 104, tit, cls="d", size=19 if len(tit) < 14 else 16.5, peso=700)
         c += lineas(x + 22, y0 + 134, desc, paso=21, size=14, color=TX2)
-        c += pastilla(x + 22, y0 + ch - 46, fich, size=12, color=AC, fondo="rgba(91,59,255,.08)", borde="rgba(91,59,255,.16)")
+        c += pastilla(x + 22, y0 + ch - 46, fich, size=12, color=AC, fondo="rgba(226,86,27,.08)", borde="rgba(226,86,27,.16)")
         c += f'<circle cx="{x + cw / 2}" cy="{ry}" r="5" fill="#fff" stroke="{AC}" stroke-opacity=".5" stroke-width="2"/>'
         if k < 5:
             cx = x + cw + gap / 2
-            c += (f'<circle cx="{cx}" cy="{y0 + ch / 2}" r="15" fill="#fff" stroke="rgba(91,59,255,.2)"/>'
+            c += (f'<circle cx="{cx}" cy="{y0 + ch / 2}" r="15" fill="#fff" stroke="rgba(226,86,27,.2)"/>'
                   f'<path d="M{cx - 3} {y0 + ch / 2 - 6}l6 6-6 6" fill="none" stroke="{AC}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
     c += (f'<g class="viaje"><circle class="pulso" cx="{x0 + cw / 2}" cy="{ry}" r="9" fill="none" stroke="{AC}" stroke-width="2"/>'
           f'<circle cx="{x0 + cw / 2}" cy="{ry}" r="9" fill="url(#marca)"/></g>')
@@ -446,7 +431,7 @@ def prioridad() -> str:
         x = x0 + k * (cw + gap)
         c += ventana(x, y0, cw, ch, r=26)
         c += pastilla(x + cw - 20 - ancho(f"peso {pesof(peso)}", 12.5, peso=600) - 24, y0 + 20, f"peso {pesof(peso)}", size=12.5, color=AC,
-                      fondo="rgba(91,59,255,.08)", borde="rgba(91,59,255,.16)")
+                      fondo="rgba(226,86,27,.08)", borde="rgba(226,86,27,.16)")
         cx, cy, r = x + cw / 2, y0 + 118, 60
         c += f'<path d="{arco(cx, cy, r, -135, 135)}" fill="none" stroke="{PISTA}" stroke-width="12" stroke-linecap="round"/>'
         c += (f'<path class="arco" pathLength="100" stroke-dasharray="100 100" d="{arco(cx, cy, r, -135, -135 + 270 * v)}" fill="none" stroke="{AC}" '
@@ -458,9 +443,9 @@ def prioridad() -> str:
         c += lineas(cx, y0 + 266, desc, paso=19, size=13.5, color=TX2, anchor="middle")
         if k < 2:
             sx = x + cw + gap / 2
-            c += f'<circle cx="{sx}" cy="{y0 + 118}" r="17" fill="#fff" stroke="rgba(91,59,255,.2)"/>' + t(sx, y0 + 125, "×", cls="d", size=22, color=AC, anchor="middle", peso=600)
+            c += f'<circle cx="{sx}" cy="{y0 + 118}" r="17" fill="#fff" stroke="rgba(226,86,27,.2)"/>' + t(sx, y0 + 125, "×", cls="d", size=22, color=AC, anchor="middle", peso=600)
     sx = x0 + 3 * (cw + gap) - gap / 2
-    c += f'<circle cx="{sx}" cy="{y0 + 118}" r="17" fill="#fff" stroke="rgba(91,59,255,.2)"/>' + t(sx, y0 + 126, "=", cls="d", size=22, color=AC, anchor="middle", peso=600)
+    c += f'<circle cx="{sx}" cy="{y0 + 118}" r="17" fill="#fff" stroke="rgba(226,86,27,.2)"/>' + t(sx, y0 + 126, "=", cls="d", size=22, color=AC, anchor="middle", peso=600)
     # resultado
     rx = x0 + 3 * (cw + gap)
     rw = W - 40 - rx
@@ -474,7 +459,7 @@ def prioridad() -> str:
     um = (f"Alta ≥ {cfg['umbral_alta']}", f"Media ≥ {cfg['umbral_media']}", f"Baja < {cfg['umbral_media']}")
     anchos = [ancho(u, 12.5, peso=600) + 24 for u in um]
     xx = cx - (sum(anchos) + 16) / 2
-    for u, a, (f, col) in zip(um, anchos, (("#FFE4EA", "#BE123C"), ("#F1ECFF", AC), ("rgba(255,255,255,.8)", TX2))):
+    for u, a, (f, col) in zip(um, anchos, (("#F8DED6", "#A42617"), ("#F3E6CF", AC), ("#F8F2E7", TX2))):
         c += pastilla(xx, y0 + 250, u, size=12.5, fondo=f, color=col)
         xx += a + 8
     c += lineas(cx, y0 + 298, ["Las subidas pesan ×" + pesof(cfg["factor_subidas"]) + " y las recuperaciones ×" + pesof(cfg["factor_recuperacion"]) + "."],

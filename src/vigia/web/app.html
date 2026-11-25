@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vigía · Cristal</title>
+<title>Vigía</title>
+<script>try{const g=JSON.parse(localStorage.getItem("vigia-cristal")||"{}");if(g.tema)document.documentElement.dataset.tema=g.tema}catch(e){}</script>
 <style>/*__CSS__*/</style>
 </head>
 <body>
-<div class="entorno" aria-hidden="true"><i class="sol"></i><i class="luz l1"></i><i class="luz l2"></i><i class="monte m1"></i><i class="monte m2"></i><i class="monte m3"></i><i class="suelo"></i><i class="grano"></i></div>
+<div class="entorno" aria-hidden="true"></div>
 <nav class="riel" id="riel" aria-label="Secciones"></nav>
 <main class="escena" id="vista"></main>
 <div class="ornamento" id="ornamento"><div class="panel-f" id="panel-f" role="group" aria-label="Filtros"><div class="in" id="filtros"></div></div><form class="barra-o" id="barra-o" role="search" onsubmit="return false"></form></div>

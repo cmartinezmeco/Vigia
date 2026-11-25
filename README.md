@@ -28,7 +28,7 @@ cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su i
 | Explicar sin «caja negra» | Texto de negocio, palanca (tickets o ticket medio), contexto y qué revisar, en 4 idiomas | `explain.py` |
 | Front con IA generativa | Aplicación web con asistente, plan de acción que se rehace con texto libre y control de cifras; funciona también como un único fichero HTML | `web.py`, `web/`, `genai.py` |
 | F1, precision@K, recall@K | Evaluación por evento y por celda, calibración con validación temporal | `evaluate.py`, `calibrar.py` |
-| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 28 tests | `cli.py`, `config/`, `tests/` |
+| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 31 tests | `cli.py`, `config/`, `tests/` |
 
 ## Cómo funciona
 
@@ -62,7 +62,7 @@ pip install -e ".[app,dev]"
 vigia generar      # datos sintéticos con anomalías etiquetadas -> data/sintetico/
 vigia ejecutar     # detecta, prioriza, explica y evalúa        -> outputs/
 vigia servir       # aplicación web en http://localhost:8000
-pytest -q          # 28 tests (13 de navegador, se omiten sin Playwright)
+pytest -q          # 31 tests (13 de navegador, se omiten sin Playwright)
 ```
 
 Salidas en `outputs/`:
@@ -91,8 +91,9 @@ La guía completa, con las preguntas que hay que hacer al mentor el primer día,
 
 ## La aplicación
 
-Pensada para la primera hora de la mañana de alguien de Operaciones o BI. Ventanas de cristal sobre un paisaje al
-atardecer, un riel de secciones a la izquierda (en el móvil, una barra de pestañas abajo) y modo claro y oscuro.
+Pensada para la primera hora de la mañana de alguien de Operaciones o BI. Estilo «Retrofuturo»: consolas crema con
+pantallas de fósforo ámbar para el mapa y los gráficos, rótulos de cartel y la línea temporal en tres bandas naranjas
+cruzando el fondo. Un riel de secciones a la izquierda (en el móvil, una barra de pestañas abajo) y modo claro y oscuro.
 
 <p align="center"><img src="docs/media/logo.gif" width="400" alt="Al abrir la app, el logo de Vigía, un catalejo, gira hacia nosotros; nos acercamos al ocular y su aro se convierte en el visor, donde se dibuja la línea de ventas con el pico encontrado"></p>
 
@@ -124,7 +125,7 @@ Las vistas:
 - **Tareas**: los pasos de los planes aceptados, de «Pendiente» a «Hecho».
 - **Ajustes y ayuda**: idioma, tema, sonido, pesos de la prioridad y una guía rápida.
 
-Más un asistente (el círculo de abajo a la derecha, o la tecla `/`). `vigia ejecutar` genera el fichero único;
+Más un asistente (el robot con delantal de abajo a la derecha, o la tecla `/`). `vigia ejecutar` genera el fichero único;
 `vigia servir` sirve la misma página y además activa el asistente con IA y guarda las valoraciones en
 `outputs/feedback.csv`. Las decisiones de diseño están en [`docs/FRONT.md`](docs/FRONT.md).
 
@@ -210,7 +211,7 @@ src/vigia/
 app/streamlit_app.py       versión alternativa en Streamlit (`vigia app`)
 docs/                      arquitectura, informe técnico, front, diccionario de negocio, guía de datos reales
 prototipos/logo/           prototipo del logo con su animación, fotograma a fotograma
-tests/                     28 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
+tests/                     31 tests (calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
 scripts/medios_readme.py   ilustraciones animadas del README (SVG)           -> docs/media/
 scripts/gifs_readme.py     GIF de la aplicación grabados con Playwright        -> docs/media/
 scripts/capturas.py        capturas fijas de la aplicación con Playwright      -> docs/media/
