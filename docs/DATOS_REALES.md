@@ -83,9 +83,30 @@ Si las columnas de ticket tienen otros nombres, renómbralas antes o ajusta los 
 ## 3. Comprobar tras la primera ejecución
 
 - [ ] El número de restaurantes, series y días del primer mensaje coincide con lo esperado.
-- [ ] `outputs/efectos_calendario.csv` tiene sentido (un festivo sube o baja lo que negocio esperaría).
+- [ ] `outputs/rbe/efectos_calendario.csv` tiene sentido (un festivo sube o baja lo que negocio esperaría).
 - [ ] No hay cientos de alertas el mismo día: si las hay, falta un festivo o evento en el calendario.
 - [ ] Las 20 primeras alertas, revisadas con el mentor, tienen sentido.
+
+El perfil `config/rbe.yaml` y cualquier configuración que lea de `data/rbe/` escriben las alertas,
+el HTML y las valoraciones en `outputs/rbe/`. Git ignora ambas carpetas y `anomalias.csv`. Para
+datos reales en otra ubicación, usa el perfil `rbe.yaml` o indica `salida.dir: outputs/rbe` en tu YAML.
+Las salidas de ejemplo versionadas en `outputs/` proceden del conjunto sintético.
+
+### Comprobación antes del commit
+
+Ejecuta `python scripts/comprobar_datos.py` después de preparar los archivos con `git add`. Revisa el
+contenido preparado y avisa si encuentra rutas protegidas, filas con identificador, fecha e importe,
+posibles claves o archivos de más de 5 MB fuera de los recursos visuales permitidos. El aviso solo
+muestra la ruta y el motivo. Una fila sintética con el mismo formato también puede activar el aviso.
+
+Para automatizarlo, añade estas líneas a `.git/hooks/pre-commit` (o al directorio configurado en
+`core.hooksPath`). Si ya tienes un hook, añade el comando a ese hook. En sistemas Unix, dale permiso
+de ejecución con `chmod +x .git/hooks/pre-commit`.
+
+```sh
+#!/bin/sh
+python scripts/comprobar_datos.py || exit $?
+```
 
 ## 4. Etiquetas y calibración
 
