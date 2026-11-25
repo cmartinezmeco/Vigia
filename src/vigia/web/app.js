@@ -147,7 +147,8 @@ function contar(root) {
 
 /* Gráfico de área con degradado. modo: 'semanal' (suavizado) o 'diario'. */
 function area(host, a, o = {}) {
-  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, W = Math.max(160, Math.round((host.clientWidth || 640) - 44));
+  const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, ce = getComputedStyle(host), hueco = parseFloat(ce.paddingLeft) + parseFloat(ce.paddingRight) || 0;
+  const W = Math.max(160, Math.round((host.clientWidth || 640) - hueco - 44));
   const r = modo === 'semanal' ? suave(S.r) : S.r, e = modo === 'semanal' ? suave(S.e) : S.e, N = r.length;
   const k = (modo === 'semanal' ? .7 : 1.4) * (S.sd || 0), sup = e.map(v => v == null ? null : v + k), inf = e.map(v => v == null ? null : Math.max(0, v - k));
   const hi = Math.max(...r.concat(sup).filter(v => v != null)) * 1.1, lo = 0;
@@ -1362,7 +1363,7 @@ montarApp({
     document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
       <linearGradient id="gEsc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--baja)"/><stop offset=".5" style="stop-color:var(--neutro)"/><stop offset="1" style="stop-color:var(--sube)"/></linearGradient>
       <linearGradient id="gBajaH" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-baja2)"/><stop offset="1" style="stop-color:var(--g-baja1)"/></linearGradient>
-      <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:#0F9A70"/><stop offset="1" style="stop-color:#38C6A0"/></linearGradient></defs></svg>`);
+      <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-sube2)"/><stop offset="1" style="stop-color:var(--g-sube1)"/></linearGradient></defs></svg>`);
     $('.entorno').innerHTML = fondoRetro(); montarRiel(); pintarOrnamento(); pintarFiltros(); LOGO.favicon(); arranque();
     /* paralaje: la variable vive en el propio fondo (no en la raíz, que recalcularía toda la página) y se aplica una vez por fotograma */
     if (MOV) { const en = $('.entorno'); let x = 0, y = 0, pend = false; addEventListener('pointermove', ev => { x = ev.clientX / innerWidth - .5; y = ev.clientY / innerHeight - .5; if (pend) return; pend = true; requestAnimationFrame(() => { en.style.setProperty('--px', x.toFixed(3)); en.style.setProperty('--py', y.toFixed(3)); pend = false; }); }, { passive: true }); }

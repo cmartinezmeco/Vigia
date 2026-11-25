@@ -33,7 +33,7 @@ async def portada(pg: Page) -> None:
     await pg.wait_for_selector("#mapa-i .m-reg")
     await pg.mouse.move(200, 200)
     await pg.wait_for_timeout(1800)
-    for x, y in ((420, 320), (640, 420), (880, 300)):          # el paisaje se mueve con el ratón
+    for x, y in ((420, 320), (640, 420), (880, 300)):          # el ratón se pasea antes de ir al mapa
         await pg.mouse.move(x, y, steps=12)
         await pg.wait_for_timeout(250)
     # una región con alertas abiertas (su halo late, así que se apunta al centro de la burbuja)
@@ -129,7 +129,7 @@ async def grabar_logo(tmp: Path) -> list[tuple[Path, float]]:
 
 ESCENAS = [("portada", portada, "claro"), ("briefing", briefing, "claro"), ("detalle", detalle, "claro"), ("red", red, "oscuro"),
            ("logo", None, "claro")]
-OPCIONES = {"logo": {"ancho": 560}}
+OPCIONES = {"logo": {"ancho": 560}, "briefing": {"paleta": "full"}}   # full: que no se pierda el verde de la subida
 
 
 async def grabar(nombre: str, escena, tema: str, tmp: Path) -> list[tuple[Path, float]]:
@@ -173,7 +173,7 @@ def a_gif(fotos: list[tuple[Path, float]], destino: Path, fps: int, colores: int
         filas += [f"file '{ruta.as_posix()}'", f"duration {max(0.01, t2 - t):.3f}"]
     filas.append(f"file '{fotos[-1][0].as_posix()}'")
     lista.write_text("\n".join(filas), encoding="utf-8")
-    filtro = (f"fps={fps},scale={op.get('ancho', ANCHO)}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors={colores}:stats_mode=diff[p];"
+    filtro = (f"fps={fps},scale={op.get('ancho', ANCHO)}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors={colores}:stats_mode={op.get('paleta', 'diff')}[p];"
               f"[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), "-vf", filtro,
                     "-loop", "0", str(destino)], check=True)
