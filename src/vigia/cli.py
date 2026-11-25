@@ -5,17 +5,67 @@
   vigia evaluar      validación temporal: entrena hasta 09/2025 y mide en el último año con anomalías sintéticas
   vigia servir       arranca la aplicación web con lo ya calculado (con copilot de IA si hay clave configurada)
   vigia preguntar    pregunta en lenguaje natural sobre las alertas (copilot)
+
+  vigia hoy          analiza un día como si fuera hoy                   (simulacion.py)
+  vigia entrega      genera anomalias.csv y lo valida                   (entrega.py)
+  vigia banco        mide con anomalías inyectadas y métricas del reto  (banco.py)
+
+Los tres últimos los pone su módulo: `comando(cfg, args) -> int` y, si quiere opciones propias,
+`argumentos(parser)`. Para completarlos no hay que tocar este fichero (docs/CONTRATO.md).
 """
 from __future__ import annotations
 
 import argparse
+import importlib
 import sys
 import warnings
+from datetime import date
 
 from .config import RAIZ, cargar_config
 
+# Comandos que viven en su propio módulo: nombre -> (módulo, ayuda, issue)
+DIFERIDOS = {
+    "hoy": ("simulacion", "Analiza un día como si fuera hoy", 39),
+    "entrega": ("entrega", "Genera anomalias.csv y lo valida", 34),
+    "banco": ("banco", "Mide con anomalías inyectadas y las métricas del reto", 32),
+}
+
+
+def _modulo(nombre: str):
+    """El módulo de un comando diferido, o None si todavía no existe."""
+    ruta = f"{__package__}.{nombre}"
+    try:
+        return importlib.import_module(ruta)
+    except ModuleNotFoundError as e:
+        if e.name != ruta:                                   # existe, pero le falta una dependencia
+            raise
+        return None
+
+
+def _fecha(txt: str) -> str:
+    try:
+        return date.fromisoformat(txt).isoformat()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"«{txt}» no es una fecha AAAA-MM-DD") from None
+
+
+def _subcomandos_diferidos(sub, argv: list[str]) -> None:
+    for nombre, (mod, ayuda, _) in DIFERIDOS.items():
+        s = sub.add_parser(nombre, help=ayuda, description=ayuda)
+        if nombre == "hoy":
+            s.add_argument("--fecha", type=_fecha, default=None, help="AAAA-MM-DD (por defecto, el último día con datos)")
+        elif nombre == "entrega":
+            s.add_argument("--salida", default="outputs/rbe/anomalias.csv", help="fichero que se genera")
+        elif nombre == "banco":
+            s.add_argument("--semilla", type=int, default=7, help="misma semilla, mismo resultado")
+        # El módulo solo se importa si se va a usar: arrancar los demás comandos no se vuelve más lento
+        m = _modulo(mod) if nombre in argv else None
+        if m is not None and hasattr(m, "argumentos"):
+            m.argumentos(s)
+
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
     warnings.filterwarnings("ignore", category=RuntimeWarning)
     # La consola de Windows usa cp1252 y no sabe escribir «→» ni «·»: sin esto, `vigia ejecutar` falla al informar
     for flujo in (sys.stdout, sys.stderr):
@@ -38,9 +88,17 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("servir", help="Arranca la aplicación web")
     sv.add_argument("--puerto", type=int, default=8000)
     sv.add_argument("--host", default="127.0.0.1")
+    _subcomandos_diferidos(sub, argv)
     a = p.parse_args(argv)
     cfg = cargar_config(a.config)
 
+    if a.cmd in DIFERIDOS:
+        modulo, _, issue = DIFERIDOS[a.cmd]
+        m = _modulo(modulo)
+        if m is None or not hasattr(m, "comando"):
+            print(f"`vigia {a.cmd}` aún no está disponible: falta src/vigia/{modulo}.py (issue {issue}).", file=sys.stderr)
+            return 1
+        return m.comando(cfg, a)
     if a.cmd == "detectar":
         from . import reto
         datos = RAIZ / a.datos if not a.datos.startswith("/") else a.datos

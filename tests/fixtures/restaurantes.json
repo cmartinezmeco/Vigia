@@ -1,0 +1,7 @@
+[
+{"restaurante_id": "R901", "marca": "Burger King", "comunidad": "madrid", "provincia": "madrid", "tipologia": "fs", "tamano": "g", "ubicacion": "ordinal", "canales": ["sala", "domicilio", "autoking"]},
+{"restaurante_id": "R902", "marca": "Burger King", "comunidad": "andalucia", "provincia": "sevilla", "tipologia": "il", "tamano": "n", "ubicacion": "city-center", "canales": ["sala", "domicilio"]},
+{"restaurante_id": "R903", "marca": "Burger King", "comunidad": "cataluna", "provincia": "barcelona", "tipologia": "il", "tamano": "n", "ubicacion": "mall", "canales": ["sala"]},
+{"restaurante_id": "R904", "marca": "Burger King", "comunidad": "galicia", "provincia": "pontevedra", "tipologia": "fs", "tamano": "n", "ubicacion": "ordinal", "canales": ["sala", "domicilio", "autoking"]},
+{"restaurante_id": "R905", "marca": "Burger King", "comunidad": null, "provincia": null, "tipologia": null, "tamano": null, "ubicacion": null, "canales": ["sala", "domicilio"]}
+]

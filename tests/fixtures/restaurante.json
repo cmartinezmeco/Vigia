@@ -1,0 +1,384 @@
+{
+ "dia_simulado": "2026-09-30",
+ "restaurante": {
+  "restaurante_id": "R901",
+  "marca": "Burger King",
+  "comunidad": "madrid",
+  "provincia": "madrid",
+  "tipologia": "fs",
+  "tamano": "g",
+  "ubicacion": "ordinal",
+  "canales": [
+   "sala",
+   "domicilio",
+   "autoking"
+  ]
+ },
+ "ultimas_alertas": [
+  {
+   "alerta_id": "R901-domicilio-20260930",
+   "restaurante_id": "R901",
+   "canal": "domicilio",
+   "fecha": "2026-09-30",
+   "tipo": "caida",
+   "score": 6.5,
+   "metrica": "ambas",
+   "ventas": 501.6,
+   "ventas_esperadas": 1320.0,
+   "tickets": 25,
+   "tickets_esperados": 62.9,
+   "desviacion_pct": -62.0,
+   "impacto_eur": -818.4,
+   "prioridad": "alta",
+   "prioridad_puntos": 61.2,
+   "urgencia": "alta",
+   "confianza": "alta",
+   "estado": "continua",
+   "motivos": [
+    {
+     "regla": "calendario",
+     "descartado": true,
+     "texto": "No era festivo, víspera ni fecha especial en su provincia."
+    },
+    {
+     "regla": "apertura",
+     "descartado": true,
+     "texto": "El local y el canal llevan más de 8 semanas abiertos."
+    },
+    {
+     "regla": "cierre",
+     "descartado": true,
+     "texto": "No consta un cierre definitivo próximo."
+    },
+    {
+     "regla": "reforma",
+     "descartado": true,
+     "texto": "No hubo un cierre largo en los días cercanos."
+    },
+    {
+     "regla": "compartido",
+     "descartado": true,
+     "texto": "El resto de restaurantes de su comunidad se comportó con normalidad."
+    },
+    {
+     "regla": "pequeno",
+     "descartado": true,
+     "texto": "Es un canal con ventas suficientes para comparar."
+    },
+    {
+     "regla": "variabilidad",
+     "descartado": true,
+     "texto": "Se sale claramente de lo que este local suele variar."
+    },
+    {
+     "regla": "comparables",
+     "descartado": true,
+     "texto": "Los restaurantes comparables vendieron lo habitual ese día."
+    }
+   ],
+   "explicacion": "En el domicilio, las ventas quedaron un 62 % por debajo de lo habitual para ese día de la semana. La diferencia en ventas es de 818 €. No era festivo ni víspera en su provincia y los restaurantes comparables vendieron lo habitual.",
+   "explicacion_corta": "El domicilio queda un 62 % por debajo de lo habitual en las ventas.",
+   "recomendacion": "Conviene revisar si las plataformas de reparto estuvieron activas y con qué tiempos.",
+   "desglose_prioridad": {
+    "euros": 20.5,
+    "rareza": 20.7,
+    "urgencia": 20
+   },
+   "canales_afectados": [],
+   "dias_seguidos": 3,
+   "contexto": "Este local ya venía algo por debajo de lo habitual en las últimas semanas."
+  },
+  {
+   "alerta_id": "R901-domicilio-20260929",
+   "restaurante_id": "R901",
+   "canal": "domicilio",
+   "fecha": "2026-09-29",
+   "tipo": "caida",
+   "score": 6.0,
+   "metrica": "ambas",
+   "ventas": 535.5,
+   "ventas_esperadas": 1275.0,
+   "tickets": 25,
+   "tickets_esperados": 60.7,
+   "desviacion_pct": -58.0,
+   "impacto_eur": -739.5,
+   "prioridad": "media",
+   "prioridad_puntos": 49.8,
+   "urgencia": "media",
+   "confianza": "alta",
+   "estado": "continua",
+   "motivos": [
+    {
+     "regla": "calendario",
+     "descartado": true,
+     "texto": "No era festivo, víspera ni fecha especial en su provincia."
+    },
+    {
+     "regla": "apertura",
+     "descartado": true,
+     "texto": "El local y el canal llevan más de 8 semanas abiertos."
+    },
+    {
+     "regla": "cierre",
+     "descartado": true,
+     "texto": "No consta un cierre definitivo próximo."
+    },
+    {
+     "regla": "reforma",
+     "descartado": true,
+     "texto": "No hubo un cierre largo en los días cercanos."
+    },
+    {
+     "regla": "compartido",
+     "descartado": true,
+     "texto": "El resto de restaurantes de su comunidad se comportó con normalidad."
+    },
+    {
+     "regla": "pequeno",
+     "descartado": true,
+     "texto": "Es un canal con ventas suficientes para comparar."
+    },
+    {
+     "regla": "variabilidad",
+     "descartado": true,
+     "texto": "Se sale claramente de lo que este local suele variar."
+    },
+    {
+     "regla": "comparables",
+     "descartado": true,
+     "texto": "Los restaurantes comparables vendieron lo habitual ese día."
+    }
+   ],
+   "explicacion": "En el domicilio, las ventas quedaron un 58 % por debajo de lo habitual para ese día de la semana. La diferencia en ventas es de 740 €. No era festivo ni víspera en su provincia y los restaurantes comparables vendieron lo habitual.",
+   "explicacion_corta": "El domicilio queda un 58 % por debajo de lo habitual en las ventas.",
+   "recomendacion": "Conviene revisar si las plataformas de reparto estuvieron activas y con qué tiempos.",
+   "desglose_prioridad": {
+    "euros": 18.5,
+    "rareza": 19.3,
+    "urgencia": 12
+   },
+   "canales_afectados": [],
+   "dias_seguidos": 2,
+   "contexto": "Este local ya venía algo por debajo de lo habitual en las últimas semanas."
+  },
+  {
+   "alerta_id": "R901-domicilio-20260928",
+   "restaurante_id": "R901",
+   "canal": "domicilio",
+   "fecha": "2026-09-28",
+   "tipo": "caida",
+   "score": 5.3,
+   "metrica": "ambas",
+   "ventas": 619.2,
+   "ventas_esperadas": 1290.0,
+   "tickets": 31,
+   "tickets_esperados": 61.4,
+   "desviacion_pct": -52.0,
+   "impacto_eur": -670.8,
+   "prioridad": "baja",
+   "prioridad_puntos": 38.1,
+   "urgencia": "baja",
+   "confianza": "alta",
+   "estado": "nueva",
+   "motivos": [
+    {
+     "regla": "calendario",
+     "descartado": true,
+     "texto": "No era festivo, víspera ni fecha especial en su provincia."
+    },
+    {
+     "regla": "apertura",
+     "descartado": true,
+     "texto": "El local y el canal llevan más de 8 semanas abiertos."
+    },
+    {
+     "regla": "cierre",
+     "descartado": true,
+     "texto": "No consta un cierre definitivo próximo."
+    },
+    {
+     "regla": "reforma",
+     "descartado": true,
+     "texto": "No hubo un cierre largo en los días cercanos."
+    },
+    {
+     "regla": "compartido",
+     "descartado": true,
+     "texto": "El resto de restaurantes de su comunidad se comportó con normalidad."
+    },
+    {
+     "regla": "pequeno",
+     "descartado": true,
+     "texto": "Es un canal con ventas suficientes para comparar."
+    },
+    {
+     "regla": "variabilidad",
+     "descartado": true,
+     "texto": "Se sale claramente de lo que este local suele variar."
+    },
+    {
+     "regla": "comparables",
+     "descartado": true,
+     "texto": "Los restaurantes comparables vendieron lo habitual ese día."
+    }
+   ],
+   "explicacion": "En el domicilio, las ventas quedaron un 52 % por debajo de lo habitual para ese día de la semana. La diferencia en ventas es de 671 €. No era festivo ni víspera en su provincia y los restaurantes comparables vendieron lo habitual.",
+   "explicacion_corta": "El domicilio queda un 52 % por debajo de lo habitual en las ventas.",
+   "recomendacion": "Conviene revisar si las plataformas de reparto estuvieron activas y con qué tiempos.",
+   "desglose_prioridad": {
+    "euros": 16.8,
+    "rareza": 17.3,
+    "urgencia": 4
+   },
+   "canales_afectados": [],
+   "dias_seguidos": 1,
+   "contexto": "Este local ya venía algo por debajo de lo habitual en las últimas semanas."
+  },
+  {
+   "alerta_id": "R901-autoking-20260925",
+   "restaurante_id": "R901",
+   "canal": "autoking",
+   "fecha": "2026-09-25",
+   "tipo": "subida",
+   "score": 7.6,
+   "metrica": "ambas",
+   "ventas": 2684.5,
+   "ventas_esperadas": 1534.0,
+   "tickets": 193,
+   "tickets_esperados": 113.6,
+   "desviacion_pct": 75.0,
+   "impacto_eur": 1150.5,
+   "prioridad": "media",
+   "prioridad_puntos": 57.8,
+   "urgencia": "baja",
+   "confianza": "alta",
+   "estado": "nueva",
+   "motivos": [
+    {
+     "regla": "calendario",
+     "descartado": true,
+     "texto": "No era festivo, víspera ni fecha especial en su provincia."
+    },
+    {
+     "regla": "apertura",
+     "descartado": true,
+     "texto": "El local y el canal llevan más de 8 semanas abiertos."
+    },
+    {
+     "regla": "cierre",
+     "descartado": true,
+     "texto": "No consta un cierre definitivo próximo."
+    },
+    {
+     "regla": "reforma",
+     "descartado": true,
+     "texto": "No hubo un cierre largo en los días cercanos."
+    },
+    {
+     "regla": "compartido",
+     "descartado": true,
+     "texto": "El resto de restaurantes de su comunidad se comportó con normalidad."
+    },
+    {
+     "regla": "pequeno",
+     "descartado": true,
+     "texto": "Es un canal con ventas suficientes para comparar."
+    },
+    {
+     "regla": "variabilidad",
+     "descartado": true,
+     "texto": "Se sale claramente de lo que este local suele variar."
+    },
+    {
+     "regla": "comparables",
+     "descartado": true,
+     "texto": "Los restaurantes comparables vendieron lo habitual ese día."
+    }
+   ],
+   "explicacion": "En el autoking, las ventas quedaron un 75 % por encima de lo habitual para ese día de la semana. La diferencia en ventas es de 1.150 €. No era festivo ni víspera en su provincia y los restaurantes comparables vendieron lo habitual.",
+   "explicacion_corta": "El autoking queda un 75 % por encima de lo habitual en las ventas.",
+   "recomendacion": "Conviene revisar el tiempo de cola y si hubo un corte de tráfico cercano.",
+   "desglose_prioridad": {
+    "euros": 28.8,
+    "rareza": 25.0,
+    "urgencia": 4
+   },
+   "canales_afectados": [],
+   "dias_seguidos": 1,
+   "contexto": null
+  },
+  {
+   "alerta_id": "R901-sala-20260901",
+   "restaurante_id": "R901",
+   "canal": "sala",
+   "fecha": "2026-09-01",
+   "tipo": "subida",
+   "score": 7.1,
+   "metrica": "ambas",
+   "ventas": 4624.0,
+   "ventas_esperadas": 2720.0,
+   "tickets": 376,
+   "tickets_esperados": 226.7,
+   "desviacion_pct": 70.0,
+   "impacto_eur": 1904.0,
+   "prioridad": "alta",
+   "prioridad_puntos": 74.9,
+   "urgencia": "baja",
+   "confianza": "alta",
+   "estado": "nueva",
+   "motivos": [
+    {
+     "regla": "calendario",
+     "descartado": true,
+     "texto": "No era festivo, víspera ni fecha especial en su provincia."
+    },
+    {
+     "regla": "apertura",
+     "descartado": true,
+     "texto": "El local y el canal llevan más de 8 semanas abiertos."
+    },
+    {
+     "regla": "cierre",
+     "descartado": true,
+     "texto": "No consta un cierre definitivo próximo."
+    },
+    {
+     "regla": "reforma",
+     "descartado": true,
+     "texto": "No hubo un cierre largo en los días cercanos."
+    },
+    {
+     "regla": "compartido",
+     "descartado": true,
+     "texto": "El resto de restaurantes de su comunidad se comportó con normalidad."
+    },
+    {
+     "regla": "pequeno",
+     "descartado": true,
+     "texto": "Es un canal con ventas suficientes para comparar."
+    },
+    {
+     "regla": "variabilidad",
+     "descartado": true,
+     "texto": "Se sale claramente de lo que este local suele variar."
+    },
+    {
+     "regla": "comparables",
+     "descartado": true,
+     "texto": "Los restaurantes comparables vendieron lo habitual ese día."
+    }
+   ],
+   "explicacion": "En la sala, las ventas quedaron un 70 % por encima de lo habitual para ese día de la semana. La diferencia en ventas es de 1.904 €. No era festivo ni víspera en su provincia y los restaurantes comparables vendieron lo habitual.",
+   "explicacion_corta": "La sala queda un 70 % por encima de lo habitual en las ventas.",
+   "recomendacion": "Conviene confirmar si hubo un evento cerca y si el personal fue suficiente.",
+   "desglose_prioridad": {
+    "euros": 47.6,
+    "rareza": 23.3,
+    "urgencia": 4
+   },
+   "canales_afectados": [],
+   "dias_seguidos": 1,
+   "contexto": null
+  }
+ ]
+}
