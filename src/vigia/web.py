@@ -275,7 +275,8 @@ def construir_html(res: Resultado) -> str:
     fuentes = "".join(
         f"@font-face{{font-family:'{familia}';font-style:normal;font-weight:300 800;font-display:swap;"
         f"src:url(data:font/woff2;base64,{base64.b64encode((WEB / fichero).read_bytes()).decode('ascii')}) format('woff2')}}"
-        for familia, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2")))
+        for familia, fichero in (("Funnel Display", "funnel-display.woff2"), ("Funnel Sans", "funnel-sans.woff2"),
+                                  ("Barlow Condensed", "barlow-condensed.woff2"), ("Vigia Mono", "vigia-mono.woff2")))
     css = (WEB / "app.css").read_text(encoding="utf-8").replace("/*__FUENTE__*/", fuentes)
     return (html.replace("/*__CSS__*/", css)
                 .replace("/*__JS__*/", "\n".join((WEB / f).read_text(encoding="utf-8") for f in ("i18n.js", "app.js"))

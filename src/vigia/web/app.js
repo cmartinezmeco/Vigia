@@ -1252,8 +1252,8 @@ const LOGO = (() => {
     const uid = 'lg' + (n++), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', `0 0 ${W} ${W}`); s.setAttribute('aria-hidden', 'true'); s.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     s.dataset.uid = uid;
-    s.innerHTML = `<defs><linearGradient id="f${uid}" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#5B3BFF"/><stop offset=".38" stop-color="#A63BFF"/><stop offset=".72" stop-color="#FF4F87"/><stop offset="1" stop-color="#FF9A5C"/></linearGradient>
-      <radialGradient id="cr${uid}" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#C9B8FF" stop-opacity=".35"/><stop offset="1" stop-color="#6E3BF5" stop-opacity=".55"/></radialGradient>
+    s.innerHTML = `<defs><linearGradient id="f${uid}" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="38" y2="34"><stop offset="0" stop-color="#F2A81D"/><stop offset=".38" stop-color="#EE7A2A"/><stop offset=".72" stop-color="#E2561B"/><stop offset="1" stop-color="#C62E1F"/></linearGradient>
+      <radialGradient id="cr${uid}" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#FFD9A8" stop-opacity=".35"/><stop offset="1" stop-color="#C9461A" stop-opacity=".55"/></radialGradient>
       <clipPath id="v${uid}" class="lg-recorte"></clipPath></defs><rect width="${W}" height="${W}" rx="${radio}" fill="url(#f${uid})"/><g class="lg-cuadro"></g>`;
     return s;
   }
@@ -1313,13 +1313,29 @@ const LOGO = (() => {
   return { nuevo, pintar, fijo, favicon, FIN };
 })();
 
+/* ---------- fondo «Retrofuturo»: techo de lámparas redondas en perspectiva y la línea temporal en tres bandas,
+   de la que se separa una rama roja (una anomalía). Se pinta una vez; solo se animan los pulsos (transform). */
+function fondoRetro() {
+  const lamp = [];
+  for (let k = 0; k < 18; k++) {
+    const z = 1.25 * 1.17 ** k, y = 330 - 470 / z; if (y < -30) continue;
+    const op = Math.max(0, Math.min(1, (y + 30) / 120)) * Math.max(.15, 1 - k / 18);
+    for (let c = -14; c <= 14; c++) { const x = 720 + c * 230 / z; if (x > -60 && x < 1500) lamp.push(`<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(1)}" rx="${(46 / z).toFixed(1)}" ry="${(11 / z).toFixed(1)}" opacity="${op.toFixed(2)}"/>`); }
+  }
+  const B = 'M1500 420 C 1180 420, 960 470, 800 600 S 480 900, 180 1010';
+  return `<div class="retro-fondo"><svg class="retro-techo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice">${lamp.join('')}</svg>
+    <svg class="retro-suelo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">${[0, 1, 2].map(i => `<path class="b" transform="translate(${i * 22} ${i * 30})" d="${B}" stroke="var(--banda${i + 1})" stroke-width="26"/>`).join('')}
+    <path class="b rama" pathLength="1" d="M960 470 C 1060 520, 1180 610, 1240 700 S 1380 860, 1480 900" stroke="var(--rama)" stroke-width="12"/>
+    <circle class="retro-pulso" r="6" fill="#FFF4D6" style="offset-path:path('${B}')" transform="translate(22 30)"/><circle class="retro-pulso p2" r="4.5" fill="#FFF4D6" style="offset-path:path('${B}')"/></svg></div>`;
+}
+
 /* ---------- arranque animado: la primera vez en cada sesión, el logo corre una vez antes de la portada.
    Se salta con un clic, con «Saltar» o con Esc; con «reducir movimiento» no aparece. */
 function arranque() {
   let visto = false; try { visto = sessionStorage.getItem('vigia-arranque') === '1'; sessionStorage.setItem('vigia-arranque', '1'); } catch (e) { }
   if (visto || !MOV) return;
   const capa = document.createElement('div'); capa.className = 'arranque'; capa.setAttribute('data-sin-traducir', '');
-  capa.innerHTML = `<div class="arr-marca"><span class="arr-logo"></span><b>Vigía</b></div><span class="arr-lema">${esc(tr('Radar de ventas'))}</span><button type="button" class="btn arr-saltar">${esc(tr('Saltar'))}</button>`;
+  capa.innerHTML = fondoRetro() + `<div class="arr-marca"><span class="arr-logo"></span><b>Vigía</b></div><span class="arr-lema">${esc(tr('Radar de ventas'))}</span><button type="button" class="btn arr-saltar">${esc(tr('Saltar'))}</button>`;
   document.body.appendChild(capa); document.body.classList.add('con-arranque');   /* debajo no se pinta ni se anima nada */
   const svg = LOGO.nuevo(); $('.arr-logo', capa).appendChild(svg); LOGO.pintar(svg, 0);
   let t0 = null, vivo = true;
@@ -1347,7 +1363,7 @@ montarApp({
       <linearGradient id="gEsc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--baja)"/><stop offset=".5" style="stop-color:var(--neutro)"/><stop offset="1" style="stop-color:var(--sube)"/></linearGradient>
       <linearGradient id="gBajaH" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-baja2)"/><stop offset="1" style="stop-color:var(--g-baja1)"/></linearGradient>
       <linearGradient id="gOk" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:#0F9A70"/><stop offset="1" style="stop-color:#38C6A0"/></linearGradient></defs></svg>`);
-    montarRiel(); pintarOrnamento(); pintarFiltros(); LOGO.favicon(); arranque();
+    $('.entorno').innerHTML = fondoRetro(); montarRiel(); pintarOrnamento(); pintarFiltros(); LOGO.favicon(); arranque();
     /* paralaje: la variable vive en el propio fondo (no en la raíz, que recalcularía toda la página) y se aplica una vez por fotograma */
     if (MOV) { const en = $('.entorno'); let x = 0, y = 0, pend = false; addEventListener('pointermove', ev => { x = ev.clientX / innerWidth - .5; y = ev.clientY / innerHeight - .5; if (pend) return; pend = true; requestAnimationFrame(() => { en.style.setProperty('--px', x.toFixed(3)); en.style.setProperty('--py', y.toFixed(3)); pend = false; }); }, { passive: true }); }
     document.addEventListener('click', ev => { if (K.verFiltros && !ev.target.closest('.ornamento')) verFiltros(false); });
