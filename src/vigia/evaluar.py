@@ -1,12 +1,13 @@
-"""Cómo de bueno es el detector, sin etiquetas.
+"""Cómo de bien aprende el modelo nuestra definición de anomalía: validación temporal.
 
-1. Calidad de la venta esperada en los días normales (WAPE por canal): cuanto menor, más fina es la detección.
-2. Anomalías inyectadas: se meten caídas y subidas artificiales en las series reales y se mide qué parte se
-   encuentra y con qué precisión, a igualdad de número de alertas. Las anomalías reales de los datos cuentan como
-   falsos positivos, así que la precisión que sale es un mínimo (la real es mayor).
-3. Comparación con la regla sencilla del README (mismo día de la semana de las 4 semanas anteriores).
-4. Revisión de sospechosos: fechas con muchas alertas, repetición en el mismo periodo del año anterior y reparto
-   por día de la semana y por mes.
+Protocolo (`vigia evaluar`):
+1. Definición: la regla de `reto.alertas_historicas` etiqueta cada restaurante · canal · día como anomalía o no.
+2. Partición temporal. Entrenamiento: todo hasta el 30/09/2025. Test: el último año (01/10/2025–30/09/2026),
+   que el modelo no ve nunca.
+3. Se mide en el test cuánto de lo que la definición llama anomalía detecta el modelo (precisión, recall, F1,
+   precision@100 y acierto por canal y por tipo), y qué variables usa.
+4. Como referencia, la regla sencilla del README (mismo día de las 4 semanas anteriores, ±50 %) frente a la
+   misma definición.
 """
 from __future__ import annotations
 
@@ -69,75 +70,73 @@ def sospechosos(D: reto.Datos, alertas: pd.DataFrame) -> dict:
             "se_repiten_un_anio_antes_pct": round(100 * repite / max(len(clave), 1), 1)}
 
 
-def evaluar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo: bool = True, n_inyectadas: int = 2500,
-            semilla: int = 1, umbral_z: float = 5.0, verbose: bool = True) -> dict:
-    def log(m):
-        if verbose:
-            print(m, flush=True)
+CORTE_TEST = "2025-10-01"
 
+
+def _prf(pred: np.ndarray, y: np.ndarray) -> dict:
+    tp = int((pred & y).sum())
+    p, r = tp / max(int(pred.sum()), 1), tp / max(int(y.sum()), 1)
+    return {"alertas": int(pred.sum()), "anomalias": int(y.sum()), "aciertos": tp, "precision": round(p, 4),
+            "recall": round(r, 4), "f1": round(2 * p * r / max(p + r, 1e-9), 4)}
+
+
+def evaluar(directorio: str | Path, salida: str | Path = "outputs", arboles: int = 300, umbral: float = 0.5,
+            verbose: bool = True) -> dict:
+    """Entrena el clasificador hasta el corte y mide en el último año frente a la definición."""
+    from . import clasificador as C
+    log = print if verbose else (lambda *a, **k: None)
     D = reto.cargar(directorio)
-    base = reto.referencia(D)
-    informe = {"datos": {"series": D.S, "dias": D.T, "dias_con_ventas": int((~np.isnan(D.V)).sum()),
-                         "dias_explicados_pct": round(float((base.explicado & ~np.isnan(D.V)).sum()
-                                                            / (~np.isnan(D.V)).sum() * 100), 1)}}
-
-    # 2 y 3: anomalías inyectadas sobre una copia de los datos reales
-    D2, et = reto.inyectar(D, n=n_inyectadas, semilla=semilla, excluir=base.explicado)
-    log(f"Anomalías inyectadas: {len(et):,} días")
-    b2 = reto.referencia(D2)
-    metodos = {"regla_readme": regla_sencilla(D2), "estadistico": reto.alertas(b2, umbral_z=2.5)}
-    resultados = {"estadistico": b2}
-    if usar_modelo:
-        from . import modelo
-        log("Entrenando XGBoost sobre los datos con anomalías inyectadas…")
-        E = modelo.esperado_xgb(D2, b2)
-        lb = {"ventas": np.log1p(b2.esperado_v) - b2.mercado_v, "tickets": np.log1p(b2.esperado_k) - b2.mercado_k}
-        h = reto.referencia(D2, esperado_log={k: 0.5 * E[k] + 0.5 * lb[k] for k in ("ventas", "tickets")})
-        x = reto.referencia(D2, esperado_log=E)
-        metodos["xgboost"] = reto.alertas(x, umbral_z=2.5)
-        metodos["hibrido"] = reto.alertas(h, umbral_z=2.5)
-        resultados.update({"xgboost": x, "hibrido": h})
-    informe["inyectadas"] = {m: {str(n): {k: round(v, 3) if isinstance(v, float) else v for k, v in s.items()}
-                                 for n, s in a_n(al, D2, et).items()} for m, al in metodos.items()}
-    final = "hibrido" if usar_modelo else "estadistico"
-    con_umbral = reto.alertas(resultados[final], umbral_z=umbral_z)
-    informe["inyectadas_umbral_actual"] = {k: round(v, 3) if isinstance(v, float) else v
-                                           for k, v in reto.puntuar(con_umbral, D2, et).items()}
-    # 1: calidad de la venta esperada (sobre los datos reales, sin inyección)
-    informe["wape_pct"] = {m: wape(D2, r) for m, r in resultados.items()}
-    # 4: revisión de las alertas reales
-    real = reto.ejecutar(directorio, salida, usar_modelo=usar_modelo, umbral_z=umbral_z, verbose=False)
-    informe["sospechosos"] = sospechosos(D, real["alertas"])
-
+    corte = int(np.searchsorted(D.fechas, pd.Timestamp(CORTE_TEST)))
+    log(f"Entrenamiento: {D.fechas[0]:%d/%m/%Y}–{D.fechas[corte - 1]:%d/%m/%Y} · test: {D.fechas[corte]:%d/%m/%Y}–{D.fechas[-1]:%d/%m/%Y}")
+    X, t, j, signo, ref = C.variables(D)
+    y = C.etiquetas(D, ref, t, j).astype(bool)
+    tr, te = t < corte, t >= corte
+    log(f"Entrenando XGBoost: {int(tr.sum()):,} días ({int(y[tr].sum()):,} anomalías según la definición)…")
+    m = C._modelo(0, arboles)
+    m.fit(X[tr], y[tr].astype(int))
+    p = m.predict_proba(X[te])[:, 1]
+    yt, pred = y[te], p >= umbral
+    inf = {"corte": CORTE_TEST, "umbral": umbral, "dias_test": int(te.sum()),
+           "modelo": _prf(pred, yt)}
+    orden = np.argsort(-p, kind="stable")
+    inf["modelo"]["precision@100"] = round(float(yt[orden[:100]].mean()), 3)
+    canal = D.series.canal.values[j[te]]
+    inf["por_canal"] = {c: _prf(pred[canal == c], yt[canal == c]) for c in np.unique(canal)}
+    caida = signo[te] < 0
+    inf["por_tipo"] = {"caida": _prf(pred & caida, yt & caida), "subida": _prf(pred & ~caida, yt & ~caida)}
+    # Curva: qué pasa si somos más o menos exigentes con la probabilidad
+    inf["curva"] = {str(u): _prf(p >= u, yt) for u in (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)}
+    # Referencia: regla sencilla del README frente a la misma definición
+    rs = regla_sencilla(D)
+    sid = {s_: k for k, s_ in enumerate(D.series.serie_id)}
+    fid = {f.strftime("%Y-%m-%d"): k for k, f in enumerate(D.fechas)}
+    R = np.zeros((D.T, D.S), bool)
+    R[[fid[f] for f in rs.fecha], [sid[f"{r}|{c}"] for r, c in zip(rs.restaurante_id, rs.canal)]] = True
+    inf["regla_readme"] = _prf(R[t[te], j[te]], yt)
+    inf["importancia"] = C.importancia({"modelos": [m]}).head(15).to_dict("records")
     out = Path(salida)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "evaluacion.json").write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
-    texto = resumen(informe)
+    (out / "evaluacion.json").write_text(json.dumps(inf, ensure_ascii=False, indent=2), encoding="utf-8")
+    texto = resumen(inf)
     (out / "evaluacion.txt").write_text(texto, encoding="utf-8")
     log(texto)
-    return informe
+    return inf
 
 
 def resumen(inf: dict) -> str:
-    L = ["EVALUACIÓN DEL DETECTOR (sin etiquetas)", ""]
-    d = inf["datos"]
-    L.append(f"Datos: {d['series']} series · {d['dias_con_ventas']:,} días con ventas · "
-             f"{d['dias_explicados_pct']} % explicados (no pueden ser anomalía)")
-    L += ["", "1) Error de la venta esperada en días normales (WAPE, menor es mejor)"]
-    for m, w in inf["wape_pct"].items():
-        L.append(f"   {m:12s} total {w['total']:5.1f} %  · sala {w['sala']:5.1f} % · domicilio {w['domicilio']:5.1f} % · autoking {w['autoking']:5.1f} %")
-    L += ["", "2) Anomalías inyectadas: aciertos con el mismo número de alertas (F1 · precisión · recall)",
-          "   (la precisión es un mínimo: las anomalías reales de los datos cuentan como fallo)"]
-    for m, porn in inf["inyectadas"].items():
-        celdas = [f"N={n}: {s['f1']:.3f} · {s['precision']:.2f} · {s['recall']:.2f}" for n, s in porn.items()]
-        L.append(f"   {m:12s} " + "   ".join(celdas))
-    u = inf["inyectadas_umbral_actual"]
-    L.append(f"   Con el umbral actual: {u['alertas']:,} alertas · F1 {u['f1']:.3f} · precisión {u['precision']:.2f} · recall {u['recall']:.2f}")
-    s = inf["sospechosos"]
-    L += ["", f"3) Alertas reales: {s['alertas']:,} ({s['caidas']:,} caídas, {s['subidas']:,} subidas)",
-          f"   Por canal: {s['por_canal']}",
-          f"   Por día de la semana: {s['por_dia_semana']}",
-          f"   Por mes: {s['por_mes']}",
-          f"   Fechas con más alertas: {s['fechas_con_mas_alertas']}",
-          f"   Alertas que se repiten el mismo día un año antes (±4 días): {s['se_repiten_un_anio_antes_pct']} %"]
+    m = inf["modelo"]
+    L = ["VALIDACIÓN TEMPORAL: ¿APRENDE EL MODELO NUESTRA DEFINICIÓN DE ANOMALÍA?", "",
+         f"Entrenamiento hasta {inf['corte']} · test: el último año ({inf['dias_test']:,} días candidatos, "
+         f"{m['anomalias']:,} anomalías según la definición)", "",
+         f"XGBoost (probabilidad ≥ {inf['umbral']}): F1 {m['f1']:.3f} · precisión {m['precision']:.3f} · "
+         f"recall {m['recall']:.3f} · precision@100 {m['precision@100']:.2f} · {m['alertas']:,} alertas",
+         "   por canal: " + " · ".join(f"{c} F1 {v['f1']:.3f}" for c, v in inf["por_canal"].items()),
+         "   por tipo:  " + " · ".join(f"{c} F1 {v['f1']:.3f}" for c, v in inf["por_tipo"].items()),
+         "   según lo exigentes que seamos: " + " · ".join(f"≥{u}: P {v['precision']:.2f} R {v['recall']:.2f}"
+                                                         for u, v in inf["curva"].items()),
+         "", f"Regla sencilla del README frente a la misma definición: F1 {inf['regla_readme']['f1']:.3f} "
+             f"(precisión {inf['regla_readme']['precision']:.3f}, recall {inf['regla_readme']['recall']:.3f})",
+         "", "Variables que más pesan en el modelo:"]
+    for r in inf["importancia"][:10]:
+        L.append(f"   {r['importancia'] * 100:5.1f} %  {r['nombre']}")
     return "\n".join(L)

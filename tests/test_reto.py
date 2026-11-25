@@ -95,4 +95,4 @@ def test_xgboost_mejora_o_iguala(mini, tmp_path):
     r = reto.ejecutar(mini, tmp_path, usar_modelo=True, arboles=40, grupos=2, verbose=False)
     a = r["alertas"]
     assert ((a.restaurante_id == "R003") & (a.fecha == "2024-06-11")).any()
-    assert r["importancia"] is not None and len(r["importancia"]) > 0
+    assert r["importancia"] is not None

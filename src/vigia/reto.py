@@ -306,15 +306,135 @@ def alertas(res: Resultado, umbral_z: float = 4.0, min_desv: float = 0.30, max_d
     return df.sort_values("score", ascending=False).reset_index(drop=True)
 
 
+def _mediana_previa(Y: np.ndarray, valido: np.ndarray, semanas: int, minimo: int) -> np.ndarray:
+    """Mediana del mismo día de la semana en las `semanas` anteriores (solo pasado, días válidos)."""
+    T, S = Y.shape
+    Z = np.where(valido, Y, np.nan)
+    pila = np.stack([np.vstack([np.full((7 * k, S), np.nan), Z[:-7 * k]]) for k in range(1, semanas + 1)])
+    with np.errstate(all="ignore"):
+        med = np.nanmedian(pila, axis=0)
+    med[np.sum(~np.isnan(pila), axis=0) < minimo] = np.nan
+    return med
+
+
+def referencia_historica(D: Datos, semanas: int = 8, min_semanas: int = 5, excl_cfg: dict | None = None,
+                         escala_tipo: str = "iqr") -> Resultado:
+    """Esperado = mediana del mismo día de la semana en los dos últimos meses × evolución de la cadena ese día.
+
+    La evolución de la cadena es la mediana, entre todos los restaurantes con ese canal, del cociente
+    real / mediana previa: recoge campañas, festivos nacionales y cambios de tendencia de todo el conjunto.
+    Solo se usa el pasado (los días explicados no cuentan como referencia). La variabilidad de cada serie se
+    mide con el rango intercuartílico de su desviación logarítmica en días normales (robusto a los atípicos).
+    """
+    motivos = dias_explicados(D, excl_cfg)
+    hay = ~np.isnan(D.V)
+    explicado = np.zeros((D.T, D.S), bool)
+    for v in motivos.values():
+        explicado |= v
+    normal = hay & ~explicado
+    canal = D.series.canal.values
+
+    def una(Y):
+        M = _mediana_previa(Y, normal, semanas, min_semanas)
+        F = np.ones_like(Y)
+        with np.errstate(all="ignore"):
+            for c in np.unique(canal):
+                cols = canal == c
+                F[:, cols] = np.nanmedian(np.where(normal[:, cols], Y[:, cols] / M[:, cols], np.nan), axis=1)[:, None]
+            E = M * F
+            L = np.log(Y / E)
+        return E, L, np.log(F)
+
+    ev, lv, mv = una(D.V)
+    ek, lk, mk = una(D.K)
+    base = normal & np.isfinite(lv) & np.isfinite(lk)
+
+    def escala(L):
+        X = np.where(base, L, np.nan)
+        with np.errstate(all="ignore"):
+            if escala_tipo == "iqr":
+                q1, q3 = np.nanpercentile(X, [25, 75], axis=0)
+                return (q3 - q1) / 1.349
+            med = np.nanmedian(X, axis=0)
+            return np.nanmedian(np.abs(X - med), axis=0) * 1.4826
+
+    with np.errstate(all="ignore"):
+        zv, zk = lv / escala(lv), lk / escala(lk)
+    motivos["canal_pequeno"] = hay & ~((ev >= 150) & (ek >= 25))
+    explicado |= motivos["canal_pequeno"]
+    return Resultado(D=D, esperado_v=ev, esperado_k=ek, zv=zv, zk=zk, explicado=explicado,
+                     motivos=motivos, mercado_v=mv, mercado_k=mk)
+
+
+UMBRAL_Z = 4.1                 # veces la variabilidad propia de la serie
+BANDA_LOG = 0.5                # |log(real / esperado)| > 0,5: caída por debajo del 61 %, subida por encima del 165 %
+NEUTRO_COMUNIDAD = 0.20        # día neutro si se desvía el 20 % de los locales de una comunidad…
+NEUTRO_ESPANA = 0.04           # …o el 4 % de todos los locales de España
+NEUTRO_MIN_LOCALES = 8         # (siempre al menos 8 locales)
+
+
+def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,
+                       banda: tuple = (float(np.exp(-BANDA_LOG)), float(np.exp(BANDA_LOG))),
+                       frac_comunidad: float = NEUTRO_COMUNIDAD, frac_espana: float = NEUTRO_ESPANA,
+                       min_comunidad: int = NEUTRO_MIN_LOCALES) -> pd.DataFrame:
+    """Anomalía: un cambio material (fuera de la banda logarítmica) que además es extremo para esa serie
+    (varias veces su variabilidad habitual). Los días en que se desvía a la vez una parte grande de los locales
+    de una comunidad o de España son eventos generales (neutros: Fallas, DANA, apagón…) y no se alertan."""
+    D = res.D
+    V, K = D.V, D.K
+    hay = ~np.isnan(V)
+    with np.errstate(all="ignore"):
+        rv, rk = V / res.esperado_v, K / res.esperado_k
+        cv = ((rv < banda[0]) | (rv > banda[1])) & (np.abs(res.zv) > umbral_z)
+        ck = ((rk < banda[0]) | (rk > banda[1])) & (np.abs(res.zk) > umbral_z)
+    cand = hay & ~res.explicado & (cv | ck)
+    # Días neutros: muchos restaurantes desviados a la vez (Fallas, DANA, apagón, finales…)
+    rest = D.series.restaurante_id.values
+    com = D.restaurantes.set_index("restaurante_id").comunidad_autonoma.reindex(rest).fillna("?").values
+    neutro = np.zeros(D.T, bool)
+    neutro_com = {}
+    t_c, j_c = np.nonzero(cand)
+    dfc = pd.DataFrame({"t": t_c, "r": rest[j_c], "c": com[j_c]}).drop_duplicates(["t", "r"])
+    por_dia = dfc.groupby("t").r.size()
+    neutro[por_dia.index[por_dia >= max(frac_espana * len(np.unique(rest)), min_comunidad)].values] = True
+    pc = dfc.groupby(["t", "c"]).size()
+    tam = pd.Series(rest).groupby(com).nunique()
+    lim = np.maximum(frac_comunidad * tam.reindex(pc.index.get_level_values(1)).values, min_comunidad)
+    for (t, c) in pc.index[pc.values >= lim]:
+        neutro_com.setdefault(c, []).append(t)
+    cand[neutro] = False
+    for c, ts in neutro_com.items():
+        cand[np.ix_(np.array(ts), com == c)] = False
+    usa_k = ck & (~cv | (np.abs(np.nan_to_num(res.zk)) > np.abs(np.nan_to_num(res.zv))))
+    z = np.where(usa_k, res.zk, res.zv)
+    t, j = np.nonzero(cand)
+    s = D.series.iloc[j]
+    r = np.where(usa_k, rk, rv)[t, j] - 1
+    ambas = cv[t, j] & ck[t, j]
+    df = pd.DataFrame({
+        "restaurante_id": s.restaurante_id.values, "canal": s.canal.values,
+        "fecha": D.fechas[t].strftime("%Y-%m-%d"),
+        "tipo": np.where(z[t, j] < 0, "caida", "subida"),
+        "score": np.round(np.abs(z[t, j]), 3),
+        "metrica": np.where(ambas, "ventas_y_tickets", np.where(usa_k[t, j], "tickets", "ventas")),
+        "desviacion_pct": np.round(r * 100, 1),
+        "ventas": np.round(V[t, j], 2), "ventas_esperadas": np.round(res.esperado_v[t, j], 2),
+        "tickets": K[t, j], "tickets_esperados": np.round(res.esperado_k[t, j], 1),
+        "impacto_estimado_eur": np.round(V[t, j] - res.esperado_v[t, j], 2),
+        "z_ventas": np.round(res.zv[t, j], 2), "z_tickets": np.round(res.zk[t, j], 2),
+    })
+    return df.sort_values("score", ascending=False).reset_index(drop=True)
+
+
 def explicar(df: pd.DataFrame) -> pd.Series:
     nombres = {"sala": "La sala", "domicilio": "El reparto a domicilio", "autoking": "El autoking"}
     dias = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
     out = []
     for f in df.itertuples():
         d = dias[pd.Timestamp(f.fecha).dayofweek]
-        que = "vende" if f.metrica == "ventas" else "registra"
+        que = "registra" if f.metrica == "tickets" else "vende"
         cuanto = f"un {abs(f.desviacion_pct):.0f} % {'menos' if f.tipo == 'caida' else 'más'}"
-        obj = "de lo esperado" if f.metrica == "ventas" else "de tickets de lo esperado"
+        obj = "de tickets de lo esperado" if f.metrica == "tickets" else "de lo esperado"
         esp = f"{f.ventas_esperadas:,.0f}".replace(",", ".")
         imp = f"{f.impacto_estimado_eur:+,.0f}".replace(",", ".")
         out.append(f"{nombres[f.canal]} {que} {cuanto} {obj} un {d} sin festivo ni evento "
@@ -377,9 +497,16 @@ def puntuar(alert: pd.DataFrame, D: Datos, etiq: pd.DataFrame) -> dict:
 
 # ------------------------------------------------------------------ ejecución completa
 def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo: bool = True,
-             peso_modelo: float = 0.5, umbral_z: float = 5.0, min_desv: float = 0.30, grupos: int = 4,
-             arboles: int = 300, verbose: bool = True, cfg=None) -> dict:
-    """Carga, estima lo esperado (híbrido vecinos + XGBoost), detecta y escribe anomalias.csv."""
+             umbral_z: float = UMBRAL_Z, grupos: int = 4, arboles: int = 300, umbral_prob: float = 0.5,
+             verbose: bool = True, cfg=None) -> dict:
+    """Carga, calcula lo esperado, detecta y escribe anomalias.csv.
+
+    1. Definición (regla): esperado = mediana de los dos últimos meses × evolución de la cadena; anomalía =
+       cambio material y extremo para la serie, fuera de días explicados y de eventos generales. Etiqueta los datos.
+    2. Clasificador XGBoost (`clasificador.py`) entrenado con esas etiquetas y validación cruzada por bloques:
+       cada día lo decide un modelo que no ha visto su bloque. Las alertas son los días con probabilidad
+       ≥ umbral_prob y el score es esa probabilidad. Sin modelo (`usar_modelo=False`) se entrega la regla.
+    """
     import time
 
     def log(msg):
@@ -389,20 +516,20 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
     t0 = time.time()
     D = cargar(directorio)
     log(f"Datos: {D.S} series (restaurante·canal) × {D.T} días · {int((~np.isnan(D.V)).sum()):,} días con ventas")
-    base = referencia(D)
+    res = referencia_historica(D)
+    a = alertas_historicas(res, umbral_z=umbral_z)
+    log(f"Definición: {len(a):,} anomalías [{time.time() - t0:.0f} s]")
     importancia = None
-    if usar_modelo:
-        from . import modelo
-        log("Entrenando XGBoost (validación cruzada por bloques)…")
-        E = modelo.esperado_xgb(D, base, grupos=grupos, arboles=arboles, devolver_modelos=True)
-        lb = {"ventas": np.log1p(base.esperado_v) - base.mercado_v,
-              "tickets": np.log1p(base.esperado_k) - base.mercado_k}
-        mezcla = {k: peso_modelo * E[k] + (1 - peso_modelo) * lb[k] for k in ("ventas", "tickets")}
-        res = referencia(D, esperado_log=mezcla)
-        importancia = modelo.importancia(E["_modelos"])
-    else:
-        res = referencia(D)
-    a = alertas(res, umbral_z=umbral_z, min_desv=min_desv)
+    if usar_modelo and len(a):
+        from . import clasificador
+        log("Entrenando el clasificador XGBoost con la definición (validación cruzada por bloques)…")
+        det = clasificador.detectar(D, grupos=grupos, arboles=arboles, umbral=umbral_prob, verbose=verbose)
+        k = ["restaurante_id", "canal", "fecha"]
+        regla = set(map(tuple, a[k].values))
+        a = clasificador.alertas(D, det, umbral_prob)
+        a["cumple_definicion"] = [tuple(x) in regla for x in a[k].values]
+        importancia = clasificador.importancia(det)
+        log(f"XGBoost: {len(a):,} alertas ({int(a.cumple_definicion.sum()):,} coinciden con la definición)")
     out = Path(salida)
     ruta = escribir_entrega(a, out / "anomalias.csv")
     if importancia is not None:

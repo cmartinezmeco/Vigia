@@ -221,7 +221,7 @@ def datos_front(res: Resultado, ep: pd.DataFrame, importancia: pd.DataFrame | No
 
     imp = []
     if importancia is not None and not importancia.empty:
-        iv = importancia[importancia.modelo == "ventas"].head(10)
+        iv = importancia[importancia.modelo == importancia.modelo.iloc[0]].head(10)
         imp = [[r.nombre, round(float(r.importancia) * 100, 1)] for r in iv.itertuples()]
     g = metricas or {}
     return {"hoy": int(HOY), "i0": int(I0), "L": int(L), "f0": D.fechas[0].strftime("%Y-%m-%d"),
