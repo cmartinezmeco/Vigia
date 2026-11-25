@@ -33,6 +33,10 @@ datos:
   nivel_ticket: false
 
 baseline:
+  diario: false                  # el perfil RBE activa el ajuste diario causal del calendario
+  calendario_min_observaciones: 200
+  calendario_min_indicador: 20
+  calendario_limite_log: 1.0     # excluye residuos extremos al ajustar el calendario diario
   lags_rapido: [7, 14, 21, 28, 35, 42]          # mismo día de la semana, 6 semanas previas
   lags_lento: [35, 42, 49, 56, 63, 70, 77, 84]  # semanas 5 a 12 hacia atrás (referencia "antes del cambio")
   min_obs_rapido: 3

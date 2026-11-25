@@ -29,6 +29,11 @@ datos:
   # anomalias.csv solo admite estos canales: la serie TOTAL del restaurante es interna y no se entrega
   canales_entrega: [sala, domicilio, autoking]
 
+baseline:
+  diario: true
+  # Comparables nacionales por canal; alternativas: [zona], [tipologia] o [zona, tipologia].
+  segmentos_comparables: []
+
 # Periodo que evalúa el jurado; julio de 2023 solo sirve de histórico
 explicados:
   periodo_inicio: 2023-08-05

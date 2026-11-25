@@ -15,8 +15,8 @@ Idea central, en tres capas que se restan una a una del logaritmo de la métrica
 Lo que queda es la desviación propia del local. Se divide por su variabilidad normal
 (MAD móvil) y eso es la "rareza" (z robusto) que usa el detector.
 
-Todo es causal: para el día t solo se usa información anterior a t, salvo los efectos de
-calendario (se pueden congelar con `fecha_corte_ajuste`).
+El modo diario estima también el calendario solo con el pasado y permite congelarlo con
+`fecha_corte_ajuste`. Los comparables pueden usar información del propio día al cierre.
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ import pandas as pd
 from sklearn.linear_model import HuberRegressor
 
 from .config import Cfg
+from .explicados import mascara_calendario
 from .io import FLAGS, Panel
 
 
@@ -40,7 +41,7 @@ def _mediana_lags(L: np.ndarray, lags: list[int], min_obs: int) -> np.ndarray:
     n = (~np.isnan(pila)).sum(0)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)
-        med = np.nanmedian(pila, axis=0)
+        med = np.nanmedian(pila, axis=0, overwrite_input=True)
     med[n < min_obs] = np.nan
     return med
 
@@ -62,7 +63,8 @@ def _grupos_comparables(series: pd.DataFrame, minimo: int) -> np.ndarray:
     return grupo
 
 
-def _mediana_grupo(R: np.ndarray, grupo: np.ndarray, umbral_se: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _mediana_grupo(R: np.ndarray, grupo: np.ndarray, umbral_se: float, minimo: int = 0
+                  ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Movimiento común del grupo, con umbral suave.
 
     La mediana de un grupo tiene su propio error (se). Si el movimiento común no supera `umbral_se` veces ese
@@ -77,11 +79,14 @@ def _mediana_grupo(R: np.ndarray, grupo: np.ndarray, umbral_se: float) -> tuple[
             cols = np.where(grupo == g)[0]
             sub = R[:, cols]
             med = np.nanmedian(sub, axis=1)
-            n = np.maximum((~np.isnan(sub)).sum(1), 1)
+            n = (~np.isnan(sub)).sum(1)
+            med[n < minimo] = np.nan
             disp = 1.4826 * np.nanmedian(np.abs(sub - med[:, None]), axis=1)
             # La dispersión de un solo día es inestable en grupos pequeños: suelo = su mediana histórica (solo pasado)
-            disp = np.maximum(disp, pd.Series(disp).expanding(min_periods=1).median().shift(1).bfill().values)
-            se = 1.2533 * disp / np.sqrt(n)
+            pasada = pd.Series(disp).expanding(min_periods=1).median().shift(1)
+            suelo = pasada.fillna(0) if minimo else pasada.bfill()
+            disp = np.maximum(disp, suelo.to_numpy())
+            se = 1.2533 * disp / np.sqrt(np.maximum(n, 1))
             # Parte lenta del movimiento común (deriva estacional de la zona): mediana móvil de 7 días, siempre se resta.
             # Parte diaria (lluvia, huelga, partido): solo si supera el umbral de error.
             lenta = pd.Series(med).rolling(7, min_periods=3).median().fillna(0.0).values
@@ -91,6 +96,64 @@ def _mediana_grupo(R: np.ndarray, grupo: np.ndarray, umbral_se: float) -> tuple[
             B[:, cols] = med[:, None]
             Z[:, cols] = (med / np.maximum(se, 0.005))[:, None]
     return np.nan_to_num(M), np.nan_to_num(B), np.nan_to_num(Z)
+
+
+def _comparables_diarios(R: np.ndarray, series: pd.DataFrame, b: Cfg
+                         ) -> tuple[tuple[np.ndarray, np.ndarray, np.ndarray], np.ndarray]:
+    minimo = int(b.grupo_comparables_min)
+    umbral = float(b.umbral_comparables_se)
+    base = series[["pais", "canal"]].fillna("").astype(str).agg(" · ".join, axis=1).to_numpy(dtype=object)
+    resultado = _mediana_grupo(R, base, umbral, minimo)
+    segmentos = list(b.get("segmentos_comparables", []))
+    if segmentos:
+        atributos = series[segmentos].fillna("").astype(str)
+        definidos = atributos.ne("").all(axis=1).to_numpy()
+        grupos = base + " · " + atributos.agg(" · ".join, axis=1).to_numpy()
+        grupos[~definidos] = "sin grupo"
+        correccion, _, _ = _mediana_grupo(R, grupos, umbral, minimo)
+        for grupo in np.unique(grupos[definidos]):
+            cols = np.flatnonzero(grupos == grupo)
+            dias = np.flatnonzero(np.isfinite(R[:, cols]).sum(axis=1) >= minimo)
+            celdas = np.ix_(dias, cols)
+            resultado[0][celdas] = correccion[celdas]
+    return resultado, base
+
+
+def _calendario_diario(L: np.ndarray, X: np.ndarray, canales: np.ndarray, atipico: np.ndarray,
+                       b: Cfg, entrenamiento: np.ndarray) -> tuple[np.ndarray, dict]:
+    """Ajusta por canal con residuos acotados y usa las filas anteriores a cada día."""
+    referencia = _mediana_lags(np.where(atipico, np.nan, L), list(b.lags_lento), int(b.min_obs_lento))
+    residuos = L - referencia
+    efecto = np.zeros_like(L)
+    betas = {}
+    dias_entrenados = np.minimum(np.arange(len(L)), np.count_nonzero(entrenamiento))
+
+    def acumulado(valores: np.ndarray) -> np.ndarray:
+        inicial = np.zeros((1, *valores.shape[1:]))
+        return np.concatenate((inicial, valores.cumsum(axis=0)))[dias_entrenados]
+
+    for canal in np.unique(canales):
+        cols = np.flatnonzero(canales == canal)
+        x = X[:, cols]
+        r = residuos[:, cols]
+        ok = np.isfinite(r) & (np.abs(r) < float(b.calendario_limite_log))
+        n = acumulado(ok.sum(axis=1))
+        x_ok = x * ok[:, :, None]
+        r_ok = np.where(ok, r, 0)
+        sx = acumulado(x_ok.sum(axis=1))
+        cuenta = np.maximum(n, 1)
+        # Centrar evita atribuir el nivel medio de los residuos a los indicadores.
+        matriz = acumulado(np.einsum("tsf,tsg->tfg", x_ok, x_ok))
+        matriz -= sx[:, :, None] * sx[:, None, :] / cuenta[:, None, None]
+        objetivo = acumulado(np.einsum("tsf,ts->tf", x_ok, r_ok))
+        objetivo -= sx * (acumulado(r_ok.sum(axis=1)) / cuenta)[:, None]
+        activos = (sx >= int(b.calendario_min_indicador)) & (n >= int(b.calendario_min_observaciones))[:, None]
+        matriz *= activos[:, :, None] & activos[:, None, :]
+        # La regularización evita singularidades cuando coinciden varios indicadores.
+        coef = np.linalg.solve(matriz + np.eye(len(FLAGS)), (objetivo * activos)[..., None])[..., 0]
+        efecto[:, cols] = np.einsum("tsf,tf->ts", x, coef)
+        betas[canal] = coef[-1]
+    return efecto, betas
 
 
 def _escala(E: np.ndarray, ventana: int, minimo: float) -> np.ndarray:
@@ -126,13 +189,17 @@ class Ajuste:
 def ajustar_metrica(Y: np.ndarray, panel: Panel, cfg: Cfg, fecha_corte_ajuste: str | None = None) -> Ajuste:
     b = cfg.baseline
     T, S = Y.shape
-    # Suelo para ceros (cierres): 5 % del nivel típico de la serie visto HASTA ese día (sin mirar al futuro)
-    nivel = pd.DataFrame(np.where(Y > 0, Y, np.nan)).expanding(min_periods=1).median().bfill().values
+    diario = b.get("diario", False)
+    # El modo diario también excluye las vísperas que marca el calendario provincial.
+    atipico = (panel.flags["festivo"] + panel.flags["evento"]) > 0
+    if diario:
+        atipico |= (panel.flags["no_lectivo"] > 0) | mascara_calendario(panel, cfg)
+    positivos = (Y > 0) & ~atipico if diario else Y > 0
+    nivel = pd.DataFrame(np.where(positivos, Y, np.nan)).expanding(min_periods=1).median()
+    nivel = (nivel.shift(1) if diario else nivel.bfill()).to_numpy()
     suelo = np.maximum(0.05 * np.nan_to_num(nivel, nan=1.0), 1e-6)
     L = np.log(np.maximum(Y, suelo))                     # NaN se conserva
 
-    # Días con festivo o evento no alimentan la referencia (son atípicos por definición)
-    atipico = (panel.flags["festivo"] + panel.flags["evento"]) > 0
     canales = panel.series.canal.values
     entrenamiento = np.ones(T, dtype=bool)
     if fecha_corte_ajuste:
@@ -140,33 +207,36 @@ def ajustar_metrica(Y: np.ndarray, panel: Panel, cfg: Cfg, fecha_corte_ajuste: s
 
     # --- Efectos de calendario (iterativo: estimar, descontar, volver a estimar) ---
     X = np.stack([panel.flags[f] for f in FLAGS], axis=-1)        # (T, S, F)
-    betas = {c: np.zeros(len(FLAGS)) for c in np.unique(canales)}
-    efecto = np.zeros((T, S))
-    for _ in range(int(b.iteraciones_calendario)):
-        Ladj = L - efecto
-        ref = _mediana_lags(np.where(atipico, np.nan, Ladj), list(b.lags_lento), int(b.min_obs_lento))
-        R = Ladj - ref
-        for c in betas:
-            cols = np.where(canales == c)[0]
-            r = R[entrenamiento][:, cols].ravel()
-            x = X[entrenamiento][:, cols, :].reshape(-1, len(FLAGS))
-            ok = ~np.isnan(r) & (np.abs(r) < 1.0)
-            activos = [j for j in range(len(FLAGS)) if x[ok, j].sum() >= 20]
-            if not activos or ok.sum() < 200:
-                continue
-            xr, rr = x[ok][:, activos], r[ok]
-            if len(rr) > 150_000:
-                sel = np.random.default_rng(0).choice(len(rr), 150_000, replace=False)
-                xr, rr = xr[sel], rr[sel]
-            try:
-                hub = HuberRegressor(alpha=0.0, epsilon=1.5, max_iter=300).fit(xr, rr)
-                for j, a in zip(activos, hub.coef_):
-                    betas[c][j] += a
-            except Exception:  # pragma: no cover - datos degenerados
-                pass
-        for c in betas:
-            cols = np.where(canales == c)[0]
-            efecto[:, cols] = X[:, cols, :] @ betas[c]
+    if diario:
+        efecto, betas = _calendario_diario(L, X, canales, atipico, b, entrenamiento)
+    else:
+        betas = {c: np.zeros(len(FLAGS)) for c in np.unique(canales)}
+        efecto = np.zeros((T, S))
+        for _ in range(int(b.iteraciones_calendario)):
+            Ladj = L - efecto
+            ref = _mediana_lags(np.where(atipico, np.nan, Ladj), list(b.lags_lento), int(b.min_obs_lento))
+            R = Ladj - ref
+            for c in betas:
+                cols = np.where(canales == c)[0]
+                r = R[entrenamiento][:, cols].ravel()
+                x = X[entrenamiento][:, cols, :].reshape(-1, len(FLAGS))
+                ok = ~np.isnan(r) & (np.abs(r) < 1.0)
+                activos = [j for j in range(len(FLAGS)) if x[ok, j].sum() >= 20]
+                if not activos or ok.sum() < 200:
+                    continue
+                xr, rr = x[ok][:, activos], r[ok]
+                if len(rr) > 150_000:
+                    sel = np.random.default_rng(0).choice(len(rr), 150_000, replace=False)
+                    xr, rr = xr[sel], rr[sel]
+                try:
+                    hub = HuberRegressor(alpha=0.0, epsilon=1.5, max_iter=300).fit(xr, rr)
+                    for j, a in zip(activos, hub.coef_):
+                        betas[c][j] += a
+                except Exception:  # pragma: no cover - datos degenerados
+                    pass
+            for c in betas:
+                cols = np.where(canales == c)[0]
+                efecto[:, cols] = X[:, cols, :] @ betas[c]
 
     # --- Referencias y desviaciones ---
     Ladj = np.where(atipico, np.nan, L - efecto)
@@ -175,21 +245,31 @@ def ajustar_metrica(Y: np.ndarray, panel: Panel, cfg: Cfg, fecha_corte_ajuste: s
     r_r = (L - efecto) - ref_r
     r_l = (L - efecto) - ref_l
 
-    grupo = _grupos_comparables(panel.series, int(b.grupo_comparables_min))
-    u = float(b.get("umbral_comparables_se", 2.0))
-    (m_r, m_bruto, z_m), (m_l, _, _) = _mediana_grupo(r_r, grupo, u), _mediana_grupo(r_l, grupo, u)
+    if diario:
+        (m_r, m_bruto, z_m), grupo = _comparables_diarios(np.where(atipico, np.nan, r_r), panel.series, b)
+        (m_l, _, _), _ = _comparables_diarios(np.where(atipico, np.nan, r_l), panel.series, b)
+    else:
+        grupo = _grupos_comparables(panel.series, int(b.grupo_comparables_min))
+        u = float(b.get("umbral_comparables_se", 2.0))
+        m_r, m_bruto, z_m = _mediana_grupo(r_r, grupo, u)
+        m_l, _, _ = _mediana_grupo(r_l, grupo, u)
     if not b.get("ajuste_comparables", True):
         # Sin ajuste: un movimiento de todo el país aparece como anomalía de cada restaurante (además de la de mercado)
         m_r, m_l = np.zeros_like(m_r), np.zeros_like(m_l)
     e_r, e_l = r_r - m_r, r_l - m_l
 
     # Arranque en frío: sin histórico suficiente no se puntúa
-    dias_previos = np.cumsum(~np.isnan(Y), axis=0)
+    observado = ~np.isnan(Y)
+    dias_previos = np.cumsum(observado, axis=0)
+    if diario:
+        dias_previos -= observado
     frio = dias_previos < int(b.historia_minima_dias)
     e_r[frio], e_l[frio] = np.nan, np.nan
 
-    s_r = _escala(e_r, int(b.ventana_escala), float(b.escala_minima))
-    s_l = _escala(e_l, int(b.ventana_escala), float(b.escala_minima))
+    base_r = np.where(atipico, np.nan, e_r) if diario else e_r
+    base_l = np.where(atipico, np.nan, e_l) if diario else e_l
+    s_r = _escala(base_r, int(b.ventana_escala), float(b.escala_minima))
+    s_l = _escala(base_l, int(b.ventana_escala), float(b.escala_minima))
     z_r, z_l = e_r / s_r, e_l / s_l
 
     return Ajuste(
