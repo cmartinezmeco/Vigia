@@ -276,13 +276,13 @@ def generar_app(res: Resultado, ruta: str | Path | None = None) -> Path:
     ruta = Path(ruta or Path(res.cfg.salida.dir) / "vigia_app.html")
     ruta = ruta if ruta.is_absolute() else RAIZ / ruta
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(construir_html(datos_front(res)), encoding="utf-8")
+    ruta.write_text(construir_html(res.front if hasattr(res, "front") else datos_front(res)), encoding="utf-8")
     return ruta
 
 
 # ------------------------------------------------------------------ servidor
 def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") -> ThreadingHTTPServer:
-    html = construir_html(datos_front(res)).encode("utf-8")
+    html = construir_html(res.front if hasattr(res, "front") else datos_front(res)).encode("utf-8")
     llm = genai.crear_llm(res.cfg)
     proveedor, modelo = genai.proveedor_y_modelo(res.cfg)
     salida = Path(res.cfg.salida.dir)
