@@ -1,0 +1,146 @@
+# Contrato de datos
+
+El acuerdo entre detección, web y chatbot: qué forma tiene una alerta diaria y qué devuelve cada punto de la API. La
+versión que manda es `src/vigia/contrato.py`; este documento la explica. Los ejemplos de `tests/fixtures/` son
+**inventados** (restaurantes R901 a R905, que no existen en el reto) y sirven para avanzar sin esperar al resto.
+
+## Cómo se usa
+
+```python
+from vigia import contrato
+contrato.validar_alerta(alerta)                           # [] si cumple; si no, la lista de problemas
+contrato.validar_respuesta("dia", respuesta, "2026-09-30")  # forma, coherencia y nada posterior al día simulado
+contrato.validar_peticion("serie", {"restaurante": "R901", "canal": "sala"})
+contrato.alerta_id("R901", "sala", "2026-09-30")          # R901-sala-20260930
+```
+
+- **Quien produce** (detección, prioridad, explicación, API, herramientas) valida su salida en sus tests.
+- **Quien consume** (web, chat) trabaja con `tests/fixtures/*.json`: `alertas`, `restaurantes`, `series` y un ejemplo
+  de cada respuesta.
+- **Para cambiar el contrato:** `contrato.py`, este documento y los ejemplos (`python tests/fixtures/generar.py`) en el
+  mismo PR, avisando al equipo. Un campo que no está en el contrato es un error; uno opcional puede no venir.
+
+## Alerta diaria
+
+Una por restaurante, canal y día.
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `alerta_id` | texto | restaurante-canal-AAAAMMDD; lo construye `alerta_id()` |
+| `restaurante_id` | texto |  |
+| `canal` | texto: `sala`, `domicilio`, `autoking` |  |
+| `fecha` | fecha | Día de la desviación |
+| `tipo` | texto: `caida`, `subida` | Por debajo o por encima de lo esperado |
+| `score` | número | Seguridad de la alerta; mayor es más segura. Ordena anomalias.csv |
+| `metrica` | texto: `ventas`, `tickets`, `ambas` | Qué se desvía |
+| `ventas` | número | Ventas del día, en € escalados |
+| `ventas_esperadas` | número | Ventas habituales de ese día |
+| `tickets` | entero | Tickets del día |
+| `tickets_esperados` | número | Tickets habituales de ese día |
+| `desviacion_pct` | número | Desviación, en %, de la métrica que manda; con «ambas», la de ventas |
+| `impacto_eur` | número | ventas − ventas_esperadas. En una subida solo de tickets puede ser negativo |
+| `prioridad` | texto: `alta`, `media`, `baja` | Orden de negocio: euros, rareza y urgencia |
+| `prioridad_puntos` | número (0 a 100) | La misma prioridad de 0 a 100, para ordenar |
+| `urgencia` | texto: `alta`, `media`, `baja` | Días seguidos, varios canales y repetición reciente |
+| `confianza` | texto: `alta`, `media`, `baja` |  |
+| `estado` | texto: `nueva`, `continua`, `repetida` | Frente a los 28 días anteriores |
+| `motivos` | lista | Por qué no es ruido |
+| `explicacion` | texto | Versión larga: qué pasó, frente a qué, por qué no lo explica el calendario ni la red |
+| `explicacion_corta` | texto | Una frase, para la lista |
+| `recomendacion` | texto | Qué conviene revisar; siempre como hipótesis |
+| `desglose_prioridad` | objeto · opcional | Partes de la prioridad (nombre -> puntos) |
+| `canales_afectados` | lista: `sala`, `domicilio`, `autoking` · opcional | Otros canales del local con alerta ese día |
+| `dias_seguidos` | entero · opcional | Días consecutivos con alerta hasta hoy, este incluido |
+| `contexto` | texto o null · opcional | Si el local ya venía bajando o subiendo |
+
+Cada motivo: `regla`, `descartado`, `texto`. Reglas: `calendario`, `apertura`, `cierre`, `reforma`, `compartido`, `pequeno`, `variabilidad`, `comparables`; las seis primeras
+son las de `explicados.py`.
+
+Coherencia que se comprueba:
+
+- `alerta_id` corresponde a su restaurante, canal y fecha.
+- `impacto_eur` es `ventas − ventas_esperadas`.
+- `desviacion_pct` es negativa en una caída y positiva en una subida, y sale de la métrica que manda (margen de 1 punto
+  por el redondeo).
+- `score` y `prioridad` son cosas distintas: `score` dice lo segura que es y ordena `anomalias.csv`; `prioridad` dice
+  cuánto importa y ordena la web.
+
+### Quién rellena cada campo
+
+| Campos | Módulo | Issue |
+|---|---|---|
+| Identificación, `tipo`, `score`, `metrica`, reales, esperados, `desviacion_pct`, `confianza`, `contexto` | `detect.py` | 31 |
+| `impacto_eur`, `prioridad`, `prioridad_puntos`, `desglose_prioridad`, `urgencia`, `canales_afectados`, `dias_seguidos` | `prioritize.py` | 37 |
+| `motivos`, `explicacion`, `explicacion_corta`, `recomendacion` | `explain.py` | 38 |
+| `estado` | `simulacion.py` | 39 |
+
+### anomalias.csv
+
+| Columna | Campo de la alerta |
+|---|---|
+| `restaurante_id` | `restaurante_id` |
+| `canal` | `canal` |
+| `fecha` | `fecha` |
+| `tipo` | `tipo` |
+| `score` | `score` |
+| `impacto_estimado_eur` | `impacto_eur` |
+| `prioridad` | `prioridad` |
+| `explicacion` | `explicacion` |
+| `recomendacion` | `recomendacion` |
+
+## API
+
+Todas menos `estado` aceptan `fecha` (el día simulado; por defecto, el último con datos) y **ninguna devuelve nada posterior**. Con `?`,
+opcional. Las fechas van en AAAA-MM-DD y los números, sin redondear para pantalla.
+
+| Punto | Recibe | Devuelve |
+|---|---|---|
+| `GET /api/estado` | — | `servidor`, `ia`, `proveedor`, `modelo`, `dia_simulado`, `primera_fecha`, `ultima_fecha`, `sinteticos` |
+| `GET /api/dia` | `fecha`? | `dia_simulado`, `resumen`, `alertas`, `avisos_red` |
+| `GET /api/historico` | `fecha`?, `desde`?, `hasta`?, `comunidad`?, `provincia`?, `canal`?, `tipo`?, `prioridad`?, `buscar`?, `orden`?, `pagina`?, `por_pagina`? | `dia_simulado`, `total`, `pagina`, `por_pagina`, `alertas` |
+| `GET /api/serie` | `fecha`?, `restaurante`, `canal`, `desde`?, `hasta`? | `dia_simulado`, `restaurante_id`, `canal`, `puntos` |
+| `GET /api/restaurante` | `fecha`?, `id` | `dia_simulado`, `restaurante`, `ultimas_alertas` |
+| `POST /api/copilot` | `fecha`?, `pregunta`, `alerta_id`?, `idioma`?, `historial`? | `dia_simulado`, `texto`, `origen`, `aviso`, `herramientas`, `tarjetas`, `grafico` |
+| `POST /api/feedback` | `fecha`?, `alerta_id`, `valor` | `guardado` |
+
+Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `{"error": …, "que_hacer": …}`.
+
+- **estado** mantiene `servidor`, `ia`, `proveedor` y `modelo`, que ya usa la web.
+- **dia**: `alertas` de más a menos prioridad. `avisos_red` son los días compartidos; no son alertas de un local.
+- **historico**: por páginas. `orden`: `prioridad`, `impacto`, `score`, `fecha`; siempre de mayor a menor.
+- **serie**: un punto por día, sin saltos. Sin ventas ese día, `ventas` y `tickets` son null. Las bandas son
+  `[inferior, superior]`. Si un día no se evalúa, `motivo_exclusion` lo dice en lenguaje de negocio.
+- **restaurante**: `provincia` y `comunidad` son null en los locales sin datos de maestro. Los códigos (`fs`, `il`…)
+  viajan tal cual; la web los traduce.
+- **copilot**: `historial` lleva los turnos anteriores (`rol`: `persona` o `vigia`). La respuesta dice qué consultó
+  (`herramientas`), si redactó la IA o la plantilla (`origen`) y, si hace falta, trae `tarjetas` y un `grafico`.
+- **feedback**: valores `util`, `conocida`, `ruido` o vacío para retirarla.
+
+`/api/explicar`, que hoy usa el detalle, queda fuera: la explicación ya viene en cada alerta.
+
+### Piezas
+
+- **resumen**: `alertas`, `alertas_altas`, `eur_por_debajo`, `eur_por_encima`, `restaurantes_revisados`, `restaurantes_con_alerta`
+- **avisos_red**: `ambito`, `canal`, `tipo`, `restaurantes`, `texto`
+- **restaurante**: `restaurante_id`, `marca`, `comunidad`, `provincia`, `tipologia`, `tamano`, `ubicacion`, `canales`
+- **puntos**: `fecha`, `ventas`, `ventas_esperadas`, `ventas_banda`, `tickets`, `tickets_esperados`, `tickets_banda`, `evaluable`, `motivo_exclusion`, `alerta_id`
+- **herramientas**: `nombre`, `argumentos`
+- **grafico**: `tipo`, `titulo`, `unidad`, `etiquetas`, `series`
+
+## Comandos
+
+`vigia hoy`, `vigia entrega` y `vigia banco` ya están dados de alta. Cada uno lo completa su módulo, **sin tocar `cli.py`**:
+
+| Comando | Módulo | Opciones que ya tiene | Issue |
+|---|---|---|---|
+| `vigia hoy` | `src/vigia/simulacion.py` | `--fecha` | 39 |
+| `vigia entrega` | `src/vigia/entrega.py` | `--salida` | 34 |
+| `vigia banco` | `src/vigia/banco.py` | `--semilla` | 32 |
+
+```python
+def argumentos(parser):                # opcional: opciones propias
+    parser.add_argument("--rapido", action="store_true")
+
+def comando(cfg, args) -> int:         # 0 si va bien
+    ...
+```
