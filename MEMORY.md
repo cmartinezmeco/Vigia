@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-25: la app queda en Burger King España (filtros, canales y nombres) y el mapa pasa a provincias con lista de locales, sin puntos: los datos no traen ciudad (#42 y #43).
 - 2026-11-25: contrato de datos fijado en `contrato.py` y `docs/CONTRATO.md`, con ejemplos inventados en `tests/fixtures/`. `vigia hoy`, `entrega` y `banco` ya están en el CLI: cada uno lo completa su módulo (#27).
 - 2026-11-25: calculamos el patrón diario de ventas y tickets y lo usamos para aplicar los mínimos y detectar días compartidos (#30 y #29).
 - 2026-11-25: aislamos las salidas reales en `outputs/rbe/` y añadimos una comprobación de archivos preparados para commit (#28).

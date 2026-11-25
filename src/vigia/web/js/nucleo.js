@@ -14,7 +14,7 @@ const sep = n => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d)
 const dec = (v, d) => IDI === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ',');
 const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + (IDI === 'en' ? '€' + sep(v) : sep(v) + ' €');
 const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), en = IDI === 'en', s = a >= 1e6 ? dec(a / 1e6, 1) + (en ? 'M' : ' M€') : a >= 1e3 ? Math.round(a / 1e3) + (en ? 'k' : ' k€') : Math.round(a) + (en ? '' : ' €'); return (v < 0 ? '−' : '+') + (en ? '€' + s : s); };
-const pct = (v, d = 1) => v == null ? '—' : (v < 0 ? '−' : v > 0 ? '+' : '') + dec(Math.abs(v), d) + (IDI === 'en' ? '%' : ' %');
+const pct = (v, d = 1) => v == null ? '—' : (+v.toFixed(d) < 0 ? '−' : +v.toFixed(d) > 0 ? '+' : '') + dec(Math.abs(v), d) + (IDI === 'en' ? '%' : ' %');
 const coma = (v, d = 2) => dec(v ?? 0, d);
 const F0 = Date.parse(D.f0 + 'T00:00:00Z');
 const MES = FECHAS_I18N.es.mes.slice();
@@ -23,10 +23,7 @@ const DSEM = FECHAS_I18N.es.dsem.slice();
 const dt = i => new Date(F0 + i * 864e5);
 const fecha = (i, largo) => { const d = dt(i); return d.getUTCDate() + ' ' + (largo ? FECHAS_I18N[IDI].de + MESL[d.getUTCMonth()] : MES[d.getUTCMonth()]); };
 const mes = i => MES[dt(i).getUTCMonth()];
-const TIPO = { cambio_nivel: 'Cambio de nivel', cambio_tendencia: 'Cambio de tendencia', puntual: 'Día atípico', mercado: 'Movimiento de mercado', vuelta: 'Vuelta a la normalidad', recuperacion: 'Recuperación' };
-const tipoTxt = x => TIPO[x] || x;
-const MARCA = { 'Burger King': 'BK', Popeyes: 'PLK', 'Tim Hortons': 'TH' }, MARCA_N = { BK: 'Burger King', PLK: 'Popeyes', TH: 'Tim Hortons' };
-const PAIS = { ES: 'España', PT: 'Portugal', IT: 'Italia' };
+const tipoTxt = a => (a.direccion ? a.direccion === 'subida' : a.dir > 0) ? 'Subida' : 'Caída';
 const colImp = v => v < 0 ? 'var(--baja)' : 'var(--pos)';
 
 /* ---------------------------------------------------------------- estado común */
@@ -73,7 +70,7 @@ const K = { vel: 0, tema: 'claro', sonido: false, dia: D.hoy, iv: null, verFiltr
 function kitCargar(clave, temaDef = 'claro') {
   K.clave = clave; K.tema = temaDef;
   let idi = 'es';
-  try { const g = JSON.parse(localStorage.getItem(clave) || '{}'); if (g.tema) K.tema = g.tema; if (g.sonido) E.sonido = true; if (g.idioma) idi = g.idioma; } catch (e) { }
+  try { const g = JSON.parse(localStorage.getItem(clave) || '{}'); if (g.tema) K.tema = g.tema; if (g.sonido) E.sonido = true; if (IDIOMAS.some(([k]) => k === g.idioma)) idi = g.idioma; } catch (e) { }
   document.documentElement.dataset.tema = K.tema;
   fijarIdioma(idi, false); i18nObservar();
 }

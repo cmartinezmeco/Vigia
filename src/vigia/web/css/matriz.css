@@ -1,7 +1,7 @@
 /* matriz por niveles */
 .matriz-niv{font-size:12px}
 .matriz-pulso{overflow-x:auto;overflow-y:hidden;padding-bottom:8px}
-.mn-f{display:grid;grid-template-columns:minmax(150px,210px) repeat(26,minmax(0,1fr)) 56px 26px;gap:2px;align-items:center;padding:2px 0;border-radius:8px;transition:background-color .2s}
+.mn-f{display:grid;grid-template-columns:minmax(150px,250px) repeat(26,minmax(0,1fr)) 56px 26px;gap:2px;align-items:center;padding:2px 0;border-radius:8px;transition:background-color .2s}
 .mn-f[role=button]{cursor:pointer}
 .mn-f[role=button]:hover{background:var(--sup2)}
 .mn-f i{display:block;height:14px;border-radius:3px;transition:transform .15s var(--curva)}

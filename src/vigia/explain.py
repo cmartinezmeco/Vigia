@@ -35,7 +35,7 @@ FLAG_NEGOCIO = FLAGS["es"]
 CANALES = {
     "pt": {"Todos los canales": "Todos os canais", "Para llevar": "Para levar"},
     "it": {"Todos los canales": "Tutti i canali", "Para llevar": "Da asporto"},
-    "en": {"Todos los canales": "All channels", "Sala": "Dine-in", "Para llevar": "Takeaway", "Drive": "Drive-thru"},
+    "en": {"Todos los canales": "All channels", "Sala": "Dine-in", "Para llevar": "Takeaway", "Drive": "Drive-thru", "Autoking": "Drive-thru", "Domicilio": "Delivery"},
 }
 MERCADO = {"es": "Mercado", "pt": "Mercado", "it": "Mercato", "en": "Market"}
 MESES = {
@@ -364,9 +364,9 @@ def recomendar(a, idioma: str = "es") -> str:
     if palanca == "ticket_medio":
         pasos.append(L["r_medio_cae"] if caida else L["r_medio_sube"])
     elif caida:
-        if c == "Delivery":
+        if c in ("Domicilio", "Delivery"):
             pasos.append(L["r_delivery"])
-        elif c == "Drive":
+        elif c in ("Autoking", "Drive"):
             pasos.append(L["r_drive"])
         elif c == "Todos los canales":
             pasos.append(L["r_todos"])

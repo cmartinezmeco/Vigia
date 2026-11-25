@@ -1,27 +1,46 @@
-/* mapa por regiones */
+/* mapa por provincias */
 .mapa-red{position:relative}
 .m-svg{display:block;width:100%;height:auto;overflow:hidden}
-.m-otros{fill:var(--m-otros);stroke:var(--m-borde);stroke-width:.7}
-.m-propios{fill:var(--m-tierra);stroke:var(--m-borde2, var(--m-borde));stroke-width:.8}
-.m-reg{cursor:pointer;animation:burbuja .6s var(--curva-s) both;animation-delay:var(--d)}
+.m-sin path{fill:var(--m-sin, rgba(255,179,71,.05));stroke:var(--m-borde);stroke-width:.7;vector-effect:non-scaling-stroke}
+.m-rec{fill:none;stroke:var(--m-borde);stroke-width:1;stroke-dasharray:4 5;vector-effect:non-scaling-stroke;pointer-events:none}
+.con-foco .m-rec{opacity:0}
+.m-reg{cursor:pointer;transition:opacity .3s}
 .m-reg:focus{outline:none}
-.m-reg:focus-visible .m-burb,.m-reg:hover .m-burb{stroke:var(--tx);stroke-width:2}
-.m-burb{stroke:var(--m-trazo, #fff);stroke-width:1.5;transition:fill .5s var(--curva),stroke .2s}
-.m-num{font:700 12.5px var(--f-num);text-anchor:middle;fill:var(--m-num, var(--tx));pointer-events:none}
-.m-nom{font:600 11px var(--f-ui);text-anchor:middle;fill:var(--tx2);pointer-events:none;paint-order:stroke;stroke:var(--m-nom-fondo, var(--bg));stroke-width:3px}
+.m-reg .m-burb{stroke:var(--m-trazo, #fff);stroke-width:1.2px!important;vector-effect:non-scaling-stroke;filter:none;transition:fill .5s var(--curva)}
+.m-reg:hover .m-burb,.m-reg:focus-visible .m-burb,.m-reg.foco .m-burb{stroke:#FFD99A;stroke-width:2.4px!important}
+.con-foco .m-reg:not(.foco){opacity:.28}
+.m-al{pointer-events:none}
+.m-disco{fill:var(--baja);stroke:var(--m-trazo, #fff);stroke-width:2}
+.m-num{font:700 12.5px var(--f-num);text-anchor:middle;fill:#1C1A14;pointer-events:none}
 .m-pulso{fill:none;stroke:var(--halo, var(--baja));stroke-width:2;transform-box:fill-box;transform-origin:center;animation:pulso 2.4s var(--curva) infinite;pointer-events:none}
-.m-halo{pointer-events:none;animation:haloLate 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-.m-loc{cursor:pointer;animation:burbuja .5s var(--curva-s) both;animation-delay:var(--d)}
-.m-punto{stroke:var(--m-trazo, #fff);transition:fill .5s}
-.m-loc:hover .m-punto{stroke:var(--tx)}
-.m-nomloc{font-family:var(--f-ui);font-weight:600;text-anchor:middle;fill:var(--tx);paint-order:stroke;stroke:var(--m-nom-fondo, var(--bg));stroke-width:3px;pointer-events:none}
 .m-barra{position:absolute;left:12px;top:12px;display:flex;gap:10px;align-items:center}
-.m-volver[hidden]{display:none!important}
+.m-volver[hidden],.m-panel[hidden]{display:none!important}
 .m-volver{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:8px 13px;background:var(--tx);color:var(--bg);font-weight:600;font-size:13px;cursor:pointer;animation:entra .3s var(--curva)}
 .m-tit{font-size:12.5px;font-weight:600;color:var(--tx2);background:color-mix(in oklab,var(--sup) 80%,transparent);backdrop-filter:blur(8px);padding:5px 10px;border-radius:999px}
+/* lista de locales de la provincia */
+.m-panel{position:absolute;z-index:4;top:14px;right:14px;bottom:14px;width:46%;max-width:420px;display:flex;flex-direction:column;border-radius:12px;background:#1E1B12;border:1.5px solid rgba(255,179,71,.45);color:#FFD99A;overflow:hidden;animation:entra .35s var(--curva)}
+.mp-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:13px 15px 11px;border-bottom:1px solid rgba(255,179,71,.22)}
+.mp-cab b{font:700 19px var(--f-tit)}
+.mp-cab>span{font-size:13px;color:#D9C39A}
+.mp-bot{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:6px}
+.mp-bot button{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:5px 11px;border-radius:7px;border:1px solid rgba(255,179,71,.4);background:none;color:#FFD99A;font-size:12.5px;font-weight:600;cursor:pointer}
+.mp-bot button[aria-pressed=true]{background:#FFB347;border-color:#FFB347;color:#1C1A14}
+.mp-lista{flex:1;min-height:0;overflow-y:auto;padding:4px 13px 14px;scrollbar-width:thin;scrollbar-color:rgba(255,179,71,.4) transparent}
+.mp-lista h4{margin:11px 0 6px;font:600 11.5px var(--f-crt, var(--f-ui));letter-spacing:.05em;text-transform:uppercase;color:#D9C39A}
+.mp-rej{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:5px}
+.m-loc{display:flex;align-items:center;gap:7px;min-height:34px;padding:5px 9px;border-radius:7px;border:1px solid rgba(255,179,71,.18);background:rgba(255,179,71,.05);color:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+.m-loc i{width:10px;height:10px;border-radius:3px;flex:none}
+.m-loc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.m-loc em{font-style:normal;color:#D9C39A;white-space:nowrap}
+.m-loc.al{border-color:#FF5A3D;background:rgba(255,90,61,.14)}
+.m-loc:hover,.m-loc:focus-visible{border-color:#FFB347}
+@media (max-width:760px){.m-panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-width:none;height:62%}}
 @keyframes burbuja{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
-.m-reg,.m-loc{transform-box:fill-box;transform-origin:center}
-.sin-anim .m-reg,.sin-anim .m-loc{animation:none}
 @keyframes pulso{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}
 @keyframes haloLate{0%,100%{opacity:.55}50%{opacity:1}}
-
+.m-svg{max-height:500px}
+.v-mapa.grande .m-svg{max-height:600px}
+.v-mapa.grande .m-panel{bottom:96px;z-index:6}
+@media (max-width:760px){.con-foco .m-svg{min-height:430px}.v-mapa.grande .m-panel{bottom:128px}}
+.m-nums .m-nom{font:500 9.8px var(--f-ui)!important;letter-spacing:0!important;text-transform:none!important;text-anchor:middle;fill:#F7E8CB;paint-order:stroke;stroke:#16140D;stroke-width:2.4px;pointer-events:none}
+@media (max-width:760px){.m-nums .m-nom{display:none}}

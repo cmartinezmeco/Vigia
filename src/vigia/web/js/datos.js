@@ -1,10 +1,36 @@
 /* Datos derivados del día, servidor (vigia servir) y cifras de cabecera. */
+/* ---------------------------------------------------------------- nombres: los códigos de los datos, en lenguaje de negocio */
+const SIN_UBI = 'Sin ubicación';
+const LUGARES = {
+  alava: 'Álava', almeria: 'Almería', andalucia: 'Andalucía', aragon: 'Aragón', avila: 'Ávila', caceres: 'Cáceres', cadiz: 'Cádiz', castellon: 'Castellón',
+  'castilla-la-mancha': 'Castilla-La Mancha', cataluna: 'Cataluña', cordoba: 'Córdoba', guipuzcoa: 'Guipúzcoa', jaen: 'Jaén', 'la-coruna': 'La Coruña',
+  leon: 'León', 'castilla-y-leon': 'Castilla y León', malaga: 'Málaga', 'pais-vasco': 'País Vasco', 'region-de-murcia': 'Región de Murcia'
+};
+/* «castilla-y-leon» → «Castilla y León». Lo que ya viene escrito se deja igual; sin dato, «Sin ubicación» */
+function lugarTxt(s) {
+  if (!s || /^(-|n\/?d|nan|none|sin (provincia|ubicaci[oó]n))$/i.test(s)) return SIN_UBI;
+  if (!/^[a-z]+(-[a-z]+)*$/.test(s)) return s;
+  return LUGARES[s] || s.split('-').map((p, i) => i && /^(de|del|y)$/.test(p) ? p : p[0].toUpperCase() + p.slice(1)).join(' ');
+}
+const CANALES = { sala: 'Sala', domicilio: 'Domicilio', autoking: 'Autoking', delivery: 'Domicilio', drive: 'Autoking' };
+const canalTxt = c => CANALES[sinTilde(c)] || c;
+const TIPOLOGIA = { fs: 'Edificio propio', il: 'Calle o centro comercial', dr: 'Drive', fc: 'Food court' };
+const TAMANO = { p: 'Pequeño', n: 'Normal', g: 'Grande' };
+const UBICACION = { ordinal: 'Estándar', mall: 'Centro comercial', 'city-center': 'Centro ciudad', touristic: 'Zona turística' };
+const marcaTxt = m => m === 'BK' ? 'Burger King' : m;
+const conocido = (v, mapa) => v && !/^(-|n\/?d|nan)$/i.test(v) ? mapa[v] || v : null;
+D.rest.forEach(r => { r.prov = lugarTxt(r.prov); r.com = lugarTxt(r.zona); r.tipTxt = conocido(r.tip, TIPOLOGIA); r.tamTxt = conocido(r.tam, TAMANO); r.ubiTxt = conocido(r.ubi, UBICACION); });
+D.top.forEach(a => { a.canal = canalTxt(a.canal); a.provincia = lugarTxt(a.provincia); a.zona = lugarTxt(a.zona); });
+D.todas.forEach(x => { x[10] = canalTxt(x[10]); });
+
 /* ---------------------------------------------------------------- datos derivados */
 const TOP = D.top.filter(a => D.win[a.alerta_id]);
 const POR_ID = new Map(TOP.map(a => [a.alerta_id, a]));
 const REST = new Map(D.rest.map(r => [r.id, r]));
 const ABIERTAS = TOP.filter(a => a.estado === 'abierta').sort((a, b) => b.score - a.score);
-const nombreR = rid => rid === '*' ? 'Toda la red (mercado)' : (REST.get(rid) || {}).n || rid;
+const nombreR = rid => rid === '*' ? 'Toda la red' : (REST.get(rid) || {}).n || rid;
+/* «R001 · Burger King · Navarra»: los datos son anónimos, no hay nombres ni direcciones */
+const etiquetaR = rid => { const r = REST.get(rid); return r ? [r.n.split(' · ')[0], marcaTxt(r.m), r.prov].join(' · ') : nombreR(rid); };
 const red4 = D.sem.slice(-4).reduce((x, y) => x + y, 0) / 4;
 const caidasAb = ABIERTAS.filter(a => a.impacto_eur < 0);
 const sumCaidas = caidasAb.reduce((x, a) => x + a.impacto_eur, 0);
@@ -12,7 +38,7 @@ const ritmoCaidas = caidasAb.reduce((x, a) => x + (a.impacto_proyectado_4s_eur |
 const n30 = D.todas.filter(x => x[4] >= D.hoy - 29).length;
 const VB = D.mapa.vb, PX = r => [VB[0] + r.x / 100 * VB[2], VB[1] + r.y / 100 * VB[3]];
 
-/* En cambios de nivel o tendencia, «lo habitual» dentro del episodio es el nivel previo al cambio */
+/* En un episodio largo, «lo habitual» es el nivel de antes de empezar */
 const SERIES = new Map();
 function serie(a) {
   if (SERIES.has(a.alerta_id)) return SERIES.get(a.alerta_id);
@@ -38,21 +64,27 @@ function repuntuar(lista) {
 const scoreDe = a => (repuntuar([a])[0] || {}).sc ?? Math.round(a.score);
 const nivelTxt = sc => sc >= 60 ? 'alta' : sc >= 35 ? 'media' : 'baja';
 
-/* Regiones (provincias) y niveles país → región → local. Con 1.300 locales el mapa trabaja con esto. */
+/* Provincias y niveles comunidad → provincia → local. El mapa trabaja con esto. */
 const media = xs => { const v = xs.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+const MAT = new Map(D.mat.map(x => [x.id, x]));
 const REGIONES = (() => {
   const m = new Map();
-  D.rest.forEach(r => { const k = r.pais + '|' + r.prov; if (!m.has(k)) m.set(k, { id: k, pais: r.pais, n: r.prov, locales: [] }); m.get(k).locales.push(r); });
+  D.rest.forEach(r => { const k = r.com + '|' + r.prov; if (!m.has(k)) m.set(k, { id: k, com: r.com, n: r.prov, locales: [] }); m.get(k).locales.push(r); });
   return [...m.values()].map(g => {
-    const pts = g.locales.map(PX), ab = g.locales.reduce((s, r) => s + r.ab, 0);
-    const mats = g.locales.map(r => D.mat.find(x => x.id === r.id)).filter(Boolean);
+    const pts = g.locales.filter(r => r.x != null).map(PX), ab = g.locales.reduce((s, r) => s + r.ab, 0);
+    const mats = g.locales.map(r => MAT.get(r.id)).filter(Boolean);
     return { ...g, x: media(pts.map(p => p[0])), y: media(pts.map(p => p[1])), k: g.locales.length, ab, vol: g.locales.reduce((s, r) => s + r.vol, 0), m4: media(g.locales.map(r => r.m4)), v: D.sem.map((_, i) => media(mats.map(f => f.v[i]))) };
   }).sort((a, b) => (a.m4 ?? 0) - (b.m4 ?? 0));
 })();
-const PAISES = ['ES', 'IT', 'PT'].map(p => {
-  const rs = REGIONES.filter(g => g.pais === p), locs = D.mat.filter(f => f.pais === p);
-  return { id: p, n: PAIS[p], regiones: rs, k: locs.length, ab: rs.reduce((s, g) => s + g.ab, 0), m4: media(locs.map(f => f.m4)), v: D.sem.map((_, i) => media(locs.map(f => f.v[i]))) };
-});
+/* En el mapa solo lo que tiene posición; el resto sigue en la tabla y en las alertas */
+const ALIAS_PROV = { 'a-coruna': 'la-coruna', 'santa-cruz-de-tenerife': 'tenerife', 'illes-balears': 'baleares', bizkaia: 'vizcaya', gipuzkoa: 'guipuzcoa' };
+const claveProv = n => { const k = sinTilde(n).replace(/ /g, '-'); return ALIAS_PROV[k] || k; };
+REGIONES.forEach(g => { g.geo = claveProv(g.n); });
+const EN_MAPA = REGIONES.filter(g => PROV_MAPA.prov[g.geo]);
+const COMUNIDADES = [...new Set(REGIONES.map(g => g.com))].map(n => {
+  const rs = REGIONES.filter(g => g.com === n), locs = rs.flatMap(g => g.locales).map(r => MAT.get(r.id)).filter(Boolean);
+  return { id: 'c|' + n, n, regiones: rs, k: rs.reduce((s, g) => s + g.k, 0), ab: rs.reduce((s, g) => s + g.ab, 0), m4: media(locs.map(f => f.m4)), v: D.sem.map((_, i) => media(locs.map(f => f.v[i]))) };
+}).sort((a, b) => (a.n === SIN_UBI) - (b.n === SIN_UBI) || (a.m4 ?? 0) - (b.m4 ?? 0));
 
 /* Color divergente que sigue al estilo activo (variables --baja, --sube y --neutro) */
 function tono(v) {

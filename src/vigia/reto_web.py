@@ -21,7 +21,7 @@ from . import explain, geo
 from .config import Cfg
 from .reto import Resultado
 
-CANAL_WEB = {"sala": "Sala", "domicilio": "Delivery", "autoking": "Drive"}
+CANAL_WEB = {"sala": "Sala", "domicilio": "Domicilio", "autoking": "Autoking"}
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 COORD_EXTRA = {"ciudad-real": (38.99, -3.93), "la-coruna": (43.36, -8.41), "la-rioja": (42.47, -2.45),
                # Canarias se dibuja como recuadro al suroeste de la península (fuera del encuadre real)
@@ -191,6 +191,8 @@ def datos_front(res: Resultado, ep: pd.DataFrame, importancia: pd.DataFrame | No
         item = {"id": r, "n": f"{r} · {_nombre_prov(prov)}", "m": "BK", "pais": "ES", "prov": _nombre_prov(prov),
                 "zona": _nombre_prov(s.comunidad_autonoma if s is not None else None),
                 "tip": s.tipologia if s is not None and isinstance(s.tipologia, str) else "",
+                "tam": s.tamano if s is not None and isinstance(s.tamano, str) else None,
+                "ubi": s.ubicacion if s is not None and isinstance(s.ubicacion, str) else None,
                 "x": round((x - vb[0]) / vb[2] * 100, 2), "y": round((y - vb[1]) / vb[3] * 100, 2),
                 "vol": round(vol), "m4": m4, "ab": int(abiertas.get(r, 0))}
         rest.append(item)
