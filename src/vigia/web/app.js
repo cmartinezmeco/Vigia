@@ -634,7 +634,7 @@ function animarBot(btn) {
     }, pausa);
   };
   robot.addEventListener('animationend', evento => {
-    if (evento.animationName === 'botFila') programar();
+    if (evento.animationName === 'botFila' || evento.animationName === 'botFilasBatido') programar();
   });
   document.addEventListener('visibilitychange', programar);
   movimientoReducido.addEventListener('change', programar);
@@ -1039,7 +1039,7 @@ function vInicio(m) {
       <section class="ventana v-sim"><h2 class="h2">¿Y si no hacemos nada?</h2><p class="sub">Gira el dial: semanas sin actuar sobre las ${caidasAb.length} caídas abiertas.</p><div class="dial" id="dial"></div><p class="sub pie">más, sobre los <b>${eur(sumCaidas)}</b> ya perdidos</p></section>
       <section class="ventana" id="t-mini"></section>
     </div>
-    <section class="ventana"><div class="cab-v"><h2 class="h2">Pulso por país</h2><span class="sub">despliega un país para ver sus regiones</span></div><div id="mz" style="overflow-x:auto"></div></section>`;
+    <section class="ventana"><div class="cab-v"><h2 class="h2">Pulso por país</h2><span class="sub">despliega un país para ver sus regiones</span></div><div id="mz" class="matriz-pulso"></div></section>`;
   contar($('.v-cifras', m)); animarGauges(m);
   MAPA = mapaRed($('#mapa-i', m), { alLocal: consulta });
   pintarGuia(); pintarTareasMini(); dialSim($('#dial', m));
