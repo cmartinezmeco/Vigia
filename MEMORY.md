@@ -11,7 +11,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| | | |
+| Arquitectura, paso a producción y costes | djfuga | #54 · `docs/produccion-y-costes` |
 
 ## Decisiones
 - 2026-11-18: desarrollo en GitHub; el viernes 27 se sube el código al GitLab de la plataforma.
