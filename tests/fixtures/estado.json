@@ -1,0 +1,10 @@
+{
+ "servidor": true,
+ "ia": false,
+ "proveedor": null,
+ "modelo": null,
+ "dia_simulado": "2026-09-30",
+ "primera_fecha": "2026-08-02",
+ "ultima_fecha": "2026-09-30",
+ "sinteticos": true
+}
