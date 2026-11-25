@@ -33,7 +33,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 
 ## Dudas para los mentores (día 25)
 - Granularidad final de los datos (ticket o agregado, tramo horario) e histórico disponible.
-- ¿Hay etiquetas de anomalías? ¿Marcan el día o el episodio completo? ¿Cómo se calcula el F1 del jurado?
+- ¿Hay etiquetas de anomalías? ¿Marcan el día o el episodio completo? ¿Cómo se calcula el F1?
 - Calendario: festivos, campañas, eventos locales; ¿por país o por provincia?
 - Aperturas, cierres y reformas de restaurantes en el periodo.
 - Qué variables podemos usar y qué está anonimizado.

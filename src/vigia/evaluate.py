@@ -1,7 +1,7 @@
 """Evaluación contra etiquetas: F1, precision@K, recall@K y anticipación.
 
 Se evalúa a nivel de EVENTO (lo que importa a negocio: "¿me avisaste de esto?") y, además,
-a nivel de celda restaurante·día para las anomalías puntuales, por si el jurado puntúa así.
+a nivel de celda restaurante·día para las anomalías puntuales, por si se puntúa así.
 
 Emparejamiento alerta <-> evento etiquetado:
   · mismo restaurante y canal compatible (un evento de todos los canales admite alerta de canal o total;

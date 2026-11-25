@@ -567,7 +567,7 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
         a["cumple_definicion"] = [tuple(x) in regla for x in a[k].values]
         importancia = clasificador.importancia(det)
         log(f"XGBoost: {len(a):,} alertas ({int(a.cumple_definicion.sum()):,} coinciden con la definición)")
-    # Solo el periodo que evalúa el jurado (julio de 2023 sirve de histórico) y el contexto de cada alerta
+    # Solo el periodo evaluado según el enunciado (julio de 2023 sirve de histórico) y el contexto de cada alerta
     p_exp = dict(D.cfg.get("explicados") or {}) if D.cfg is not None else {}
     if len(a):
         f = pd.to_datetime(a.fecha)

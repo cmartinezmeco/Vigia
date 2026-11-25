@@ -36,4 +36,4 @@ La regla adopta la propuesta, pero **la configuración sigue igual hasta que el 
 - **El día compartido sale en el borde de la rejilla** (la mitad de lo actual): no sabemos si la zona es estable por ese lado.
 
 Antes de aplicarla conviene mirar a mano una muestra de las alertas que se perderían (#35). Estos F1 sirven para comparar
-variantes; no predicen el del jurado.
+variantes; no son un resultado.

@@ -127,7 +127,7 @@ Con `vigia calibrar`, sin etiquetas y con validación temporal: `docs/CALIBRACIO
 ## 6. Preguntas para el mentor el primer día
 
 1. ¿Hay etiquetas históricas? ¿Marcan un día, un periodo o un restaurante entero?
-2. ¿Cómo calcula el jurado el F1: por evento o por restaurante y día?
+2. ¿Cómo se calcula el F1: por evento o por restaurante y día?
 3. ¿Qué retraso se admite al avisar de un cambio de tendencia?
 4. ¿Cuánto histórico hay por restaurante?
 5. ¿Qué canales existen? ¿Hay tramo horario?

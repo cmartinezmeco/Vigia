@@ -179,7 +179,7 @@ def resumen(r: dict) -> str:
         L.append(fila("candidata", r["validacion"].iloc[1]))
     L += ["", f"Mejora en validación: {r['mejora']:+.4f} (mínimo {MEJORA_MIN}). " + ("Se adopta la candidata." if r["adopta"] else "Se mantiene la actual."),
           f"Configuración: {a_config(r['elegida'])}",
-          "", "La nota es prudente: las anomalías reales sin etiquetar cuentan como fallos. Sirve para comparar, no predice el F1 del jurado."]
+          "", "La nota es prudente: las anomalías reales sin etiquetar cuentan como fallos. Sirve para comparar variantes, no es un resultado."]
     return "\n".join(L)
 
 
