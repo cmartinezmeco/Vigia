@@ -55,7 +55,7 @@ temporal en tres bandas.
   movimiento de su comunidad no se cuentan aparte. Después, el briefing en baraja (una carta por día atípico,
   con su gráfico y el plan de la IA para aceptarlo), la red semana a semana, el simulador «¿y si no hacemos
   nada?», la bandeja de tareas y el pulso por comunidad.
-  Encima de «Días atípicos de hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
+  Encima de «Alertas de hoy» (los días atípicos del día), los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
   patrón con en cuántos locales y cuánto dinero en conjunto, el % medio y los días. Al desplegarla, sus locales con lo
   de cada uno en el patrón (cada uno abre su detalle) y qué conviene revisar, como hipótesis. A la derecha, en una
   pantalla de fósforo, «Mayor impacto en ventas»: patrones y alertas sueltas en barras del mismo eje, con el periodo junto a cada importe.

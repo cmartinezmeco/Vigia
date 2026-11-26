@@ -13,11 +13,12 @@
 @media (hover:hover) and (pointer:fine){.rebob-o .paso:hover,.rebob-o .vel:hover{background:rgb(var(--ac-rgb) / .12);color:var(--tx)}}
 .rebob-o .paso:active,.rebob-o .vel:active{scale:.94}
 .rb-fecha{position:relative;flex:none}
-.rebob-o .fecha{border:0;background:transparent;color:var(--tx);font:700 13.5px var(--f-num);white-space:nowrap;min-width:150px;text-align:right;cursor:pointer;padding:6px 4px;border-radius:8px;text-decoration:underline dotted rgb(var(--ac-rgb) / .5);text-underline-offset:4px}
+.rebob-o .fecha{border:0;background:transparent;color:var(--tx);font:700 13.5px var(--f-num);white-space:nowrap;width:var(--rb-fecha-w,212px);overflow:hidden;text-overflow:ellipsis;text-align:right;cursor:pointer;padding:6px 4px;border-radius:8px;text-decoration:underline dotted rgb(var(--ac-rgb) / .5);text-underline-offset:4px}
 @media (hover:hover) and (pointer:fine){.rebob-o .fecha:hover{color:var(--ac-txt)}}
 
 .rebob-o .hoy{border:0;border-radius:999px;padding:7px 12px;background:var(--tx);color:var(--bg);font:700 12.5px var(--f-ui);cursor:pointer;animation:pop .3s var(--curva-s)}
-.rebob-o .hoy[hidden]{display:none}
+/* el botón «Hoy» guarda su sitio aunque no se vea: si apareciera y desapareciera, la barra cambiaría de largo bajo el ratón */
+.rebob-o .hoy[hidden]{display:block;visibility:hidden;animation:none}
 .pila{display:flex;flex-direction:column;gap:26px}
 .marcas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:14px}
 .marcas .g-t small{font-size:13px}.marcas .g-t em{font-size:12px}

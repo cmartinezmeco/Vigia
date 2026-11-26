@@ -238,7 +238,7 @@ function htmlPanel(a) {
       <div class="g-ley"><span><i class="l-real"></i>Ventas</span><span><i class="l-esp"></i>Lo habitual</span><span><i class="l-banda"></i>Margen normal</span><span><i class="l-zona" style="background:${c}"></i>En alerta</span></div>`,
       `<span class="p-seg" role="group" aria-label="Detalle del gráfico"><button data-modo="semanal" class="on">Semanal</button><button data-modo="diario">Diario</button></span>`)}
     ${sec('plan', 'Qué hacer', `
-      <div class="p-acciones"><button class="btn pri" data-acc="plan">${ic('chispa', 15)} Aceptar el plan de la IA</button>
+      <div class="p-acciones">${planEnBandeja(a) ? `<button class="btn" data-ir-tareas>${ic('ok', 15, 2.6)} Plan en tu bandeja · ver tareas</button>` : `<button class="btn pri" data-acc="plan">${ic('chispa', 15)} Aceptar el plan de la IA</button>`}
         <div class="menu"><button class="btn" data-menu aria-haspopup="true" aria-expanded="false">Otras acciones ${ic('abajo', 14, 2.4)}</button>
           <div class="menu-lista" role="menu"><button role="menuitem" data-acc="asignar">Asignar a ${esc(a.zona === SIN_UBI ? 'operaciones' : a.zona)}</button><button role="menuitem" data-acc="correo">Redactar correo al gerente</button><button role="menuitem" data-acc="tarea">Crear tarea suelta</button><button role="menuitem" data-acc="posponer">Posponer 7 días</button><button role="menuitem" data-acc="explicada">Tenía explicación</button></div></div></div>
       <ol class="p-plan">${pasosPlan(plan)}</ol>
@@ -315,6 +315,7 @@ function activarPanel(root, a, cb = {}) {
   mb.onclick = ev => { ev.stopPropagation(); const on = !ml.classList.contains('on'); ml.classList.toggle('on', on); mb.setAttribute('aria-expanded', on); };
   root.addEventListener('click', ev => { if (!ev.target.closest('.menu')) { ml.classList.remove('on'); mb.setAttribute('aria-expanded', 'false'); } });
   $$('[data-acc]', root).forEach(b => b.onclick = () => { ml.classList.remove('on'); accion(b.dataset.acc, a, root, cb); });
+  const irT = $('[data-ir-tareas]', root); if (irT) irT.onclick = () => { cb.cerrar && cb.cerrar(); if (location.hash !== '#tareas') location.hash = 'tareas'; };
   $$('[data-val]', root).forEach(b => b.onclick = () => {
     E.valor[a.alerta_id] = b.dataset.val; $$('[data-val]', root).forEach(x => x.classList.toggle('on', x === b)); sonido();
     if (!SRV.on) return aviso('Gracias: Vigía usará tu valoración para afinar.');
@@ -334,6 +335,9 @@ function activarPanel(root, a, cb = {}) {
   $$('[data-cerrar]', root).forEach(b => b.onclick = () => cb.cerrar && cb.cerrar());
 }
 function accion(k, a, root, cb = {}) {
+  /* lo que ya está en la bandeja no se duplica (al abrir la alerta desde una tarea se podía volver a aceptar) */
+  if ((k === 'plan' || k === 'asignar') && planEnBandeja(a)) return aviso('Este plan ya está en tu bandeja de tareas.');
+  if (k === 'tarea' && E.tareas.some(t => t.alerta === a.alerta_id && t.txt === a.recomendacion.replace(/\.$/, ''))) return aviso('Esa tarea ya está en tu bandeja.');
   if (k === 'plan') {
     const pasos = $$('.p-plan li', root);
     pasos.forEach((li, i) => setTimeout(() => li.classList.add('hecho'), MOV ? i * 220 : 0));
