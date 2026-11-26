@@ -80,13 +80,14 @@ redacta con IA; sin ella, responde con plantillas.
 
 | Orden | Para qué | Tiempo medido |
 |---|---|---|
-| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv` y la aplicación | 3-4 min |
+| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv`, los tipos de alerta (`outputs/tipos_alerta.csv`) y la aplicación | 4-5 min |
 | `python data/rbe/validar_entrega.py outputs/anomalias.csv` | Valida la entrega con el validador oficial | menos de 1 s |
 | `vigia hoy` | Simula el cierre de cada día y guarda el histórico para la web y la API (`--recalcular` lo rehace) | 33 s |
 | `vigia servir` | La aplicación en http://localhost:8000, con el chat y la API | al momento |
 | `vigia evaluar` | Validación temporal: entrena hasta el 30/09/2025 y mide el último año → `outputs/evaluacion.json` | 1 min 43 s |
 | `vigia banco` | Banco de pruebas con anomalías inyectadas y las métricas del reto → `outputs/rbe/banco.json` | — |
 | `vigia calibrar` | Elige los umbrales de la definición con validación temporal | — |
+| `vigia tipos --banco` | Mide los cambios de nivel, de tendencia y de zona con cambios inyectados → `outputs/rbe/banco_tipos.json` | 50 s |
 | `pytest -q` | Las pruebas, con datos inventados (las de navegador necesitan Playwright) | 2-5 min |
 
 Cada orden de `make` tiene su objetivo: `make detectar`, `make validar`, `make hoy`, `make evaluar`, `make banco`,
@@ -292,6 +293,7 @@ src/vigia/
   evaluate.py, evaluar.py  métricas del reto y validación temporal
   banco.py, calibrar.py    banco con anomalías inyectadas y calibración de umbrales
   grupos.py                desviaciones que se repiten en varios locales
+  tipos.py                 día atípico, cambio de nivel, cambio de tendencia y movimiento de zona (docs/TIPOS_ALERTA.md)
   reto_web.py, web.py, montaje.py, web/   aplicación web (HTML, CSS y JS por vistas, sin compilar) y servidor
   cli.py                   la línea de comandos `vigia`
 scripts/reproducir.py      el flujo de `make todo` sin make
