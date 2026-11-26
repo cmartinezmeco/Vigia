@@ -24,7 +24,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| Vista Hoy como centro de mando del día simulado | djfuga | #44 · `feat/vista-hoy` |
+| Detalle de una alerta: serie, comparativa y comprobaciones | djfuga | #46 · `feat/detalle-alerta` |
 
 ## Decisiones
 - 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
