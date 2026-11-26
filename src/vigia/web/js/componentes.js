@@ -90,6 +90,9 @@ function area(host, a, o = {}) {
       const caja = (x, w, l) => l === 'izq' ? [x - w, x] : [x, x + w], b0 = caja(x0, w0, l0), bd = caja(xd, wd, ld);
       const choca = b0[0] < bd[1] + 8 && bd[0] < b0[1] + 8;
       const et = (x, l, html) => `<div class="g-anot ${l}" style="left:${x.toFixed(0)}px">${html}</div>`;
+      /* «empieza / Vigía avisa N días después» solo tiene sentido con anomalías fabricadas, cuyo inicio se conoce.
+         Con datos reales se marca solo el tramo en alerta. */
+      if (!D.sinteticos) return et(xd, ld, `<b style="color:${col}">${fecha(a.td)}</b>${a.td === a.t0 ? 'día de la alerta' : `en alerta desde el ${fecha(a.t0)}`}`);
       const tD = `<b>${fecha(a.td)} · Vigía avisa</b>${a.td - a.t0} días después`;
       return choca ? et(xd, ld, `<b><span style="color:${col}">${fecha(a.t0)} empieza</span></b>${tD}`)
         : et(x0, l0, `<b style="color:${col}">${fecha(a.t0)}</b>empieza`) + et(xd, ld, tD);

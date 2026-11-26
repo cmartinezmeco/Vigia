@@ -173,6 +173,7 @@
 .ev-m{font:600 11px var(--f-ui);fill:var(--tx3)}
 .ev-sube{fill:var(--sube);opacity:.22}.ev-baja{fill:var(--baja);opacity:.22}
 .ev-l{fill:none;stroke:var(--tx);stroke-width:2;stroke-linejoin:round}
+.ev-hueco{fill:var(--tx3);opacity:.12}
 .ev-a{fill:var(--tx3);opacity:.55}
 .ev-hoy{stroke:var(--ac);stroke-width:1.5;stroke-dasharray:4 3}
 .ev-punto{fill:var(--ac);stroke:var(--sup);stroke-width:2}
@@ -182,3 +183,8 @@
 .ev-svg.entra .ev-g2{animation-delay:.12s}
 @keyframes evEntra{from{opacity:0;transform:translateY(6px)}}
 .guia-carga{display:flex;align-items:center;gap:10px;margin:22px 0 4px}
+/* leyenda del gráfico de la carta, con los colores de la pantalla ámbar (la carta es clara) */
+.c-ley{margin:10px 0 8px;font-size:12px}
+.c-ley .l-real{background:#E8891C}
+.c-ley .l-esp{border-top-color:#9A8360}
+.c-ley .l-banda{background:rgba(176,122,44,.28)}
