@@ -147,7 +147,7 @@ grupos:
   grande_eur_local: 1000          # euros por local a partir de los que un patrón o una alerta son grandes (≈ la mediana de una alerta)
 
 genai:
-  proveedor: none                 # none | anthropic | openai | azure  (o variable de entorno VIGIA_LLM_PROVIDER)
+  proveedor: none                 # none | claude-indesia | anthropic | openai | azure (o VIGIA_LLM_PROVIDER)
   modelo: ""                      # o VIGIA_LLM_MODEL; en Azure, el despliegue (AZURE_OPENAI_DEPLOYMENT)
   azure_api_version: "2024-10-21" # o variable de entorno AZURE_OPENAI_API_VERSION
   temperatura: 0.2

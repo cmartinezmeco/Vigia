@@ -4,6 +4,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 
 ## Ahora
 - 2026-11-26: Hoy enseña los patrones en varios locales (`grupos.py`): alertas parecidas en varios locales que destacan frente al azar (binomial), con euros en conjunto, locales y cuadrantes. No cambian la entrega (#73).
+- 2026-11-26: el copiloto funciona con Claude de IndesIA. Hemos comprobado el chat por HTTP con una alerta inventada y el control de cifras (#19).
 - 2026-11-26: la pestaña Histórico de Alertas enseña todas las alertas hasta el día simulado en una tabla paginada, con filtros, «solo las más importantes» y descarga en CSV; con `vigia servir` usa `/api/historico` (#45).
 - 2026-11-26: la web servida carga datos por HTTP; la API consulta el histórico local de la simulación o los ejemplos del contrato (#40).
 - 2026-11-26: la simulación diaria usa el histórico disponible al cierre y deja las tablas Parquet locales para la API (#39).
@@ -33,7 +34,6 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 - 2026-11-18: sin reparto fijo de áreas; cada uno coge la issue que le toca a quien esté libre.
 
 ## Pendiente
-- Saber qué servicio de IA generativa da la plataforma (claves en el canal general de Teams) y conectarlo en `genai.py`.
 - Comprobar si el pipeline corre en Databricks o hay que adaptarlo a notebooks.
 - Pasar el código a GitLab antes del viernes 27 a las 10:00.
 

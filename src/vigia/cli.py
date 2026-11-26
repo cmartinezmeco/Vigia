@@ -92,6 +92,9 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1"])
     _subcomandos_diferidos(sub, argv)
     a = p.parse_args(argv)
+    if a.cmd in {"servir", "preguntar"}:
+        from .genai import cargar_entorno_local
+        cargar_entorno_local(RAIZ / ".env.local")
     cfg = cargar_config(a.config)
 
     if a.cmd in DIFERIDOS:
