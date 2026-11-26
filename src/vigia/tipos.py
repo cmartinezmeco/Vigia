@@ -377,19 +377,9 @@ def _inyectar(V: np.ndarray, j: int, t0: int, forma: str, f: float, dias: int, r
     return V
 
 
-def banco(cfg: Cfg, semilla: int = 7, n: int = 240, n_zonas: int = 6) -> dict:
-    """Escalones y rampas inyectados en series reales (y caídas de comunidades enteras) para medir los cambios.
-
-    Por cada inyección: si se detecta (un episodio nuevo del mismo signo avisado mientras dura), con cuántos días
-    de retraso y si el tipo es el correcto (escalón -> nivel, rampa -> tendencia). Los episodios que el detector ya
-    daba sin inyectar no cuentan ni a favor ni en contra. Además, cuántos cambios da al año por serie en los datos
-    sin tocar: es el ruido que vería negocio (sin etiquetas no se puede separar lo real de lo falso).
-    """
+def inyectar_cambios(cfg: Cfg, panel: Panel, rng, n: int) -> tuple[np.ndarray, list[dict]]:
+    """Las ventas con `n` escalones y rampas metidos en series reales al azar, y la clave de cada uno."""
     c = cfg.tipos.banco
-    rng = np.random.default_rng(semilla)
-    panel, aj, _ = ajuste(cfg)
-    corr, esp = sin_estacionalidad(aj, cfg.tipos)
-    d = _parametros(cfg)
     T, S = panel.V.shape
     dias, rampa = int(c.dias), int(c.rampa_dias)
     t_min, t_max = int(cfg.tipos.estacional_dias) + 84, T - dias - 1
@@ -406,11 +396,33 @@ def banco(cfg: Cfg, semilla: int = 7, n: int = 240, n_zonas: int = 6) -> dict:
         t0 = int(rng.integers(t_min, t_max))
         V = _inyectar(V, int(j), t0, forma, f, dias, rampa)
         claves.append({"j": int(j), "t0": t0, "forma": forma, "signo": 1 if sube else -1, "factor": round(f, 3)})
-    base = episodios_cambio(corr, d, [k["j"] for k in claves])
-    panel_i = replace(panel, V=V)
+    return V, claves
+
+
+def ajuste_inyectado(cfg: Cfg, panel: Panel, V: np.ndarray) -> tuple[baseline.Ajuste, np.ndarray]:
+    """El patrón esperado recalculado con las ventas inyectadas, sin la estacionalidad propia."""
     diario = Cfg({**cfg, "baseline": {**cfg.baseline, "diario": True}})
-    aj_i = baseline.ajustar_metrica(V, panel_i, diario, diario.get("simulacion", {}).get("fecha_corte_calendario"))
-    corr_i, _ = sin_estacionalidad(aj_i, cfg.tipos)
+    aj_i = baseline.ajustar_metrica(V, replace(panel, V=V), diario, diario.get("simulacion", {}).get("fecha_corte_calendario"))
+    return sin_estacionalidad(aj_i, cfg.tipos)
+
+
+def banco(cfg: Cfg, semilla: int = 7, n: int = 240, n_zonas: int = 6) -> dict:
+    """Escalones y rampas inyectados en series reales (y caídas de comunidades enteras) para medir los cambios.
+
+    Por cada inyección: si se detecta (un episodio nuevo del mismo signo avisado mientras dura), con cuántos días
+    de retraso y si el tipo es el correcto (escalón -> nivel, rampa -> tendencia). Los episodios que el detector ya
+    daba sin inyectar no cuentan ni a favor ni en contra. Además, cuántos cambios da al año por serie en los datos
+    sin tocar: es el ruido que vería negocio (sin etiquetas no se puede separar lo real de lo falso).
+    """
+    c = cfg.tipos.banco
+    rng = np.random.default_rng(semilla)
+    panel, aj, _ = ajuste(cfg)
+    corr, esp = sin_estacionalidad(aj, cfg.tipos)
+    d = _parametros(cfg)
+    dias, rampa = int(c.dias), int(c.rampa_dias)
+    V, claves = inyectar_cambios(cfg, panel, rng, n)
+    base = episodios_cambio(corr, d, [k["j"] for k in claves])
+    corr_i, _ = ajuste_inyectado(cfg, panel, V)
     det = episodios_cambio(corr_i, d, [k["j"] for k in claves])
     filas = []
     for k in claves:
