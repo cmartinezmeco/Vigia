@@ -72,7 +72,7 @@ function mapaRed(host, o = {}) {
   function general() { tip.fuera(); st.foco = null; animarVB(VB0.slice()); pintar(false); o.alEnfocar && o.alEnfocar(null); }
   host.addEventListener('click', ev => {
     const g = ev.target.closest('.m-reg'), l = ev.target.closest('.m-loc'), t = ev.target.closest('[data-todos]');
-    if (l) { const r = REST.get(l.dataset.r), a = ABIERTAS.find(x => x.restaurante_id === r.id); a ? abrirAlerta(a.alerta_id, l) : o.alLocal && o.alLocal(r); }
+    if (l) { const r = REST.get(l.dataset.r); if (o.alertaDe) return o.alertaDe(r, l); const a = ABIERTAS.find(x => x.restaurante_id === r.id); a ? abrirAlerta(a.alerta_id, l) : o.alLocal && o.alLocal(r); }
     else if (t) { st.todos = t.dataset.todos === '1'; pintarLocales(region(st.foco)); }
     else if (ev.target.closest('[data-ver]')) { E.filtro = { prov: region(st.foco).n }; sincronizarFiltros(); pintarOrnamento(); location.hash = 'alertas'; }
     else if (ev.target.closest('.m-volver')) general();

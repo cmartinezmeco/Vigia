@@ -118,3 +118,15 @@ def test_la_entrega_solo_lleva_el_periodo_del_reto(corrida):
     assert list(f.columns[:5]) == ["restaurante_id", "canal", "fecha", "tipo", "score"]
     assert {"contexto", "tendencia_previa_pct"} <= set(f.columns)
     assert f.fecha.between("2023-08-05", "2026-09-30").all()
+
+
+def test_el_html_sin_servidor_lleva_la_red_del_ultimo_dia(corrida):
+    """La vista Hoy abierta como fichero usa lo mismo que /api/red, calculado para el último día."""
+    import json
+
+    from vigia import contrato
+    _, salida = corrida
+    red = json.loads((salida / "vigia_datos.json").read_text(encoding="utf-8"))["red"]
+    assert contrato.validar_respuesta("red", red) == []
+    assert red["dia_simulado"] == "2024-12-31" and len(red["puntos"]) == 90
+    assert {l["restaurante_id"] for l in red["locales"]} <= {f"R{i:03d}" for i in range(1, 31)}

@@ -1,6 +1,9 @@
 /* Detalle de una alerta: contexto, plan, panel e índice. */
 /* ---------------------------------------------------------------- contexto, plan de la IA y textos */
+const MOTIVO = { calendario: 'Calendario', apertura: 'Apertura', cierre: 'Cierre', reforma: 'Reformas', compartido: 'Día compartido', pequeno: 'Tamaño del canal', variabilidad: 'Variación habitual', comparables: 'Restaurantes comparables' };
 function contexto(a) {
+  /* alerta del día simulado: las comprobaciones vienen hechas en la propia alerta */
+  if (a.motivos && a.motivos.length) return a.motivos.map(x => [MOTIVO[x.regla] || x.regla, numEs(x.texto)]);
   const out = [];
   const reto = 'comunidad_pct' in a;
   out.push([reto ? 'Toda la cadena en ' + String(a.canal).toLowerCase() : 'Restaurantes comparables', a.comparables_pct == null ? 'sin dato' : pct(a.comparables_pct) + ', ya descontado']);

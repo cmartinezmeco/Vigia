@@ -15,6 +15,49 @@ from .simulacion import FICHEROS, MANIFIESTO
 
 HISTORICO_PAGINA = 50
 SERIE_DIAS = 28
+RED_DIAS = 90
+RED_LOCAL_DIAS = 7
+COLUMNAS_RED = ["fecha", "restaurante_id", "ventas", "ventas_esperadas", "evaluable"]
+
+
+def resumen_red(series, alertas, ini: str, fin: str) -> dict:
+    """Evolución diaria de toda la red entre `ini` y `fin` y cómo va cada restaurante en los 7 días hasta `fin`.
+
+    `series` son puntos (fecha, restaurante_id, ventas, ventas_esperadas, evaluable) que cubren desde 6 días antes
+    de `fin` si hace falta; `alertas`, las alertas del rango. Las ventas y lo habitual se suman solo en los días que
+    se pueden comparar (evaluables, con ventas y con referencia), para que la desviación no mezcle cosas distintas.
+    """
+    import pandas as pd
+
+    s = pd.DataFrame(series, columns=COLUMNAS_RED) if not isinstance(series, pd.DataFrame) else series[COLUMNAS_RED]
+    s = s[s.fecha <= fin]
+    con_ventas = s[s.ventas.notna()]
+    comp = con_ventas[con_ventas.ventas_esperadas.notna() & con_ventas.evaluable.fillna(False).astype(bool)]
+    al = pd.DataFrame(alertas, columns=["fecha", "restaurante_id", "tipo"]) if not isinstance(alertas, pd.DataFrame)         else alertas[["fecha", "restaurante_id", "tipo"]]
+    por_dia = comp.groupby("fecha")[["ventas", "ventas_esperadas"]].sum()
+    activos = con_ventas.groupby("fecha").restaurante_id.nunique()
+    cuenta = al.groupby(["fecha", "tipo"]).size().unstack(fill_value=0)
+    puntos = []
+    d, final = date.fromisoformat(ini), date.fromisoformat(fin)
+    while d <= final:
+        f = d.isoformat()
+        v, e = (float(por_dia.at[f, "ventas"]), float(por_dia.at[f, "ventas_esperadas"])) if f in por_dia.index else (0.0, 0.0)
+        caidas = int(cuenta.at[f, "caida"]) if f in cuenta.index and "caida" in cuenta else 0
+        subidas = int(cuenta.at[f, "subida"]) if f in cuenta.index and "subida" in cuenta else 0
+        puntos.append({"fecha": f, "ventas": round(v, 2), "ventas_esperadas": round(e, 2),
+                       "desviacion_pct": round((v / e - 1) * 100, 2) if e > 0 else None,
+                       "restaurantes": int(activos.get(f, 0)), "alertas": caidas + subidas,
+                       "caidas": caidas, "subidas": subidas})
+        d += timedelta(days=1)
+    desde7 = (final - timedelta(days=RED_LOCAL_DIAS - 1)).isoformat()
+    ult = comp[comp.fecha >= desde7].groupby("restaurante_id")[["ventas", "ventas_esperadas"]].sum()
+    hoy = al[al.fecha == fin].groupby("restaurante_id").size()
+    locales = []
+    for rid in sorted(con_ventas[con_ventas.fecha >= desde7].restaurante_id.unique()):
+        v, e = (float(ult.at[rid, "ventas"]), float(ult.at[rid, "ventas_esperadas"])) if rid in ult.index else (0.0, 0.0)
+        locales.append({"restaurante_id": rid, "desviacion_pct": round((v / e - 1) * 100, 2) if e > 0 else None,
+                        "alertas": int(hoy.get(rid, 0))})
+    return {"puntos": puntos, "locales": locales}
 
 
 class ErrorAPI(ValueError):
@@ -99,6 +142,19 @@ class DatosAPI:
         # Los dos extremos de fecha se representan con claves distintas hasta montar los predicados.
         return parquet.read_table(self.salida / f"{tabla}.parquet", filters=condiciones or None).to_pylist()
 
+    def tabla(self, tabla: str, columnas: list[str] | None = None, **filtros):
+        """Como `leer`, pero en un DataFrame y solo con las columnas pedidas (para sumar muchas filas)."""
+        import pandas as pd
+
+        if self.sinteticos:
+            filas = pd.DataFrame(self.leer(tabla, **filtros))
+            return filas[columnas] if columnas and not filas.empty else filas
+        from pyarrow import parquet
+
+        condiciones = [(c.split("__")[0], op, v) for c, (op, v) in filtros.items()]
+        return parquet.read_table(self.salida / f"{tabla}.parquet", columns=columnas,
+                                  filters=condiciones or None).to_pandas()
+
     def _dia(self, fecha: str | None) -> str:
         dia = fecha or self.ultima
         if dia not in self.dias:
@@ -157,6 +213,19 @@ class DatosAPI:
         inicio = (pagina - 1) * por_pagina
         return {"dia_simulado": dia, "total": len(filas), "pagina": pagina, "por_pagina": por_pagina,
                 "alertas": filas[inicio:inicio + por_pagina]}
+
+    def red(self, fecha=None, desde=None, hasta=None) -> dict:
+        """Toda la red día a día hasta el día simulado (por defecto, los últimos 90) y cada local en su última semana."""
+        dia = self._dia(fecha)
+        ini, fin = self._rango(dia, desde, hasta, RED_DIAS)
+        lectura = min(ini, (date.fromisoformat(fin) - timedelta(days=RED_LOCAL_DIAS - 1)).isoformat())
+        series = self.tabla("series", COLUMNAS_RED, fecha=(">=", lectura), fecha__fin=("<=", fin))
+        alertas = self.tabla("alertas", ["fecha", "restaurante_id", "tipo"], fecha=(">=", ini), fecha__fin=("<=", fin))
+        if series.empty:
+            series = series.reindex(columns=COLUMNAS_RED)
+        if alertas.empty:
+            alertas = alertas.reindex(columns=["fecha", "restaurante_id", "tipo"])
+        return {"dia_simulado": dia, **resumen_red(series, alertas, ini, fin)}
 
     def restaurante(self, id: str, fecha=None) -> dict:
         dia = self._dia(fecha)
