@@ -154,6 +154,9 @@ def main() -> None:
     cfg = cargar_config(a.config)
     p = cfg.revision
     alertas = pd.read_csv(RAIZ / a.alertas, parse_dates=["fecha"])
+    # anomalias.csv usa los nombres de la entrega (magnitud, ventas_referencia…): aquí, los del código
+    from vigia.reto import NOMBRES_ENTREGA  # noqa: E402
+    alertas = alertas.rename(columns={v: k for k, v in NOMBRES_ENTREGA.items()})
     avisos = pd.read_csv(RAIZ / a.avisos, parse_dates=["fecha"])
     ctx = Contexto(RAIZ / cfg.datos.dir, alertas, avisos, p)
 

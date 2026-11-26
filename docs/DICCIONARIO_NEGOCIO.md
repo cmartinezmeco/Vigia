@@ -27,7 +27,7 @@ traducción que aplica Vigía. La columna de la izquierda no aparece nunca en pa
 | Precision | Precisión | De cada 100 alertas, cuántas eran anomalías reales |
 | Recall | Cobertura | De cada 100 anomalías reales, cuántas se avisaron |
 | Cold start | En observación | Local nuevo: aún no hay histórico para saber qué es lo habitual |
-| Mediana de las 8 semanas previas | Lo esperado | Lo que vendió ese local y canal el mismo día de la semana en las 8 semanas anteriores (el valor central, para que un día raro no lo mueva) |
+| Mediana de las 4 semanas previas | Lo esperado | Lo que vendió ese local y canal el mismo día de la semana en las 4 semanas anteriores (el valor central, para que un día raro no lo mueva) |
 | Factor de la cadena por canal | Toda la cadena en ese canal | Cuánto se movió ese día la cadena entera en sala, domicilio o autoking; ya está descontado en lo esperado |
 | Desviación mediana de la comunidad | Restaurantes comparables | Los demás locales de la misma comunidad con ese canal, ese día |
 | Día neutro, evento general | Día compartido, aviso de red | Muchos locales de una comunidad o de España se mueven a la vez: no es una alerta de cada local |

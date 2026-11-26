@@ -11,28 +11,33 @@ de `config/rbe.yaml`.
 - Ajuste: 05/08/2023 a 31/03/2026. Validación: 01/04 a 31/08/2026, con otras semillas. Septiembre no se lee.
 - Como mucho 25 alertas al día. Se elige una zona estable, no el máximo.
 
-## Resultado del 25/11/2026
+## Resultado del 26/11/2026
+
+Con la definición de #127 (4 semanas, sin banda de cambio mínimo, días compartidos al 25 % y 5 %), sobre `e3cf5ca`. Es
+la ejecución [C] del [informe técnico](INFORME_TECNICO.md#anexo-a-ejecuciones-de-las-que-salen-las-cifras).
 
 | | F1 | Precisión | Recall | Alertas/día | Trampas con alerta |
 |---|---|---|---|---|---|
-| Ajuste, actual | 0,190 | 0,126 | 0,460 | 5,2 | 2,5 % |
-| Ajuste, propuesta | 0,215 | 0,164 | 0,354 | 3,0 | 1,2 % |
-| Validación, actual | 0,239 | 0,172 | 0,451 | 5,4 | 5,4 % |
-| Validación, propuesta | 0,264 | 0,222 | 0,365 | 3,2 | 1,2 % |
+| Ajuste, actual | 0,187 | 0,123 | 0,455 | 5,3 | 2,1 % |
+| Ajuste, propuesta | 0,215 | 0,181 | 0,298 | 2,2 | 0,9 % |
+| Validación, actual | 0,234 | 0,169 | 0,435 | 5,4 | 1,0 % |
+| Validación, propuesta | 0,243 | 0,234 | 0,274 | 2,2 | 4,7 % |
 
-Actual: rareza 4,0, banda 0,5, compartido 20 % y 4 %. Propuesta: rareza 4,5, banda 0,5, compartido 10 % y 2 %.
+Actual: rareza 4,0, compartido 25 % y 5 %. Propuesta: rareza 5,0, compartido 12,5 % y 2,5 %. La mejora en validación
+(+0,009) supera el mínimo que fija la regla (0,005), así que la regla la adopta.
 
 | Alertas/día en validación | Sala | Domicilio | Autoking |
 |---|---|---|---|
-| Actual | 2,4 | 1,5 | 1,5 |
-| Propuesta | 1,4 | 0,9 | 0,9 |
+| Actual | 2,8 | 1,3 | 1,3 |
+| Propuesta | 1,1 | 0,5 | 0,6 |
 
 ## Por qué no se ha aplicado
 
 La calibración propone esos umbrales. `config/rbe.yaml` conserva los valores de la fila «Actual».
 
 - **El banco premia avisar poco.** Las anomalías reales sin etiquetar cuentan como fallos y son muchas más que las inyectadas, así
-  que cualquier umbral más estricto gana precisión aunque deje de ver anomalías de verdad. El recall baja de 0,45 a 0,37.
+  que cualquier umbral más estricto gana precisión aunque deje de ver anomalías de verdad. El recall baja de 0,44 a 0,27
+  y, en validación, las trampas con alerta suben del 1,0 % al 4,7 %.
 - **El día compartido sale en el borde de la rejilla** (la mitad de lo actual): no sabemos si la zona es estable por ese lado.
 
 Antes de aplicarla conviene mirar a mano una muestra de las alertas que se perderían (#35). Estos F1 sirven para comparar

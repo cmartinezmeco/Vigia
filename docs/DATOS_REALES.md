@@ -108,4 +108,4 @@ Con `vigia calibrar`, sin etiquetas y con validación temporal: `docs/CALIBRACIO
 
 ## 5. Dónde consultar los umbrales
 
-Los umbrales de la regla diaria están en el bloque `reto` de `config/rbe.yaml`. Los cambios de nivel, tendencia y zona tienen su propio bloque `tipos` en `config/default.yaml`. Consulta [Modelo](MODELO.md) y [Tipos de alerta](TIPOS_ALERTA.md) para ver cómo se eligieron y midieron.
+Los umbrales de la regla diaria están en el bloque `reto` de `config/rbe.yaml`. Los cambios de nivel, tendencia y zona tienen su propio bloque `tipos` en `config/default.yaml`. Consulta el [informe técnico](INFORME_TECNICO.md#3-cómo-se-fijaron-los-parámetros) y [Tipos de alerta](TIPOS_ALERTA.md) para ver cómo se eligieron y midieron.
