@@ -105,10 +105,10 @@ const ESCALA = [-16, -12, -8, -5, 0, 5, 8, 12, 16].map(tono);
 /* ---------------------------------------------------------------- servidor (vigia servir)
    Abierta como fichero no hay servidor y todo se resuelve en el navegador. Servida con `vigia servir`:
    las valoraciones se guardan en outputs/feedback.csv y, si hay IA configurada, el asistente y la explicación
-   de cada alerta los redacta la IA (/api/copilot, /api/explicar) con las cifras comprobadas por el motor. */
+   de cada alerta los redacta la IA (/api/interfaz/copilot, /api/explicar) con las cifras comprobadas por el motor. */
 const SRV = { on: false, ia: false };
 SRV.listo = /^https?:$/.test(location.protocol)
-  ? fetch('/api/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => { SRV.on = !!j.servidor; SRV.ia = !!j.ia; }).catch(() => { })
+  ? fetch('/api/interfaz/estado', { cache: 'no-store' }).then(r => r.ok ? r.json() : {}).then(j => { SRV.on = !!j.servidor; SRV.ia = !!j.ia; }).catch(() => { })
   : Promise.resolve();
 async function api(ruta, datos) {
   const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...datos, idioma: IDI }) });
@@ -116,7 +116,7 @@ async function api(ruta, datos) {
   return r.json();
 }
 const VALOR_API = { real: 'util', explicada: 'conocida', falsa: 'ruido' };
-const guardarValor = (a, k) => SRV.on ? api('/api/feedback', { alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }).then(r => !!r.guardado).catch(() => false) : Promise.resolve(false);
+const guardarValor = (a, k) => SRV.on ? api('/api/interfaz/feedback', { alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }).then(r => !!r.guardado).catch(() => false) : Promise.resolve(false);
 
 const pendientes = () => ABIERTAS.filter(a => !E.hechas.has(a.alerta_id));
 const altas = () => ABIERTAS.filter(a => nivelTxt(scoreDe(a)) === 'alta').length;

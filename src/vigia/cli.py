@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("pregunta")
     sv = sub.add_parser("servir", help="Arranca la aplicación web")
     sv.add_argument("--puerto", type=int, default=8000)
-    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1"])
     _subcomandos_diferidos(sub, argv)
     a = p.parse_args(argv)
     cfg = cargar_config(a.config)
@@ -130,9 +130,8 @@ def main(argv: list[str] | None = None) -> int:
         from . import reto_web, web
         rw = reto_web.cargar(RAIZ / "outputs", cfg)
         if rw is None:
-            print("No hay resultados todavía. Ejecuta primero:  vigia detectar")
-            return 1
-        web.servir(rw, a.puerto, a.host)
+            print("API disponible. Para cargar la interfaz ejecuta vigia detectar y reinicia vigia servir.")
+        web.servir(rw, a.puerto, a.host, cfg=cfg)
         return 0
     return 1
 
