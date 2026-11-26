@@ -115,6 +115,23 @@ evaluacion:
   ventana_cambio_dias: 28         # un cambio se da por detectado si se alerta en este plazo
   k_list: [10, 25, 50, 100]
 
+# Revisión de las primeras alertas (scripts/revisar_alertas.py, docs/REVISION_ALERTAS.md)
+revision:
+  top: 100
+  semanas_referencia: 8           # mediana del mismo día de la semana, sin días especiales
+  min_semanas_referencia: 4
+  semanas_anos_previos: [52, 104] # fechas comparables de años anteriores
+  desvio_relevante: 0.3           # desviación frente a la referencia que cuenta como «igual»
+  max_tickets_datos: 2            # casi sin tickets: posible registro incompleto
+  ratio_ticket_medio: 3           # ticket medio más de 3 veces por encima o por debajo del habitual
+  dias_desde_apertura: 60
+  dias_hasta_cierre: 14
+  min_ventas_esperadas: 300       # por debajo, canal pequeño
+  min_tickets_esperados: 15
+  min_locales_comunidad: 8
+  parte_comunidad: 0.2            # parte de los locales de la comunidad desviados a la vez
+  dias_episodio: 7                # alertas del mismo local y canal a menos de estos días: un episodio
+
 genai:
   proveedor: none                 # none | anthropic | openai | azure  (o variable de entorno VIGIA_LLM_PROVIDER)
   modelo: ""                      # o VIGIA_LLM_MODEL; en Azure, el despliegue (AZURE_OPENAI_DEPLOYMENT)

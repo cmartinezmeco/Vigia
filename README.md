@@ -215,4 +215,5 @@ tests/                     34 tests (montaje de la app, calidad mínima, falsas 
 scripts/medios_readme.py   ilustraciones animadas del README (SVG)           -> docs/media/
 scripts/gifs_readme.py     GIF de la aplicación grabados con Playwright        -> docs/media/
 scripts/capturas.py        capturas fijas de la aplicación con Playwright      -> docs/media/
+scripts/revisar_alertas.py contraste de las 100 primeras alertas (solo recuentos) -> docs/REVISION_ALERTAS.md
 ```
