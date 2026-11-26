@@ -17,11 +17,11 @@ modelo, qué aporta y cómo aportaría más con etiquetas de negocio.
 
 | Medida | Datos con los que se mide | Contra qué se compara | Resultado |
 |---|---|---|---|
-| Test temporal del sistema | entrena 07/2023–09/2025 · test **10/2025–09/2026** | etiquetas de nuestra regla | F1 **0,993** · precisión 1,000 · recall 0,987 · precision@100 1,00 |
-| Mismo test sin el filtro final | igual | etiquetas de nuestra regla | F1 0,965 · precisión 0,945 · recall 0,987 |
-| Regla sencilla del README | test 10/2025–09/2026 | etiquetas de nuestra regla | F1 0,128 · precisión 0,070 · recall 0,788 |
-| Búsqueda de hiperparámetros | entrena hasta 09/2024 · elige con **10/2024–09/2025** · test **10/2025–09/2026** | etiquetas de nuestra regla | 8 configuraciones entre 0,999 y 1,000 en validación; la elegida, 0,999 en test |
-| Análisis de sensibilidad de los umbrales | todo el periodo | nada (no usa etiquetas): cuenta alertas y días de evento general | codo en ×4; ±0,5 casi no quita alertas |
+| Test temporal del sistema | entrena 07/2023–09/2025 · test **10/2025–09/2026** | etiquetas de nuestra regla | F1 **1,000** · precisión 1,000 · recall 1,000 · precision@100 1,00 |
+| Mismo test sin el filtro final | igual | etiquetas de nuestra regla | F1 0,960 · precisión 0,923 · recall 1,000 |
+| Regla sencilla del README | test 10/2025–09/2026 | etiquetas de nuestra regla | F1 0,149 · precisión 0,082 · recall 0,811 |
+| Búsqueda de hiperparámetros | entrena hasta 09/2024 · elige con **10/2024–09/2025** · test **10/2025–09/2026** | etiquetas de nuestra regla | 8 configuraciones entre 0,999 y 1,000 en validación; en test, 1,000 |
+| Análisis de sensibilidad de los umbrales | todo el periodo | nada (no usa etiquetas): cuenta alertas y días de evento general | codo en ×4; entre ±25 % y ±35 % no cambia ninguna alerta |
 
 **Qué significa cada métrica**:
 - **Precisión**: de las alertas que da el modelo, cuántas son anomalía según la definición.
@@ -52,13 +52,14 @@ Un día es anomalía si cumple **las cuatro condiciones**:
 
 | # | Condición | Parámetro |
 |---|---|---|
-| 1 | Cambio **material** frente a lo esperado, en ventas o tickets | \|log(real / esperado)\| > **0,5** (por debajo del 61 % o por encima del 165 %) |
+| 1 | Cambio **material** frente a lo esperado, en ventas o tickets | al menos un **30 %**: por debajo del 70 % o por encima del 130 % de lo esperado |
 | 2 | Cambio **extremo para ese local y canal** | más de **4 veces** su variabilidad habitual |
 | 3 | El día **no está explicado** | paso 1 |
-| 4 | **No es un evento general** | no se mueve a la vez el **20 %** de los locales de su comunidad ni el **4 %** de España (mínimo 8 locales) |
+| 4 | **No es un evento general** | no se mueve a la vez el **25 %** de los locales de su comunidad ni el **5 %** de España (mínimo 8 locales) |
 
-- **Lo esperado** = mediana del mismo día de la semana en los **dos últimos meses** (8 semanas, mínimo 5 con dato) ×
-  **evolución de la cadena** ese día y canal (mediana de real / esperado en todos los locales). Solo usa el pasado.
+- **Lo esperado** = mediana del mismo día de la semana en las **4 semanas anteriores** (mínimo 3 con dato), como la
+  referencia del enunciado, × **evolución de la cadena** ese día y canal (mediana de real / esperado en todos los
+  locales). Solo usa el pasado.
 - **Variabilidad habitual** = rango intercuartílico de la desviación logarítmica de la serie en días normales (÷ 1,349).
 - **Tipo**: `caida` o `subida`, según el signo de la métrica que más se desvía.
 
@@ -72,26 +73,33 @@ Código: `reto.referencia_historica` y `reto.alertas_historicas`. Umbrales: bloq
 
 | Parámetro | Valor | Justificación |
 |---|---|---|
-| Ventana | 2 meses | Estable y a la vez sigue los cambios de nivel del local |
-| Banda | ±0,5 en log | Un día normal se desvía una mediana del 12,7 % (el 90 %, menos del 35 %); ±0,5 queda fuera de ese ruido y trata igual subidas y caídas |
+| Ventana | 4 semanas (mínimo 3 con dato) | La del enunciado; se adapta rápido a los cambios de nivel de cada local |
+| Banda | ±30 % | Suelo de materialidad, fácil de explicar a negocio: entre ±25 % y ±35 % no cambia ninguna alerta, porque quien filtra es la variabilidad |
 | Variabilidad | ×4 | Codo del análisis de sensibilidad |
-| Eventos generales | 20 % comunidad / 4 % España | Proporciones: valen igual en comunidades grandes y pequeñas |
+| Eventos generales | 25 % comunidad / 5 % España | Proporciones: valen igual en comunidades grandes y pequeñas |
 
-**Análisis de sensibilidad** (`vigia evaluar`, todo el periodo, sin etiquetas):
+**Análisis de sensibilidad** (`vigia evaluar`, todo el periodo, sin etiquetas). Para cada umbral se mira qué parte
+de los días que saltarían son en realidad eventos generales (se mueve media zona a la vez): eso es ruido para el
+objetivo, que es encontrar problemas de un local.
 
-| Umbral de variabilidad | ×3 | ×3,5 | **×4** | ×4,5 | ×5 |
-|---|---|---|---|---|---|
-| Alertas | 10.830 | 8.900 | **6.074** | 3.875 | 2.765 |
-| Candidatos en eventos generales | 43 % | 20 % | **10 %** | 11,5 % | 11 % |
+| Umbral de variabilidad | ×3 | ×3,5 | **×4** | ×4,5 | ×5 | ×5,5 |
+|---|---|---|---|---|---|---|
+| Alertas | 13.652 | 9.725 | **6.136** | 3.931 | 2.750 | 1.978 |
+| Candidatos que son eventos generales | 37,5 % | 15,2 % | **9,1 %** | 9,0 % | 8,3 % | 8,7 % |
 
-| Banda | ±0,3 | ±0,4 | **±0,5** | ±0,6 | ±0,7 |
-|---|---|---|---|---|---|
-| Alertas | 6.099 | 6.099 | **6.074** | 5.813 | 5.196 |
-
-- Por debajo de ×4, gran parte de lo que salta son movimientos de toda una zona. A partir de ×4 se estabiliza.
-- Las ventas tienen colas gruesas: en días normales ×4 se supera 1 de cada 164 días (por azar, 1 de cada 7.894). Por
+- **De ×3 a ×4, subir el umbral limpia ruido**: la parte de eventos generales cae del 37,5 % al 9,1 %.
+- **A partir de ×4 ya no limpia nada** (se queda en torno al 9 %): solo se pierden alertas de locales.
+- **×4 es el umbral más bajo en el que el ruido deja de bajar**: por debajo salta ruido; por encima solo se pierden
+  alertas buenas.
+- Las ventas tienen colas gruesas: en días normales ×4 se supera 1 de cada 161 días (por azar, 1 de cada 7.894). Por
   eso un umbral estadístico no basta: hacen falta la materialidad y el filtro de eventos generales.
-- ±0,5 es la banda más exigente que casi no elimina alertas extremas: toda alerta es al menos −40 % o +65 %.
+
+| Banda | ±25 % | **±30 %** | ±35 % | ±40 % | ±45 % |
+|---|---|---|---|---|---|
+| Alertas | 6.136 | **6.136** | 6.135 | 6.108 | 6.081 |
+
+La banda es un suelo de materialidad: entre ±25 % y ±35 % no cambia ninguna alerta, y a partir de ±40 % empieza a
+quitar alertas extremas. ±30 % garantiza que toda alerta sea un cambio de al menos un 30 % y se explica fácil.
 
 ## 4. El modelo (XGBoost)
 
@@ -115,7 +123,7 @@ mínimo por hoja 10. Elegida con la búsqueda del apartado 5.2.
 **Para la entrega**: validación cruzada por bloques de 4 semanas en 4 grupos; cada día lo decide un modelo que no ha
 visto su bloque. Alerta si probabilidad ≥ 0,5; `score` = probabilidad × 100.
 
-**Variables más importantes**: desviación de tickets frente a los dos últimos meses (86 %), cambio material y extremo
+**Variables más importantes**: desviación de tickets frente a las 4 semanas anteriores (87 %), cambio material y extremo
 para el local (4 %), locales de la comunidad y de España que se mueven ese día (≈4 %).
 
 Código: `clasificador.py`.
@@ -138,16 +146,17 @@ El test solo se usa para medir al final, nunca para elegir nada.
 ### 5.1 Test temporal
 
 - Entrenamiento: 01/07/2023 – 30/09/2025.
-- Test: **01/10/2025 – 30/09/2026** (370.322 días, 1.948 anomalías según la definición). El modelo no lo ve nunca.
+- Test: **01/10/2025 – 30/09/2026** (359.259 días, 2.048 anomalías según la definición). El modelo no lo ve nunca.
 
 | | F1 | Precisión | Recall | precision@100 |
 |---|---|---|---|---|
-| **Sistema (XGBoost + paso 4)** | **0,993** | **1,000** | 0,987 | 1,00 |
-| XGBoost sin el paso 4 | 0,965 | 0,945 | 0,987 | – |
-| Regla sencilla del README (4 semanas, ±50 %) | 0,128 | 0,070 | 0,788 | – |
+| **Sistema (XGBoost + paso 4)** | **1,000** | **1,000** | 1,000 | 1,00 |
+| XGBoost sin el paso 4 | 0,960 | 0,923 | 1,000 | – |
+| Regla sencilla del README (4 semanas, ±50 %) | 0,149 | 0,082 | 0,811 | – |
 
-Por canal: autoking 0,999 · domicilio 0,998 · sala 0,988. Por tipo: caída 1,000 · subida 0,983. El resultado apenas
-cambia con el umbral de probabilidad: entre 0,3 y 0,9, precisión 1,00 y recall de 0,99 a 0,97.
+Por canal: autoking, domicilio y sala 1,000. Por tipo: caída 1,000 · subida 0,999. El resultado no cambia con el
+umbral de probabilidad: entre 0,3 y 0,9, precisión 1,00 y recall de 1,00 a 0,99. Que salga tan alto es lo esperable:
+el modelo aprende una definición calculada sobre los mismos datos (apartado 6).
 
 ### 5.2 Hiperparámetros
 
@@ -156,24 +165,23 @@ Tres tramos para no usar el test al elegir: entrenamiento hasta 09/2024, **elecc
 
 | Configuración | F1 validación |
 |---|---|
-| **Actual** (prof. 6, 300 árboles, lr 0,08, hoja 10) | **1,000** |
+| **Actual** (prof. 6, 300 árboles, lr 0,08, hoja 10) | **0,999** |
 | Simple (prof. 4, 200, lr 0,1, hoja 50) | 0,999 |
 | Prof. 4, 500, lr 0,05, hoja 10 | 1,000 |
 | Prof. 6, 200, lr 0,1, hoja 10 | 0,999 |
 | Prof. 6, 500, lr 0,05, hoja 50 | 1,000 |
-| Prof. 8, 300, lr 0,08, hoja 10 | 1,000 |
+| Prof. 8, 300, lr 0,08, hoja 10 | 0,999 |
 | Prof. 8, 500, lr 0,05, hoja 50 | 1,000 |
 | Prof. 10, 300, lr 0,05, hoja 20 | 1,000 |
 
-Elegida: la actual, con **F1 0,999 en test**. Las ocho configuraciones, de muy simples a muy complejas, quedan a
-menos de 0,001: el resultado no depende de los hiperparámetros.
+Las ocho configuraciones, de muy simples a muy complejas, quedan a menos de 0,001 entre sí, y en test la elegida y la
+actual dan 1,000: el resultado no depende de los hiperparámetros. Se mantiene la actual.
 
 ### 5.3 Dónde se equivoca el modelo
 
-Sin el paso 4, **todas** sus falsas alarmas (113 en el test) son días de evento general. En el año de validación se
-concentran en 9 fechas; solo el **apagón del 28/04/2025** aporta 225, con el 57 % de los locales de cada comunidad
-afectada cayendo a la vez. El modelo nunca vio un evento así al entrenar y, como los árboles no extrapolan, lo trató
-como cientos de anomalías sueltas. Por eso los eventos generales se separan con una regla y se presentan como avisos
+Sin el paso 4, **todas** sus falsas alarmas (170 en el test) son días de evento general, y solo se deja 1 anomalía.
+Los eventos más grandes, como el **apagón del 28/04/2025**, son mayores que cualquiera de los que el modelo vio al
+entrenar y, como los árboles no extrapolan, los trata como cientos de anomalías sueltas. Por eso los eventos generales se separan con una regla y se presentan como avisos
 de red.
 
 ## 6. Qué aporta el modelo (y qué no)
@@ -186,10 +194,10 @@ sus alertas coinciden con la definición. `vigia detectar --sin-modelo` da prác
 | | Solo la regla | Con el modelo |
 |---|---|---|
 | Respuesta | sí / no | probabilidad: ordena las alertas y muestra los casos al borde del umbral |
-| Información que usa | dos métricas frente a dos meses | además el último mes, el día anterior, los otros canales, el nivel y la zona |
+| Información que usa | dos métricas frente a las 4 semanas anteriores | además los dos últimos meses, el día anterior, los otros canales, el nivel y la zona |
 | Aprender del negocio | no: hay que reescribirla a mano | sí: se reentrena con las alertas que valide RBE (apartado 7) |
 
-La diferencia frente a la regla sencilla del README (F1 0,13 frente a 0,99) viene sobre todo de la definición:
+La diferencia frente a la regla sencilla del README (F1 0,15 frente a 1,00) viene sobre todo de la definición:
 calendario, evolución de la cadena, variabilidad propia y eventos generales.
 
 ## 7. Cómo aportaría más con etiquetas de negocio
@@ -200,7 +208,7 @@ calendario, evolución de la cadena, variabilidad propia y eventos generales.
 |---|---|---|
 | De dónde salen | una fórmula fija: umbrales sobre la desviación | personas que revisan cada caso y saben qué pasó |
 | Qué aprende el modelo | a reproducir la fórmula | los patrones de las incidencias reales, aunque no sigan ninguna fórmula |
-| Techo | la propia regla: como mucho, la imita a la perfección (ya lo hace: F1 0,99) | ninguno fijado: puede corregir a la regla donde se equivoca |
+| Techo | la propia regla: como mucho, la imita a la perfección (ya lo hace: F1 1,00) | ninguno fijado: puede corregir a la regla donde se equivoca |
 | Qué mide la precisión | acuerdo con la regla | acierto frente a lo que pasó de verdad |
 
 Con una regla fija como "verdad", el modelo tiene poco que aprender: su mejor resultado posible es repetir la regla.
@@ -238,9 +246,9 @@ vigia servir                   # abre la web con lo ya calculado
 | Columna | Contenido |
 |---|---|
 | `restaurante_id`, `canal`, `fecha`, `tipo`, `score` | formato de entrega |
-| `metrica` | la que más se desvía: ventas o tickets |
+| `magnitud` | la que más se desvía: ventas o tickets |
 | `desviacion_pct` | cambio frente a lo esperado, en % |
-| `ventas`, `ventas_esperadas`, `tickets`, `tickets_esperados` | real frente a esperado |
+| `ventas`, `ventas_referencia`, `tickets`, `tickets_referencia` | real frente a lo esperado (la referencia) |
 | `impacto_estimado_eur` | real − esperado, en € |
 | `z_ventas`, `z_tickets` | desviación en unidades de variabilidad propia |
 | `probabilidad` | probabilidad del modelo |

@@ -85,7 +85,7 @@ def _claves(a: pd.DataFrame) -> set:
 
 
 def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
-                 umbrales_z=(3.0, 3.5, 4.0, 4.5, 5.0, 5.5), bandas=(0.3, 0.4, 0.5, 0.6, 0.7)) -> dict:
+                 umbrales_z=(3.0, 3.5, 4.0, 4.5, 5.0, 5.5), bandas=(0.25, 0.30, 0.35, 0.40, 0.45)) -> dict:
     """Cómo cambian las alertas al mover los dos umbrales de la definición (sin etiquetas).
 
     - error típico de un día normal frente a lo esperado (para situar la banda de materialidad);
@@ -117,10 +117,10 @@ def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
     def barrido(param, valores):
         filas, previo = [], None
         for v in valores:
-            kw = {"umbral_z": v} if param == "z" else {"banda": (float(np.exp(-v)), float(np.exp(v)))}
+            kw = {"umbral_z": v} if param == "z" else {"banda": (1 - v, 1 + v)}
             a = reto.alertas_historicas(res, **kw)
             u = kw.get("umbral_z", reto.UMBRAL_Z)
-            b = kw.get("banda", (float(np.exp(-reto.BANDA_LOG)), float(np.exp(reto.BANDA_LOG))))
+            b = kw.get("banda", (1 - reto.BANDA_PCT, 1 + reto.BANDA_PCT))
             with np.errstate(all="ignore"):
                 cand = normal & ((((D.V / res.esperado_v) < b[0]) | ((D.V / res.esperado_v) > b[1])) & (np.abs(res.zv) > u)
                                  | (((D.K / res.esperado_k) < b[0]) | ((D.K / res.esperado_k) > b[1])) & (np.abs(res.zk) > u))
@@ -136,7 +136,7 @@ def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
         return filas
 
     inf["umbral_variabilidad"] = barrido("z", umbrales_z)
-    inf["banda_log"] = barrido("banda", bandas)
+    inf["banda_pct"] = barrido("banda", bandas)
     return inf
 
 
@@ -148,8 +148,8 @@ def resumen_sensibilidad(s: dict) -> str:
          "Con qué frecuencia un día normal supera cada umbral de variabilidad (real frente a azar puro):"]
     for z, v in s["frecuencia_z"].items():
         L.append(f"   > {z}: 1 de cada {v['real_1_de']:,} días ({v['dias_reales']:,} días) · por azar: 1 de cada {v['azar_1_de']:,}")
-    for nombre, clave, fmt in (("Umbral de variabilidad (banda fija ±0,5)", "umbral_variabilidad", "×{}"),
-                               (f"Banda logarítmica (umbral de variabilidad fijo ×{reto.UMBRAL_Z:g})", "banda_log", "±{}")):
+    for nombre, clave, fmt in ((f"Umbral de variabilidad (banda fija ±{reto.BANDA_PCT:.0%})", "umbral_variabilidad", "×{}"),
+                               (f"Banda de cambio (umbral de variabilidad fijo ×{reto.UMBRAL_Z:g})", "banda_pct", "±{}")):
         L += ["", nombre + ":"]
         for f in s[clave]:
             extra = f" · se mantienen {f['se_mantienen_pct']} % de las anteriores · {f['nuevas']:,} nuevas" if "nuevas" in f else ""

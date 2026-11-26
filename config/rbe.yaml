@@ -47,10 +47,10 @@ deteccion:
 # Umbrales de la definición de anomalía (reto.py). Los elige `vigia calibrar` con validación temporal.
 reto:
   umbral_z: 4.0             # veces la variabilidad propia de la serie
-  banda_log: 0.5            # cambio que importa: caída por debajo del 61 %, subida por encima del 165 %
-  neutro_comunidad: 0.20    # día compartido: parte de los locales de una comunidad que se desvía a la vez
-  neutro_espana: 0.04       # o de toda España
+  banda_pct: 0.30           # cambio que importa: por debajo del 70 % o por encima del 130 % de lo esperado
+  neutro_comunidad: 0.25    # día compartido: parte de los locales de una comunidad que se desvía a la vez
+  neutro_espana: 0.05       # o de toda España
   neutro_min_locales: 8     # y siempre al menos estos locales
-  semanas: 8                # semanas previas con las que se calcula lo esperado
-  min_semanas: 5
+  semanas: 4                # semanas previas con las que se calcula lo esperado (como la referencia del enunciado)
+  min_semanas: 3
   ventana_escala:           # días para medir la variabilidad; vacío: todo el histórico

@@ -28,9 +28,9 @@ from .config import RAIZ
 
 AJUSTE = ("2023-08-05", "2026-03-31")
 VALIDACION = ("2026-04-01", "2026-08-31")
-REJILLA = {"umbral_z": (3.0, 3.5, 4.0, 4.5, 5.0), "banda_log": (0.3, 0.4, 0.5, 0.6, 0.7),
+REJILLA = {"umbral_z": (3.0, 3.5, 4.0, 4.5, 5.0), "banda_pct": (0.25, 0.30, 0.35, 0.40, 0.45),
            "compartido": (0.5, 1.0, 2.0),                       # veces los umbrales de día compartido actuales
-           "ventana": ((6, None), (8, None), (10, None), (8, 364))}   # (semanas de lo esperado, días de variabilidad)
+           "ventana": ((4, None), (6, None), (8, None), (8, 364))}   # (semanas de lo esperado, días de variabilidad)
 SEMILLAS_AJUSTE, SEMILLAS_VALIDACION = (11, 12), (21, 22, 23)
 CANTIDADES = (800, 2400)                                        # días inyectados en el ajuste
 CANTIDADES_VALIDACION = (200, 600)                              # misma densidad aproximada en 5 meses
@@ -51,7 +51,7 @@ def recortar(D: reto.Datos, hasta: str) -> reto.Datos:
 
 
 def actual() -> dict:
-    return {"umbral_z": reto.UMBRAL_Z, "banda_log": reto.BANDA_LOG, "compartido": 1.0, "ventana": (reto.SEMANAS, reto.VENTANA_ESCALA)}
+    return {"umbral_z": reto.UMBRAL_Z, "banda_pct": reto.BANDA_PCT, "compartido": 1.0, "ventana": (reto.SEMANAS, reto.VENTANA_ESCALA)}
 
 
 def combinaciones() -> list[dict]:
@@ -65,7 +65,7 @@ def _referencia(D: reto.Datos, ventana: tuple) -> reto.Resultado:
 
 def alertas(res: reto.Resultado, c: dict, desde: str, hasta: str) -> pd.DataFrame:
     f = c["compartido"]
-    a = reto.alertas_historicas(res, umbral_z=c["umbral_z"], banda=(float(np.exp(-c["banda_log"])), float(np.exp(c["banda_log"]))),
+    a = reto.alertas_historicas(res, umbral_z=c["umbral_z"], banda=(1 - c["banda_pct"], 1 + c["banda_pct"]),
                                 frac_comunidad=min(1.0, reto.NEUTRO_COMUNIDAD * f), frac_espana=min(1.0, reto.NEUTRO_ESPANA * f))
     return a[(a.fecha >= desde) & (a.fecha <= hasta)]
 
@@ -159,7 +159,7 @@ def calibrar(D: reto.Datos, log=print, rejilla: list[dict] | None = None, semill
 
 def a_config(c: dict) -> dict:
     semanas, dias = c["ventana"]
-    return {"umbral_z": c["umbral_z"], "banda_log": c["banda_log"], "neutro_comunidad": round(reto.NEUTRO_COMUNIDAD * c["compartido"], 4),
+    return {"umbral_z": c["umbral_z"], "banda_pct": c["banda_pct"], "neutro_comunidad": round(reto.NEUTRO_COMUNIDAD * c["compartido"], 4),
             "neutro_espana": round(reto.NEUTRO_ESPANA * c["compartido"], 4), "neutro_min_locales": reto.NEUTRO_MIN_LOCALES,
             "semanas": semanas, "min_semanas": max(2, min(reto.MIN_SEMANAS, semanas - 1)), "ventana_escala": dias}
 

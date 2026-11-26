@@ -278,7 +278,7 @@ def alertas(res: Resultado, umbral_z: float = 4.0, min_desv: float = 0.30, max_d
 # Umbrales de la definición: viven en config/rbe.yaml (bloque `reto`) y los elige `vigia calibrar`
 UMBRALES = dict(cargar_config(RAIZ / "config" / "rbe.yaml")["reto"])
 UMBRAL_Z = float(UMBRALES["umbral_z"])                  # veces la variabilidad propia de la serie
-BANDA_LOG = float(UMBRALES["banda_log"])                # |log(real / esperado)| a partir del que el cambio importa
+BANDA_PCT = float(UMBRALES["banda_pct"])                # |real / esperado − 1| a partir del que el cambio importa
 NEUTRO_COMUNIDAD = float(UMBRALES["neutro_comunidad"])  # día compartido: parte de los locales de una comunidad…
 NEUTRO_ESPANA = float(UMBRALES["neutro_espana"])        # …o de toda España
 NEUTRO_MIN_LOCALES = int(UMBRALES["neutro_min_locales"])
@@ -300,7 +300,7 @@ def _mediana_previa(Y: np.ndarray, valido: np.ndarray, semanas: int, minimo: int
 
 def referencia_historica(D: Datos, semanas: int = SEMANAS, min_semanas: int = MIN_SEMANAS, excl_cfg: dict | None = None,
                          escala_tipo: str = "iqr", ventana_escala: int | None = VENTANA_ESCALA) -> Resultado:
-    """Esperado = mediana del mismo día de la semana en los dos últimos meses × evolución de la cadena ese día.
+    """Esperado = mediana del mismo día de la semana en las semanas previas × evolución de la cadena ese día.
 
     La evolución de la cadena es la mediana, entre todos los restaurantes con ese canal, del cociente
     real / mediana previa: recoge campañas, festivos nacionales y cambios de tendencia de todo el conjunto.
@@ -353,10 +353,10 @@ def referencia_historica(D: Datos, semanas: int = SEMANAS, min_semanas: int = MI
 
 
 def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,
-                       banda: tuple = (float(np.exp(-BANDA_LOG)), float(np.exp(BANDA_LOG))),
+                       banda: tuple = (1 - BANDA_PCT, 1 + BANDA_PCT),
                        frac_comunidad: float = NEUTRO_COMUNIDAD, frac_espana: float = NEUTRO_ESPANA,
                        min_comunidad: int = NEUTRO_MIN_LOCALES) -> pd.DataFrame:
-    """Anomalía: un cambio material (fuera de la banda logarítmica) que además es extremo para esa serie
+    """Anomalía: un cambio material (fuera de la banda de ±BANDA_PCT) que además es extremo para esa serie
     (varias veces su variabilidad habitual). Los días en que se desvía a la vez una parte grande de los locales
     de una comunidad o de España son eventos generales (neutros: Fallas, DANA, apagón…) y no se alertan."""
     D = res.D
@@ -579,6 +579,10 @@ def explicar(df: pd.DataFrame) -> pd.Series:
     return pd.Series([explain.breve_diaria(r) for r in df.to_dict("records")], index=df.index, dtype=object)
 
 
+# Nombres de columna de anomalias.csv (dentro del código se usan los de la izquierda)
+NOMBRES_ENTREGA = {"metrica": "magnitud", "ventas_esperadas": "ventas_referencia", "tickets_esperados": "tickets_referencia"}
+
+
 def escribir_entrega(df: pd.DataFrame, ruta: str | Path) -> Path:
     """anomalias.csv: las columnas del reto, las cifras de negocio, la explicación breve, la recomendación y el
     detalle ampliado (si no vienen ya, se redactan aquí)."""
@@ -589,7 +593,7 @@ def escribir_entrega(df: pd.DataFrame, ruta: str | Path) -> Path:
     out["score"] = out["score"].round(4)
     if not {"explicacion", "recomendacion", "detalle"} <= set(out.columns):
         out = explain.anotar_diarias(out, SEMANAS)
-    out.to_csv(ruta, index=False, encoding="utf-8")
+    out.rename(columns=NOMBRES_ENTREGA).to_csv(ruta, index=False, encoding="utf-8")
     return ruta
 
 
@@ -643,7 +647,7 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
              verbose: bool = True, cfg=None) -> dict:
     """Carga, calcula lo esperado, detecta y escribe anomalias.csv.
 
-    1. Definición (regla): esperado = mediana de los dos últimos meses × evolución de la cadena; anomalía =
+    1. Definición (regla): esperado = mediana de las semanas previas × evolución de la cadena; anomalía =
        cambio material y extremo para la serie, fuera de días explicados y de eventos generales. Etiqueta los datos.
     2. Clasificador XGBoost (`clasificador.py`) entrenado con esas etiquetas y validación cruzada por bloques:
        cada día lo decide un modelo que no ha visto su bloque. Las alertas son los días con probabilidad

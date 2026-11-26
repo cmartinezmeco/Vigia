@@ -36,9 +36,9 @@ def _alertas(panel: Panel, cfg: Cfg, v: baseline.Ajuste, k: baseline.Ajuste,
     regla = cfg.get("reto", {})
     with np.errstate(divide="ignore", invalid="ignore"):
         rv, rk = panel.V / v.esp_rapido - 1, panel.K / k.esp_rapido - 1
-    banda = float(regla.get("banda_log", reto.BANDA_LOG))
+    banda = float(regla.get("banda_pct", reto.BANDA_PCT))
     umbral = float(regla.get("umbral_z", reto.UMBRAL_Z))
-    bajo, alto = np.expm1([-banda, banda])
+    bajo, alto = -banda, banda
     cv = np.isfinite(v.z_rapido) & (np.abs(v.z_rapido) > umbral) & ((rv < bajo) | (rv > alto))
     ck = np.isfinite(k.z_rapido) & (np.abs(k.z_rapido) > umbral) & ((rk < bajo) | (rk > alto))
     ambas = cv & ck & (np.sign(rv) == np.sign(rk))
