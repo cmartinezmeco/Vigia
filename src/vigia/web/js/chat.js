@@ -1,10 +1,10 @@
 /* Asistente: el chat con herramientas del servidor (/api/copilot) y, sin servidor, respuestas del navegador. */
 /* ---------------------------------------------------------------- sugerencias según la vista, el día y la alerta abierta */
 const SUG_VISTA = {
-  inicio: ['¿Qué tengo que mirar primero hoy?', '¿Y en domicilio?', '¿Dónde se concentran las alertas esta semana?', '¿Qué restaurantes caen más en sala?'],
+  inicio: ['¿Qué tengo que mirar primero hoy?', '¿Y en domicilio?', '¿Dónde se concentran las alertas esta semana?', '¿Qué locales llevan semanas cayendo?'],
   alertas: ['¿Qué caídas de prioridad alta hay?', '¿Qué comunidad pierde más este mes?', '¿Qué pasa con el autoking?', '¿Qué significa la urgencia?'],
-  red: ['¿Dónde se concentran las alertas este mes, por comunidad?', '¿Qué provincias pierden más?', '¿Hubo algún festivo ayer en Madrid?', '¿Qué canal va peor?'],
-  tareas: ['¿Qué tengo que mirar primero hoy?', '¿Qué alertas de prioridad alta siguen abiertas?', '¿Qué significa la prioridad?', '¿Y en domicilio?'],
+  red: ['¿Dónde se concentran las alertas este mes, por comunidad?', '¿Qué provincias pierden más?', '¿Hubo algún festivo ayer en Madrid?', '¿Qué zonas se están moviendo?'],
+  tareas: ['¿Qué tareas tengo pendientes?', '¿Qué alertas de prioridad alta siguen abiertas?', '¿Qué significa la prioridad?', '¿Qué tengo que mirar primero hoy?'],
   ajustes: ['¿Qué significa lo habitual?', '¿Qué es un día compartido?', '¿Qué tengo que mirar primero hoy?', '¿Qué significa la urgencia?'],
 };
 const SUG_ALERTA = ['¿Por qué puede ser?', '¿Ha pasado antes aquí?', 'Compara sus canales', 'Redacta un correo al gerente'];
@@ -51,8 +51,8 @@ function responder(q, actual) {
    y comprueba las cifras. Devuelve qué consultó, si lo redactó la IA o una plantilla, tarjetas y, a veces, un gráfico.
    Sin servidor o sin el histórico de la simulación, responde el navegador con los datos de la app. */
 const ESPERA_CHAT = 60000;
-const HERR_TXT = { resumen_dia: 'Resumen del día', buscar_alertas: 'Buscar alertas', detalle_alerta: 'Detalle de la alerta', serie_restaurante: 'Serie del restaurante', comparar_restaurantes: 'Comparar restaurantes', comparar_canales: 'Comparar canales', ranking: 'Ranking', estado_calendario: 'Calendario', definir_termino: 'Qué significa' };
-const ARG_TXT = { canal: v => canalTxt(v), tipo: v => v === 'caida' ? 'caídas' : 'subidas', prioridad: v => 'prioridad ' + v, restaurante: v => v, restaurantes: v => v.join(', '), agrupar: v => 'por ' + v, por: v => ({ alertas: 'nº de alertas', perdido: 'euros perdidos', ganado: 'euros ganados' })[v] || v, dias: v => `${v} días`, desde: v => 'desde el ' + fecha(idxF(v)), hasta: v => 'hasta el ' + fecha(idxF(v)), fecha: v => fecha(idxF(v)), provincia: v => v, comunidad: v => v, termino: v => String(v).replace(/_/g, ' '), alerta_id: v => v };
+const HERR_TXT = { resumen_dia: 'Resumen del día', buscar_alertas: 'Buscar alertas', detalle_alerta: 'Detalle de la alerta', serie_restaurante: 'Serie del restaurante', comparar_restaurantes: 'Comparar restaurantes', comparar_canales: 'Comparar canales', ranking: 'Ranking', estado_calendario: 'Calendario', definir_termino: 'Qué significa', buscar_cambios: 'Cambios y zonas', estado_red: 'La red', patrones_dia: 'Patrones y lo que más mueve', dias_compartidos: 'Días compartidos', mis_tareas: 'Tus tareas' };
+const ARG_TXT = { canal: v => canalTxt(v), tipo: v => ({ caida: 'caídas', subida: 'subidas', cambio_nivel: 'de nivel', cambio_tendencia: 'de tendencia', movimiento_zona: 'zonas' })[v] || v, sentido: v => v === 'caida' ? 'caen' : 'suben', estado: v => ({ pend: 'pendientes', curso: 'en curso', hecho: 'hechas' })[v] || v, semanas: v => `${v} semanas`, orden: v => v === 'peor' ? 'peores primero' : 'mejores primero', prioridad: v => 'prioridad ' + v, restaurante: v => v, restaurantes: v => v.join(', '), agrupar: v => ({ red: 'toda la red', tipologia: 'por tipo de local' })[v] || 'por ' + v, por: v => ({ alertas: 'nº de alertas', perdido: 'euros perdidos', ganado: 'euros ganados' })[v] || v, dias: v => `${v} días`, desde: v => 'desde el ' + fecha(idxF(v)), hasta: v => 'hasta el ' + fecha(idxF(v)), fecha: v => fecha(idxF(v)), provincia: v => v, comunidad: v => v, termino: v => String(v).replace(/_/g, ' '), alerta_id: v => v };
 const herrTxt = h => HERR_TXT[h.nombre] + (() => { const a = Object.entries(h.argumentos || {}).filter(([k]) => ARG_TXT[k] && k !== 'limite').map(([k, v]) => ARG_TXT[k](v)); return a.length ? ` (${a.join(' · ')})` : ''; })();
 const tarjetaAPI = t => ({ alerta_id: t.alerta_id, restaurante: (REST.get(t.restaurante_id) || {}).n || t.restaurante_id, canal: canalTxt(t.canal), impacto_eur: t.impacto_eur, sc: Math.round(t.prioridad_puntos), tipo: t.tipo === 'caida' ? 'Caída' : 'Subida', fecha: t.fecha, api: t });
 const CHAT = { hist: [] };                            /* la conversación del asistente: memoria para «¿y en domicilio?» */
@@ -64,7 +64,8 @@ async function responderIA(q, actual, o = {}) {
     const id = actual && /^R\d{3}-(sala|domicilio|autoking)-\d{8}$/.test(actual.alerta_id) ? actual.alerta_id : undefined;
     try {
       const r = await fetch('/api/copilot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ fecha: DIA.fecha || undefined, pregunta: q, alerta_id: id, idioma: IDI, historial: o.historial || [] }) });
+        body: JSON.stringify({ fecha: DIA.fecha || undefined, pregunta: q, alerta_id: id, idioma: IDI, historial: o.historial || [],
+          tareas: (E.tareas || []).map(t => ({ texto: t.txt, estado: t.estado, alerta_id: t.alerta || null })) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) return { txt: j.error || 'Vigía no ha podido responder a esa pregunta.', cards: [], estado: 'error', aviso: j.que_hacer };
       const tiempo = /Timeout/.test(j.aviso || '');
