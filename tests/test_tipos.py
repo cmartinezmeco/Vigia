@@ -109,6 +109,8 @@ def test_para_app_lleva_serie_y_textos():
     assert local and len(local[0]["r"]) == len(local[0]["e"]) and local[0]["i0"] <= local[0]["t0"]
     zona = [x for x in app if x["tipo"] == "movimiento_zona"]
     assert zona and len(zona[0]["sem"]) == len(zona[0]["semA"])
+    import json
+    json.dumps(app, allow_nan=False)                      # la app no admite NaN en el JSON
     for x in app:
-        assert x["titulo"] and x["texto"] and x["revisar"]
+        assert x["titulo"] and x["texto"] and x["revisar"] and "nan" not in x["titulo"].lower()
         assert not any(p in (x["titulo"] + x["texto"]).lower() for p in ("cusum", "z-score", "residuo", "baseline"))

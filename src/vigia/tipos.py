@@ -251,6 +251,11 @@ REVISAR = {
 }
 
 
+def _num(v):
+    """None en vez de NaN: el JSON de la app no admite NaN."""
+    return None if v is None or not np.isfinite(float(v)) else round(float(v), 1)
+
+
 def _fecha_txt(f: str) -> str:
     d = pd.Timestamp(f)
     return f"{d.day} de {MESES[d.month - 1]}"
@@ -259,7 +264,7 @@ def _fecha_txt(f: str) -> str:
 def _textos(a, nombre: str, semanas: int | None = None) -> tuple[str, str]:
     """Título y explicación de un cambio o una zona, en lenguaje de negocio."""
     cae = a.direccion == "caida"
-    x = abs(a.desviacion_pct or 0)
+    x = abs(_num(a.desviacion_pct) or 0)
     desde = _fecha_txt(a.fecha_inicio)
     pct = f"{x:.0f} %"
     eur = f"{abs(a.impacto_eur):,.0f} €".replace(",", ".")
@@ -310,7 +315,7 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
         it = {"id": f"C{k + 1:04d}", "tipo": a.tipo_alerta, "ambito": a.ambito, "rid": a.restaurante_id,
               "canal": a.canal, "com": a.comunidad, "prov": a.provincia, "sube": a.direccion == "subida",
               "t0": t0, "td": td, "t1": t1, "dias": int(a.dias), "abierta": a.estado == "abierta",
-              "pct": a.desviacion_pct, "eur": round(float(a.impacto_eur)), "locales": int(a.locales),
+              "pct": _num(a.desviacion_pct), "eur": round(float(a.impacto_eur)), "locales": int(a.locales),
               "en_zona": bool(a.en_zona), "revisar": REVISAR[(a.tipo_alerta, a.direccion)]}
         if a.ambito == "local":
             j = col[f"{a.restaurante_id}|{a.canal}"]
