@@ -704,7 +704,7 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
         + f" → {out / 'tipos_alerta.csv'}")
     reto_web.guardar(out, ep, front)
     from . import salida_app
-    salida_app.guardar(res, a, out / "rbe")              # lo que lee la API de `vigia servir`: las mismas alertas
+    salida_app.guardar(res, a, out / "rbe", tipos=tabla)  # lo que lee la API de `vigia servir`: las mismas alertas
     html = out / "vigia_app.html"
     html.write_text(web.construir_html(datos_autonomos(front)), encoding="utf-8")
     log(f"{len(ep):,} episodios para la web → {html}")

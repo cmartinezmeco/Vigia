@@ -37,6 +37,29 @@ ANOMALIAS = [
     ("R902", "domicilio", 33, 1.80, 1.82), ("R903", "sala", 38, 0.45, 0.47), ("R904", "domicilio", 41, 0.42, 0.45),
 ]
 NOMBRE = {"sala": "la sala", "domicilio": "el domicilio", "autoking": "el autoking"}
+
+
+def _cambio(tipo, rid, canal, com, pro, lugar, direccion, ini, aviso, fin, estado, pct, eur, locales=1, en_zona=False):
+    dias = (date.fromisoformat(fin) - date.fromisoformat(ini)).days + 1
+    return {"tipo_alerta": tipo, "ambito": "local" if rid else "comunidad", "lugar": lugar, "restaurante_id": rid,
+            "canal": canal, "comunidad": com, "provincia": pro, "direccion": direccion, "fecha_inicio": ini,
+            "fecha_aviso": aviso, "fecha_fin": fin, "dias": dias, "estado": estado, "desviacion_pct": pct,
+            "impacto_eur": eur, "locales": locales, "en_zona": en_zona}
+
+
+# Cambios de nivel, de tendencia y zonas (salida_app.cambios), inventados. El último se avisa después de HOY: no se ve
+CAMBIOS = [
+    _cambio("cambio_nivel", "R901", "sala", "madrid", "madrid", "Madrid", "caida", "2026-09-08", "2026-09-15",
+            "2026-09-30", "abierta", -18.4, -13250.6),
+    _cambio("cambio_tendencia", "R904", "domicilio", "galicia", "pontevedra", "Pontevedra", "caida", "2026-08-24",
+            "2026-09-14", "2026-09-30", "abierta", -22.7, -6810.3, en_zona=True),
+    _cambio("movimiento_zona", None, None, "galicia", None, "Galicia", "caida", "2026-09-03", "2026-09-23",
+            "2026-09-30", "abierta", -6.1, -9420.0),
+    _cambio("cambio_tendencia", "R902", "sala", "andalucia", "sevilla", "Sevilla", "subida", "2026-08-05",
+            "2026-08-26", "2026-09-12", "cerrada", 14.2, 8730.4),
+    _cambio("cambio_nivel", "R903", "sala", "cataluna", "barcelona", "Barcelona", "subida", "2026-09-25",
+            "2026-10-02", "2026-10-09", "abierta", 25.3, 3120.0),
+]
 REVISAR = {
     ("sala", "caida"): "Conviene revisar si hubo cierre parcial, falta de personal o una avería en los kioscos.",
     ("sala", "subida"): "Conviene confirmar si hubo un evento cerca y si el personal fue suficiente.",
@@ -184,6 +207,7 @@ def ejemplos() -> dict[str, dict | list]:
                                 "etiquetas": [p["fecha"] for p in puntos[-14:]],
                                 "series": [{"nombre": "Ventas", "valores": [p["ventas"] for p in puntos[-14:]]},
                                            {"nombre": "Habitual", "valores": [p["ventas_esperadas"] for p in puntos[-14:]]}]}},
+        "cambios": CAMBIOS,
         "feedback": {"guardado": True},
         "error": {"error": "Faltan las alertas precalculadas.", "que_hacer": "Ejecuta `vigia -c config/rbe.yaml hoy`."},
     }

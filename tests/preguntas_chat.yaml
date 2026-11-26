@@ -58,6 +58,46 @@
   grupo: normal
   herramienta: definir_termino
   argumentos: {"termino":"impacto"}
+- pregunta: "¿Qué zonas se están moviendo?"
+  grupo: normal
+  herramienta: buscar_cambios
+  argumentos: {"tipo":"movimiento_zona"}
+- pregunta: "¿Qué locales llevan semanas cayendo?"
+  grupo: normal
+  herramienta: buscar_cambios
+  argumentos: {"sentido":"caida"}
+- pregunta: "¿Desde cuándo cae la sala de R901?"
+  grupo: normal
+  herramienta: buscar_cambios
+  argumentos: {"restaurante":"R901","canal":"sala"}
+- pregunta: "¿Qué cambios de tendencia siguen abiertos?"
+  grupo: normal
+  herramienta: buscar_cambios
+  argumentos: {"tipo":"cambio_tendencia"}
+- pregunta: "¿Qué es un movimiento de zona?"
+  grupo: normal
+  herramienta: definir_termino
+  argumentos: {"termino":"movimiento_zona"}
+- pregunta: "¿Cómo va la red estas últimas semanas?"
+  grupo: normal
+  herramienta: estado_red
+  argumentos: {"agrupar":"red"}
+- pregunta: "¿Qué tipo de local va peor?"
+  grupo: normal
+  herramienta: estado_red
+  argumentos: {"agrupar":"tipologia"}
+- pregunta: "¿Hay patrones en varios locales hoy?"
+  grupo: normal
+  herramienta: patrones_dia
+  argumentos: {}
+- pregunta: "¿Ha habido días compartidos este mes?"
+  grupo: normal
+  herramienta: dias_compartidos
+  argumentos: {}
+- pregunta: "¿Qué tareas tengo pendientes?"
+  grupo: normal
+  herramienta: mis_tareas
+  argumentos: {}
 - pregunta: "¿Cuántas horas extra trabajó el personal de sala?"
   grupo: sin_datos
   limite: Las horas de personal no están en los datos.
