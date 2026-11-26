@@ -17,7 +17,7 @@ function gauge(o) {
 const animarGauges = root => requestAnimationFrame(() => setTimeout(() => $$('.gauge .arco', root).forEach(a => a.style.strokeDashoffset = a.dataset.off), 80));
 
 /* ---------- el día simulado: de dónde salen los datos */
-const DIA = { fecha: null, min: null, max: null, api: false, sinteticos: false, datos: null, cache: new Map(), pide: 0, mostrar: 10, baraja: new Map() };
+const DIA = { fecha: null, min: null, max: null, api: false, sinteticos: false, sinHistorico: false, datos: null, cache: new Map(), pide: 0, mostrar: 10, baraja: new Map() };
 const idxF = f => Math.round((Date.parse(f + 'T00:00:00Z') - F0) / 864e5);
 const fDeIdx = i => dt(i).toISOString().slice(0, 10);
 const masDias = (f, n) => fDeIdx(idxF(f) + n);
@@ -28,8 +28,13 @@ const numEs = t => IDI === 'en' ? String(t ?? '') : String(t ?? '').replace(/(\d
 const leerJSON = async ruta => { const r = await fetch(ruta, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 DIA.listo = SRV.listo.then(async () => {
   if (!SRV.on) return;
-  try { const e = await leerJSON('/api/estado'); Object.assign(DIA, { api: true, min: e.primera_fecha, max: e.ultima_fecha, sinteticos: e.sinteticos }); }
-  catch (e) { /* sin histórico de la simulación: se queda en el último día con los datos de la interfaz */ }
+  try {
+    const e = await leerJSON('/api/estado');
+    /* Sin Parquet, la API ofrece ejemplos del contrato: no pertenecen a la red real cargada. */
+    if (e.sinteticos && !D.sinteticos) { DIA.sinHistorico = true; return; }
+    Object.assign(DIA, { api: true, min: e.primera_fecha, max: e.ultima_fecha, sinteticos: e.sinteticos });
+  }
+  catch (e) { DIA.sinHistorico = true; /* conserva el último día calculado si no se puede leer el histórico */ }
 });
 
 /* Cada alerta, en una fila común venga de la API (alerta del contrato) o de los datos incrustados (episodio) */
@@ -114,7 +119,8 @@ function pintarDia(x, anim) {
   /* cabecera */
   $('#hoy-f', m).textContent = `${cap(DSEM[d.getUTCDay()])} ${fecha(i, true)} ${FECHAS_I18N[IDI].de}${d.getUTCFullYear()}`;
   $('[data-hoy-orig]', m).textContent = DIA.api ? ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`
-    : ' · último día con datos · para moverte de día, abre Vigía con vigia servir';
+    : DIA.sinHistorico ? ' · último día calculado · para cambiar de día, ejecuta vigia hoy y reinicia vigia servir'
+      : ' · último día con datos · para moverte de día, abre Vigía con vigia servir';
   $('[data-hoy-titulo]', m).textContent = n ? `${r.alertas_altas ? `${r.alertas_altas} de prioridad alta y ` : ''}${n} ${n === 1 ? 'alerta' : 'alertas'} que mirar.` : 'Ningún restaurante se sale de lo habitual.';
   $$('[data-dia]', m).forEach(b => { b.hidden = !DIA.api; b.disabled = !DIA.api || (+b.dataset.dia < 0 ? x.fecha <= DIA.min : x.fecha >= DIA.max); });
   $('#hoy-f', m).disabled = !DIA.api;

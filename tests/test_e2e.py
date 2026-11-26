@@ -72,6 +72,50 @@ def _desbordes(pg, ancho):
         .map(e => e.className + ' → ' + Math.round(e.getBoundingClientRect().right))""", [SIN_SALIRSE, ancho])
 
 
+@pytest.mark.parametrize("estado_api", [200, 503])
+def test_mapa_hoy_sin_historico_conserva_la_red_cargada(navegador, resultado, estado_api):
+    """Los ejemplos del contrato no pueden sustituir una interfaz con datos reales."""
+    datos = web.datos_front(resultado)
+    datos["sinteticos"] = False
+    datos["red"] = {"puntos": [], "locales": [
+        {"restaurante_id": r["id"], "desviacion_pct": -8, "alertas": 1} for r in datos["rest"]]}
+    html = montaje.construir_html(datos)
+    ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
+    ctx.add_init_script("sessionStorage.setItem('vigia-arranque', '1')")
+    pg = ctx.new_page()
+    peticiones_dia = []
+
+    def responder(route):
+        ruta = route.request.url.split("localhost:8123")[-1]
+        if ruta.startswith(("/api/dia", "/api/red")):
+            peticiones_dia.append(ruta)
+            return route.fulfill(status=500, body="No debe consultar otra red")
+        if ruta == "/api/interfaz/estado":
+            return route.fulfill(json={"servidor": True, "ia": False})
+        if ruta == "/api/estado":
+            return route.fulfill(status=estado_api, json={"sinteticos": True,
+                "primera_fecha": "2026-08-02", "ultima_fecha": "2026-09-30"})
+        route.fulfill(content_type="text/html", body=html)
+
+    pg.route("http://localhost:8123/**", responder)
+    try:
+        pg.goto("http://localhost:8123/")
+        pg.wait_for_function("DIA.datos && LOC.size > 0")
+        assert pg.evaluate("DIA.api") is False
+        assert pg.evaluate("DIA.fecha === D.hasta") is True
+        assert pg.evaluate("D.rest.every(r => LOC.has(r.id))") is True
+        assert peticiones_dia == []
+        assert "vigia hoy" in pg.locator("[data-hoy-orig]").text_content()
+        assert pg.locator("#mapa-i .m-disco").count() > 0
+        # Incluso sin datos comparables, los contornos y el acceso a los locales se conservan.
+        pg.evaluate("LOC = new Map(); MAPA.pintar(false)")
+        assert pg.evaluate("[...document.querySelectorAll('#mapa-i .m-burb')].every(e => !['none', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(e).fill))")
+        pg.locator("#mapa-i .m-reg").first.dispatch_event("click")
+        pg.wait_for_selector("#mapa-i .m-loc")
+    finally:
+        ctx.close()
+
+
 @pytest.mark.parametrize("tema", TEMAS)
 @pytest.mark.parametrize("ancho,alto", TAMANOS)
 def test_vistas_sin_errores_ni_desbordes(navegador, url, ancho, alto, tema):

@@ -34,7 +34,8 @@ function mapaRed(host, o = {}) {
     host.classList.toggle('sin-anim', !anim); host.classList.toggle('con-foco', !!foco);
     gR.innerHTML = EN_MAPA.map(g => {
       const p = geo(g), v = st.valorReg(g), n = alertasDe(g), mini = p.b[2] - p.b[0] < 14;
-      return `<g class="m-reg${g.id === foco ? ' foco' : ''}" data-g="${g.id}" tabindex="${foco ? -1 : 0}" role="button" aria-label="${esc(g.n)}: ${g.k} locales, ${pct(v)}${n ? `, ${n} con alerta` : ''}">${mini ? `<circle class="m-burb" cx="${p.c[0]}" cy="${p.c[1]}" r="9" fill="${tono(v)}"/>` : `<path class="m-burb" d="${p.d}" fill="${tono(v)}"/>`}</g>`;
+      const color = v == null ? 'var(--neutro)' : tono(v);
+      return `<g class="m-reg${v == null ? ' sin-datos' : ''}${g.id === foco ? ' foco' : ''}" data-g="${g.id}" tabindex="${foco ? -1 : 0}" role="button" aria-label="${esc(g.n)}: ${g.k} locales, ${v == null ? 'sin datos comparables' : pct(v)}${n ? `, ${n} con alerta` : ''}">${mini ? `<circle class="m-burb" cx="${p.c[0]}" cy="${p.c[1]}" r="9" fill="${color}"/>` : `<path class="m-burb" d="${p.d}" fill="${color}"/>`}</g>`;
     }).join('');
     gN.innerHTML = foco ? '' : nombres() + EN_MAPA.map(g => {
       const n = alertasDe(g), [x, y] = geo(g).c; if (!n) return '';
