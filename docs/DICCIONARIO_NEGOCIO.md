@@ -25,3 +25,37 @@ traducción que aplica Vigía. La columna de la izquierda no aparece nunca en pa
 | Precision | Precisión | De cada 100 alertas, cuántas eran anomalías reales |
 | Recall | Cobertura | De cada 100 anomalías reales, cuántas se avisaron |
 | Cold start | En observación | Local nuevo: aún no hay histórico para saber qué es lo habitual |
+| Mediana de las 8 semanas previas | Lo esperado | Lo que vendió ese local y canal el mismo día de la semana en las 8 semanas anteriores (el valor central, para que un día raro no lo mueva) |
+| Factor de la cadena por canal | Toda la cadena en ese canal | Cuánto se movió ese día la cadena entera en sala, domicilio o autoking; ya está descontado en lo esperado |
+| Desviación mediana de la comunidad | Restaurantes comparables | Los demás locales de la misma comunidad con ese canal, ese día |
+| Día neutro, evento general | Día compartido, aviso de red | Muchos locales de una comunidad o de España se mueven a la vez: no es una alerta de cada local |
+| Tendencia previa | Ya venía bajando o subiendo | Los 14 días anteriores ya estaban por debajo o por encima de lo esperado |
+| Hipótesis de causa | Conviene revisar… | Lo que encaja con las cifras; nunca se da como causa segura |
+
+## La alerta diaria en la entrega y en la aplicación
+
+Cada alerta de `anomalias.csv` lleva tres textos, redactados en `src/vigia/explain.py` sin IA y con las mismas
+cifras que sus columnas:
+
+- **explicacion** (breve, para la lista): qué pasó (canal, día y sentido), cuánto (desviación en %), frente a qué
+  (lo esperado en €) y cuánto supone (impacto en €).
+  *«La sala vendió un 66,9 % menos de lo esperado (1.055 € frente a 3.193 €) el martes 11 jun 2024. Impacto
+  estimado: −2.137 €.»*
+- **recomendacion** (qué revisar, siempre como hipótesis y según el canal):
+  - Domicilio: plataformas de reparto (tienda pausada u horario), radio de reparto y tiempos.
+  - Autoking: carril (interfono, accesos u obras), caja y tiempos de servicio.
+  - Sala: apertura en su horario, aforo disponible y personal.
+  - Si lo que cambia es el ticket medio: precios, promociones y productos más caros.
+  - Se añade si hay alerta en otros canales del local, si la zona también se movió, si coincide con un puente o
+    un fin de semana largo, o si ya venía bajando.
+- **detalle** (ampliada, para la ficha): si cambian los tickets o el ticket medio, de dónde sale lo esperado, qué se
+  ha comprobado del calendario, si otros locales de la comunidad se movieron, cómo les fue a los comparables y si
+  hay alerta en otros canales del mismo local.
+
+Formato: miles con punto, decimales con coma, signo menos «−» y euros sin decimales (`1.234 €`, `−12,5 %`).
+
+## Palabras que no pueden salir en los textos
+
+Lo comprueba `tests/test_explicacion.py`: z-score, z robusto, CUSUM, outlier, baseline, residuo, MAD, Isolation,
+XGBoost, clasificador, modelo, probabilidad, score, mediana, percentil, logaritmo, umbral y desviación típica
+(ni valores vacíos como «nan» o «None»).

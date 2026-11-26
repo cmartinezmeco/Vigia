@@ -2,9 +2,12 @@
 /* ---------------------------------------------------------------- contexto, plan de la IA y textos */
 function contexto(a) {
   const out = [];
-  out.push(['Restaurantes comparables', a.comparables_pct == null ? 'sin dato' : pct(a.comparables_pct) + ', ya descontado']);
+  const reto = 'comunidad_pct' in a;
+  out.push([reto ? 'Toda la cadena en ' + String(a.canal).toLowerCase() : 'Restaurantes comparables', a.comparables_pct == null ? 'sin dato' : pct(a.comparables_pct) + ', ya descontado']);
+  if (reto) out.push(['Restaurantes de su comunidad', a.comunidad_pct == null ? 'sin dato' : pct(a.comunidad_pct) + ', mismo canal']);
   const fest = D.fest.map(f => [f[0] + D.i0, f[1]]).filter(f => f[0] >= a.t0 && f[0] <= a.t1).map(f => f[1]);
   out.push(['Festivos en el periodo', fest.length ? fest.join(', ') + ', ajustado' : 'ninguno']);
+  if (reto && a.calendario) out.push(['Calendario', 'coincide con ' + a.calendario]);
   const camp = D.camp.map(c => [c[0] + D.i0, c[1] + D.i0, c[2]]).filter(c => c[1] >= a.t0 && c[0] <= a.t1).map(c => c[2]);
   out.push(['Campañas activas', camp.length ? camp.join(', ') + ', descontada' : 'ninguna']);
   out.push(['Estacionalidad', 'incluida en lo habitual']);
