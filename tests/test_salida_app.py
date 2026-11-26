@@ -53,3 +53,30 @@ def test_la_serie_marca_la_alerta_y_no_evalua_el_festivo(detectado):
     assert punto["ventas_banda"][0] < punto["ventas_esperadas"] < punto["ventas_banda"][1]
     festivo = datos.serie("R001", "sala", fecha="2024-05-15")["puntos"][-1]   # San Isidro en Madrid
     assert festivo["evaluable"] is False and festivo["motivo_exclusion"]
+
+
+def test_los_cambios_y_zonas_llegan_a_la_api(detectado):
+    """vigia detectar deja también los cambios y zonas (tipos_alerta.csv sin los días atípicos) para el asistente."""
+    salida, _ = detectado
+    assert (salida / "rbe" / "cambios.parquet").is_file()
+    tipos = pd.read_csv(salida / "tipos_alerta.csv")
+    datos = api.DatosAPI(salida / "rbe")
+    assert len(datos.cambios) == int((tipos.tipo_alerta != "dia_atipico").sum())
+
+
+def test_cambios_para_el_asistente_sin_huecos():
+    from vigia import salida_app
+
+    tipos = pd.DataFrame([
+        {"tipo_alerta": "dia_atipico", "ambito": "local", "restaurante_id": "R001", "canal": "sala", "comunidad": "cataluna",
+         "provincia": "barcelona", "direccion": "caida", "fecha_inicio": "2024-06-11", "fecha_aviso": "2024-06-11",
+         "fecha_fin": "2024-06-11", "dias": 1, "estado": "cerrada", "desviacion_pct": -65.0, "impacto_eur": -900.0,
+         "locales": 1, "en_zona": False},
+        {"tipo_alerta": "movimiento_zona", "ambito": "comunidad", "restaurante_id": float("nan"), "canal": float("nan"),
+         "comunidad": "comunidad-valenciana", "provincia": float("nan"), "direccion": "subida", "fecha_inicio": "2024-07-01",
+         "fecha_aviso": "2024-07-21", "fecha_fin": "2024-07-28", "dias": 28, "estado": "cerrada", "desviacion_pct": 6.43,
+         "impacto_eur": 55532.811, "locales": 10, "en_zona": False}])
+    c = salida_app.cambios(tipos)
+    assert len(c) == 1 and c.lugar.iloc[0] == "Comunitat Valenciana"
+    fila = c.iloc[0].to_dict()
+    assert fila["restaurante_id"] is None and fila["impacto_eur"] == 55532.81 and fila["dias"] == 28

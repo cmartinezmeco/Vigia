@@ -181,8 +181,45 @@ def tablas(res, a: pd.DataFrame, cfg=None) -> dict[str, pd.DataFrame]:
             "dias": _dias(res.D), "avisos_red": _avisos(res)}
 
 
-def guardar(res, a: pd.DataFrame, salida: Path, cfg=None) -> dict[str, pd.DataFrame]:
-    """Escribe las tablas en `salida` (outputs/rbe), donde las lee `vigia servir`."""
+COLUMNAS_CAMBIO = ["tipo_alerta", "ambito", "lugar", "restaurante_id", "canal", "comunidad", "provincia", "direccion",
+                   "fecha_inicio", "fecha_aviso", "fecha_fin", "dias", "estado", "desviacion_pct", "impacto_eur", "locales",
+                   "en_zona"]
+
+
+def cambios(tipos: pd.DataFrame | None) -> pd.DataFrame:
+    """Los cambios de nivel, de tendencia y los movimientos de zona de tipos_alerta.csv, para el asistente.
+
+    Los días atípicos no van: son las alertas. `lugar` es el nombre para leer: la comunidad en una zona y la provincia
+    en un local."""
+    from .reto_web import _nombre_prov
+
+    if tipos is None or tipos.empty:
+        return pd.DataFrame(columns=COLUMNAS_CAMBIO)
+    c = tipos[tipos.tipo_alerta != "dia_atipico"].copy()
+    c["lugar"] = [_nombre_prov(com if amb != "local" else pro)
+                  for amb, com, pro in zip(c.ambito, c.comunidad, c.provincia)]
+    c = c.reindex(columns=COLUMNAS_CAMBIO).astype(object)
+    c = c.where(c.notna(), None)
+    for k in ("dias", "locales"):
+        c[k] = c[k].astype(int)
+    for k in ("desviacion_pct", "impacto_eur"):
+        c[k] = [None if v is None else round(float(v), 2) for v in c[k]]
+    c["en_zona"] = c.en_zona.astype(bool)
+    return c.reset_index(drop=True)
+
+
+def guardar(res, a: pd.DataFrame, salida: Path, cfg=None, tipos: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
+    """Escribe las tablas en `salida` (outputs/rbe), donde las lee `vigia servir`. Con `tipos` (tipos_alerta.csv),
+    también los cambios y zonas para el asistente (cambios.parquet)."""
+    salida = Path(salida)
     t = tablas(res, a, cfg)
-    simulacion.guardar(t, Path(salida), {"version": 2, "motor": "vigia detectar", "alertas": len(t["alertas"])})
+    simulacion.guardar(t, salida, {"version": 2, "motor": "vigia detectar", "alertas": len(t["alertas"])})
+    ruta = salida / "cambios.parquet"
+    if tipos is None:
+        ruta.unlink(missing_ok=True)                       # nada viejo que no corresponda a esta detección
+    else:
+        t["cambios"] = cambios(tipos)
+        temporal = salida / "cambios.parquet.tmp"
+        t["cambios"].to_parquet(temporal, index=False, engine="pyarrow")
+        temporal.replace(ruta)
     return t
