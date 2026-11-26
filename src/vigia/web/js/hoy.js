@@ -1,6 +1,7 @@
 /* Vista «Hoy»: el centro de mando del día simulado. En 10 segundos, qué mirar hoy.
    Con `vigia servir` todo sale de la API para el día elegido (/api/dia y /api/red): al cambiar la fecha cambia la vista
-   entera y nada es posterior a ese día. Abierta como fichero, muestra el último día con los datos incrustados. */
+   entera. Las alertas son las de la entrega (`vigia detectar`): análisis retrospectivo. Abierta como fichero, muestra
+   el último día con los datos incrustados. */
 /* ---------- piezas circulares */
 /* Con `marca` (0 a 1) el arco es una escala completa (de ext[0] a ext[1]) y un punto marca el valor: lo usa La red */
 function gauge(o) {
@@ -59,7 +60,7 @@ async function cargarDia(f) {
   if (!DIA.cache.has(k)) DIA.cache.set(k, Promise.all([leerJSON('/api/dia?fecha=' + k), leerJSON('/api/red?fecha=' + k)])
     .then(([d, red]) => ({ fecha: d.dia_simulado, filas: d.alertas.map(filaAPI), avisos: d.avisos_red, grupos: d.grupos || [], resumen: d.resumen, red })));
   try { const x = await DIA.cache.get(k); DIA.fecha = x.fecha; return x; }
-  catch (e) { DIA.cache.delete(k); aviso('No se pudo leer ese día de la simulación.', null, 'cerrar'); throw e; }
+  catch (e) { DIA.cache.delete(k); aviso('No se pudo leer ese día.', null, 'cerrar'); throw e; }
 }
 
 const abrirFila = (f, origen) => f.ep ? abrirAlerta(f.id, origen) : abrirAlertaAPI(f.api, origen);
@@ -70,7 +71,7 @@ const LIM_LISTA = 10;
 function vInicio(m) {
   const yaMontada = !!$('#hoy-c', m);
   m.innerHTML = `<header class="saludo-e" id="hoy-c"><div class="dia-cab">
-      <span class="eti"><span class="sello">${ic('reloj', 12)} Simulación</span><span data-hoy-orig></span></span>
+      <span class="eti"><span class="sello">${ic('reloj', 12)} Retrospectivo</span><span data-hoy-orig></span></span>
       <div class="dia-nav"><button type="button" class="ib" data-dia="-1" aria-label="Día anterior">${ic('izq', 18, 2.4)}</button>
         <span class="dia-f"><button type="button" class="fecha-dia" id="hoy-f" aria-haspopup="dialog" aria-expanded="false" title="Elegir otro día"></button><div class="cal" id="hoy-cal" role="dialog" aria-label="Elegir el día simulado" hidden></div></span>
         <button type="button" class="ib" data-dia="1" aria-label="Día siguiente">${ic('dcha', 18, 2.4)}</button></div>
@@ -119,7 +120,7 @@ function pintarDia(x, anim) {
   /* cabecera */
   $('#hoy-f', m).textContent = `${cap(DSEM[d.getUTCDay()])} ${fecha(i, true)} ${FECHAS_I18N[IDI].de}${d.getUTCFullYear()}`;
   $('[data-hoy-orig]', m).textContent = DIA.api ? ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`
-    : DIA.sinHistorico ? ' · último día calculado · para cambiar de día, ejecuta vigia hoy y reinicia vigia servir'
+    : DIA.sinHistorico ? ' · último día calculado · para cambiar de día, ejecuta vigia detectar y reinicia vigia servir'
       : ' · último día con datos · para moverte de día, abre Vigía con vigia servir';
   $('[data-hoy-titulo]', m).textContent = n ? `${r.alertas_altas ? `${r.alertas_altas} de prioridad alta y ` : ''}${n} ${n === 1 ? 'alerta' : 'alertas'} que mirar.` : 'Ningún restaurante se sale de lo habitual.';
   $$('[data-dia]', m).forEach(b => { b.hidden = !DIA.api; b.disabled = !DIA.api || (+b.dataset.dia < 0 ? x.fecha <= DIA.min : x.fecha >= DIA.max); });

@@ -5,8 +5,8 @@ DATOS ?= data/rbe
 
 .PHONY: todo instalar comprobar detectar validar hoy evaluar banco test servir
 
-## todo: instala, comprueba los datos, detecta, valida anomalias.csv, prepara la web y pasa las pruebas
-todo: instalar comprobar detectar validar hoy test
+## todo: instala, comprueba los datos, detecta (también lo que lee la web), valida anomalias.csv y pasa las pruebas
+todo: instalar comprobar detectar validar test
 	@echo "Listo: outputs/anomalias.csv validado y outputs/vigia_app.html para abrir. Para la web con IA: make servir"
 
 ## instalar: dependencias con las versiones probadas y el paquete vigia en modo editable
@@ -18,7 +18,7 @@ instalar:
 comprobar:
 	$(PY) scripts/reproducir.py --solo-comprobar --datos $(DATOS)
 
-## detectar: anomalías del reto con XGBoost -> outputs/anomalias.csv y outputs/vigia_app.html (3-4 min)
+## detectar: anomalías del reto con XGBoost -> outputs/anomalias.csv, outputs/vigia_app.html y outputs/rbe/ (3-4 min)
 detectar:
 	vigia detectar --datos $(DATOS)
 
@@ -26,7 +26,7 @@ detectar:
 validar:
 	$(PY) $(DATOS)/validar_entrega.py outputs/anomalias.csv
 
-## hoy: histórico de la simulación día a día para la web y la API -> outputs/rbe/ (menos de 1 min)
+## hoy: simulación del cierre día a día, solo para backtesting -> outputs/simulacion/ (menos de 1 min)
 hoy:
 	vigia hoy
 
