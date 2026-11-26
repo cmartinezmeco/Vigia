@@ -485,6 +485,13 @@
    "restaurantes": [
     "R904"
    ],
+   "por_local": [
+    {
+     "restaurante_id": "R904",
+     "eur": -4120.5,
+     "dias": 2
+    }
+   ],
    "alertas": [
     "R904-domicilio-20260930"
    ],

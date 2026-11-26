@@ -138,6 +138,12 @@ AVISO_RED = {
     "texto": T(),
 }
 
+GRUPO_LOCAL = {
+    "restaurante_id": T(patron=PATRON_RESTAURANTE),
+    "eur": N("Suma de sus alertas en el patrón"),
+    "dias": Z("Días con alerta en el patrón", minimo=1),
+}
+
 GRUPO = {
     "grupo_id": T("día-canal-tipo-motivo-ámbito; estable para el mismo día"),
     "canal": T(valores=CANALES),
@@ -159,6 +165,7 @@ GRUPO = {
     "puntos": N("Orden conjunto: tamaño (euros) y extensión (locales)", minimo=0, maximo=100),
     "cuadrante": T(valores=("grande_muchos", "pequeno_muchos", "grande_uno", "pequeno_uno")),
     "restaurantes": L(elementos="texto"),
+    "por_local": L("Lo de cada local en el patrón; suma eur_conjunto", forma=GRUPO_LOCAL),
     "alertas": L("alerta_id de las alertas que suma", elementos="texto"),
     "texto": T("Patrón parecido, posible origen común; nunca afirma la causa"),
     "recomendacion": T("Qué conviene revisar; siempre como hipótesis"),

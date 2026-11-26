@@ -142,7 +142,7 @@ las alertas del último día y su contexto para abrirlo sin servidor. Si faltan 
 
 - **resumen**: `alertas`, `alertas_altas`, `eur_por_debajo`, `eur_por_encima`, `restaurantes_revisados`, `restaurantes_con_alerta`
 - **avisos_red**: `ambito`, `canal`, `tipo`, `restaurantes`, `texto`
-- **grupos**: `grupo_id`, `canal`, `tipo`, `motivo`, `ambito_tipo`, `ambito`, `ambito_texto`, `locales`, `comparables`, `parte_pct`, `esperados_por_azar`, `probabilidad_azar`, `eur_conjunto`, `pct_medio`, `dias`, `locales_hoy`, `crece`, `puntos`, `cuadrante`, `restaurantes`, `alertas`, `texto`, `recomendacion`
+- **grupos**: `grupo_id`, `canal`, `tipo`, `motivo`, `ambito_tipo`, `ambito`, `ambito_texto`, `locales`, `comparables`, `parte_pct`, `esperados_por_azar`, `probabilidad_azar`, `eur_conjunto`, `pct_medio`, `dias`, `locales_hoy`, `crece`, `puntos`, `cuadrante`, `restaurantes`, `por_local` (`restaurante_id`, `eur`, `dias`), `alertas`, `texto`, `recomendacion`
 - **restaurante**: `restaurante_id`, `marca`, `comunidad`, `provincia`, `tipologia`, `tamano`, `ubicacion`, `canales`
 - **puntos**: `fecha`, `ventas`, `ventas_esperadas`, `ventas_banda`, `tickets`, `tickets_esperados`, `tickets_banda`, `evaluable`, `motivo_exclusion`, `alerta_id`
 - **puntos de red**: `fecha`, `ventas`, `ventas_esperadas`, `desviacion_pct`, `restaurantes`, `alertas`, `caidas`, `subidas`

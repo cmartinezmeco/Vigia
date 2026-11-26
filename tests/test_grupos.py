@@ -71,6 +71,8 @@ def test_ninguna_alerta_cuenta_dos_veces():
     g = gs[0]
     assert g["dias"] == 2 and g["locales"] == 6 and g["locales_hoy"] == 6
     assert g["eur_conjunto"] == al.impacto_eur.sum()
+    assert round(sum(x["eur"] for x in g["por_local"]), 2) == g["eur_conjunto"]
+    assert all(x["dias"] == 2 for x in g["por_local"])
 
 
 def test_solo_datos_hasta_el_dia_simulado():

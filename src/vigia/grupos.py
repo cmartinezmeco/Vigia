@@ -153,6 +153,8 @@ def agrupar(alertas: pd.DataFrame, restaurantes: pd.DataFrame, activos: pd.DataF
              "dias": int((date.fromisoformat(dia) - date.fromisoformat(sub.fecha.min())).days + 1),
              "locales_hoy": int(hoy), "crece": bool(len(antes) and hoy > antes.max()),
              "restaurantes": sorted(sub.restaurante_id.unique().tolist()),
+             "por_local": [{"restaurante_id": rid, "eur": round(float(s.impacto_eur.sum()), 2), "dias": int(s.fecha.nunique())}
+                           for rid, s in sorted(sub.groupby("restaurante_id"), key=lambda x: -abs(x[1].impacto_eur.sum()))],
              "alertas": sorted(sub.alerta_id.tolist())}
         g["puntos"] = puntos(eur, locales, p)
         g["cuadrante"] = cuadrante(eur / locales, locales, p)

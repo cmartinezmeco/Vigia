@@ -367,6 +367,8 @@ def test_patrones_en_varios_locales_en_hoy(navegador, url, ancho, alto):
     assert tarjeta.count() == 1
     texto = tarjeta.inner_text().casefold()
     assert "9" in texto and "locales" in texto and "4.121" in texto and "galicia" in texto
+    # el ranking de impacto de la derecha incluye el patrón
+    assert pg.locator(".gr-rank .gr-rk.es-g").count() == 1
     # encima de «Qué mirar hoy»
     assert pg.evaluate("document.querySelector('.v-grupos').compareDocumentPosition(document.querySelector('.v-lista')) & Node.DOCUMENT_POSITION_FOLLOWING")
     assert pg.locator(".gr-det").is_hidden()

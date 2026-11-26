@@ -1,7 +1,9 @@
 /* ---------- Hoy: patrones en varios locales. Tarjetas cortas con la franja de tres colores de las cartas, chip de
    consola y cifras de cartel: en cuántos locales y cuánto dinero. */
 .v-grupos{display:flex;flex-direction:column;gap:14px}
-.gr-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;align-items:start}
+.gr-cuerpo{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+.gr-lista{display:flex;flex-direction:column;gap:14px;min-width:0}
+.gr-t.resalta{box-shadow:0 0 0 3px rgb(var(--ac-rgb) / .45)}
 .gr-t{position:relative;border:1.5px solid var(--cr-b);border-radius:22px;padding:16px 18px 16px 32px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:var(--cr)}
 .gr-t::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;border-radius:20px 0 0 20px;background:linear-gradient(180deg,var(--banda1) 0 33.3%,var(--banda2) 33.3% 66.6%,var(--banda3) 66.6% 100%)}
 .gr-q{background:transparent!important;border:1.5px solid var(--baja);color:var(--baja)!important;padding:2px 7px}
@@ -14,11 +16,36 @@
 .gr-linea{margin:0;font-size:13.5px;color:var(--tx2)}
 .gr-det[hidden]{display:none}
 .gr-det{width:100%;display:flex;flex-direction:column;gap:10px}
-.gr-locs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px}
+.gr-locs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:6px}
 .gr-loc{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:inherit;font-size:13px;color:var(--tx);background:var(--sup);border:1.5px solid var(--cr-b);border-radius:10px;padding:6px 10px}
 button.gr-loc{cursor:pointer}
 @media (hover:hover) and (pointer:fine){button.gr-loc:hover{border-color:var(--ac)}}
 button.gr-loc:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.gr-loc-d{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
 .gr-loc .num{white-space:nowrap;font-size:14px}
+.gr-loc small{font:500 10.5px var(--f-crt,monospace);color:var(--tx3)}
 .gr-antes{font:500 11px var(--f-crt,monospace);color:var(--tx3)}
 .gr-tx{margin:0;font-size:13px;line-height:1.45;color:var(--tx2)}
+/* ranking de impacto: pantalla de fósforo con barras */
+.gr-rank{position:sticky;top:12px;min-width:0}
+.gr-pant{padding:14px 16px!important}
+.gr-pant>*{position:relative;z-index:1}
+.gr-rk-tit{margin:0 0 10px;font:600 11px var(--f-crt,monospace);text-transform:uppercase;letter-spacing:.08em;color:var(--tx)}
+.gr-rank ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.gr-rk{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;border:1px solid transparent;font-family:var(--f-crt,monospace)}
+.gr-rk:hover,.gr-rk:focus-visible{background:rgba(255,179,71,.10);border-color:var(--ln2)}
+.gr-rk.es-g{background:rgba(255,179,71,.07);border-color:var(--ln2)}
+.gr-rk-n{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0;font-size:11.5px;color:var(--tx)}
+.gr-rk-n b{color:var(--linea);font-size:12px}
+.gr-rk-n small{flex-basis:100%;padding-left:16px;font-size:10px;color:var(--tx3)}
+.gr-rk.es-g .gr-rk-n{font-weight:700}
+.gr-rk-b{height:12px;border-radius:3px;background:rgba(255,217,154,.06);overflow:hidden}
+.gr-rk-b i{display:block;height:100%;border-radius:3px;background:var(--baja);opacity:.55}
+.gr-rk-b i.sube{background:var(--sube)}
+.gr-rk.es-g .gr-rk-b i{opacity:1}
+.gr-rk-e{font-size:16px;min-width:58px;text-align:right}
+.gr-rk-ley{margin:10px 0 0;font:500 10px var(--f-crt,monospace);color:var(--tx3)}
+.gr-rk-ley span{color:rgba(255,217,154,.45);margin-left:8px}
+.gr-rk-ley span.es-g{color:var(--tx);margin-left:0}
+@media (max-width:900px){.gr-cuerpo{grid-template-columns:1fr}.gr-rank{position:static}}
+@media (max-width:560px){.gr-rk{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n e" "b b";row-gap:6px}.gr-rk-n{grid-area:n}.gr-rk-e{grid-area:e}.gr-rk-b{grid-area:b}}
