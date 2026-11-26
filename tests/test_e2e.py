@@ -105,7 +105,7 @@ def test_mapa_hoy_sin_historico_conserva_la_red_cargada(navegador, resultado, es
         assert pg.evaluate("DIA.fecha === D.hasta") is True
         assert pg.evaluate("D.rest.every(r => LOC.has(r.id))") is True
         assert peticiones_dia == []
-        assert "vigia hoy" in pg.locator("[data-hoy-orig]").text_content()
+        assert "vigia detectar" in pg.locator("[data-hoy-orig]").text_content()
         assert pg.locator("#mapa-i .m-disco").count() > 0
         # Incluso sin datos comparables, los contornos y el acceso a los locales se conservan.
         pg.evaluate("LOC = new Map(); MAPA.pintar(false)")

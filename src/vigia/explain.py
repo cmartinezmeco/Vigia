@@ -324,7 +324,9 @@ def explicar(a, idioma: str = "es") -> str:
     if t == "puntual":
         cuando = (L["un_dia"].format(dia=_dia_semana(a, idioma), f=f0) if a["dias"] == 1
                   else L["rango"].format(f0=f0, f1=fecha(a["fecha_fin"], idioma), d=a["dias"]))
-        txt = L["e_dia"].format(suj=suj, real=eur(a["real_eur"], idioma), cuando=cuando, p=pct(a["desviacion_pct"], False, idioma),
+        # La frase habla de lo vendido: su porcentaje es el de ventas, aunque la alerta la mande la de tickets
+        p_ventas = (a["real_eur"] / a["esperado_eur"] - 1) * 100 if a["esperado_eur"] else a["desviacion_pct"]
+        txt = L["e_dia"].format(suj=suj, real=eur(a["real_eur"], idioma), cuando=cuando, p=pct(p_ventas, False, idioma),
                                 mas=mas, esp=eur(a["esperado_eur"], idioma), imp=eur(a["impacto_eur"], idioma))
         if afectados:
             txt += L["varios"].format(c=afectados)

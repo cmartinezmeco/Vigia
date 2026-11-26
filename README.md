@@ -66,12 +66,12 @@ make todo                            # Linux, macOS o Git Bash con make
 python scripts/reproducir.py         # lo mismo sin make (Windows), después del paso 1
 ```
 
-Comprueba los datos, detecta, valida `anomalias.csv` con el validador oficial, prepara el histórico de la web y pasa
-las pruebas. Al terminar:
+Comprueba los datos, detecta (y deja lo que lee la web), valida `anomalias.csv` con el validador oficial y pasa las
+pruebas. Al terminar:
 
 - `outputs/anomalias.csv`: la entrega (termina en «ENTREGA VÁLIDA»).
 - `outputs/vigia_app.html`: la aplicación en un solo fichero; se abre con doble clic, sin servidor ni internet.
-- `outputs/rbe/`: el histórico día a día que usa `vigia servir`.
+- `outputs/rbe/`: lo que lee `vigia servir`: las mismas alertas de la entrega, con sus series y su prioridad.
 
 **4. La aplicación:** `vigia servir` y abre http://localhost:8000. Con la IA configurada (ver más abajo), el chat
 redacta con IA; sin ella, responde con plantillas.
@@ -80,9 +80,9 @@ redacta con IA; sin ella, responde con plantillas.
 
 | Orden | Para qué | Tiempo medido |
 |---|---|---|
-| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv`, los tipos de alerta (`outputs/tipos_alerta.csv`) y la aplicación | 4-5 min |
+| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv`, los tipos de alerta (`outputs/tipos_alerta.csv`), la aplicación y lo que lee `vigia servir` | 4-5 min |
 | `python data/rbe/validar_entrega.py outputs/anomalias.csv` | Valida la entrega con el validador oficial | menos de 1 s |
-| `vigia hoy` | Simula el cierre de cada día y guarda el histórico para la web y la API (`--recalcular` lo rehace) | 33 s |
+| `vigia hoy` | Simula el cierre de cada día solo con su pasado, para backtesting → `outputs/simulacion/`; no alimenta la app | 33 s |
 | `vigia servir` | La aplicación en http://localhost:8000, con el chat y la API | al momento |
 | `vigia evaluar` | Validación temporal: entrena hasta el 30/09/2025 y mide el último año → `outputs/evaluacion.json` | 1 min 43 s |
 | `vigia banco` | Banco de pruebas con anomalías inyectadas y las métricas del reto → `outputs/rbe/banco.json` | — |
@@ -150,7 +150,8 @@ Las vistas:
 
 - **Hoy**: el centro de mando del día simulado. Fecha con día anterior y siguiente, el mapa (color de los últimos
   7 días y locales con alerta ese día), las cifras del día, el briefing en baraja, «Qué mirar hoy» de más a menos
-  prioridad, los días compartidos aparte, la red día a día y la bandeja de tareas. Nada posterior al día elegido.
+  prioridad, los días compartidos aparte, la red día a día y la bandeja de tareas. Las alertas son las de la entrega:
+  es un análisis retrospectivo, así que la variabilidad de cada serie se mide con todo el periodo.
 - **Alertas**: en tarjetas o como histórico paginado con filtros por fechas, comunidad, provincia, canal y
   restaurante, orden por prioridad, impacto, score o fecha, y descarga en CSV.
 - **Detalle de una alerta**: ventas y tickets frente a lo habitual con su margen normal, los días que no se evalúan
@@ -286,7 +287,8 @@ src/vigia/
   clasificador.py          XGBoost que aprende la definición (validación cruzada por bloques)
   prioritize.py            prioridad diaria y de episodios
   explain.py               explicación, recomendación y detalle, en 4 idiomas
-  simulacion.py            cierre día a día y el histórico local para la API (`vigia hoy`)
+  salida_app.py            lo que lee la API, sacado de la misma detección que la entrega
+  simulacion.py            cierre día a día solo con el pasado, para backtesting (`vigia hoy`)
   api.py, contrato.py      la API del día simulado y su contrato de datos
   herramientas.py, chat.py herramientas de datos del chat y el chat con memoria y control de cifras
   genai.py                 proveedores de IA y control de cifras

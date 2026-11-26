@@ -695,6 +695,8 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
     front = reto_web.datos_front(res, ep, importancia, mapa)
     front.update(grupos_ultimo_dia(res, a, cfg))
     reto_web.guardar(out, ep, front)
+    from . import salida_app
+    salida_app.guardar(res, a, out / "rbe")              # lo que lee la API de `vigia servir`: las mismas alertas
     # Tipos para negocio: días atípicos (estos episodios), cambios de nivel y de tendencia y movimientos de zona
     from . import tipos
     cfg_t = D.cfg if D.cfg is not None else cargar_config(RAIZ / "config" / "rbe.yaml")

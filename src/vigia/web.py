@@ -316,7 +316,7 @@ def crear_servidor(res: Resultado | None, puerto: int = 8000, host: str = "127.0
         fallo_api = exc
     except (OSError, ImportError, ValueError):
         fallo_api = api.ErrorAPI("No se pudo leer el histórico precalculado.", 503,
-                                "Instala las dependencias y ejecuta vigia hoy --recalcular.")
+                                "Instala las dependencias y ejecuta vigia detectar.")
     llm = genai.crear_llm(cfg)
     proveedor, modelo = genai.proveedor_y_modelo(cfg)
     salida = Path(cfg.salida.dir)
@@ -368,7 +368,7 @@ def crear_servidor(res: Resultado | None, puerto: int = 8000, host: str = "127.0
                 self._error(api.ErrorAPI("Petición no válida."))
             except OSError:
                 self._error(api.ErrorAPI("No se pudo acceder a las salidas locales.", 503,
-                                         "Ejecuta vigia hoy --recalcular y reinicia vigia servir."))
+                                         "Ejecuta vigia detectar y reinicia vigia servir."))
 
         def _guardar(self, aid, valor, tipo, score, fichero="feedback.csv") -> None:
             with cerrojo:

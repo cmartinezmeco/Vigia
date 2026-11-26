@@ -126,7 +126,7 @@ def test_api_lee_parquet_cuando_existe_y_rechaza_un_historico_incompleto(tmp_pat
     (tmp_path / "simulacion.json").write_text("{}", encoding="utf-8")
     with pytest.raises(api.ErrorAPI) as exc:
         api.DatosAPI(tmp_path)
-    assert exc.value.estado == 503 and "vigia hoy" in exc.value.que_hacer
+    assert exc.value.estado == 503 and "vigia detectar" in exc.value.que_hacer
     for n, filas in fuente.ejemplos.items():
         parquet.write_table(pa.Table.from_pylist(filas), tmp_path / f"{n}.parquet")
     con_parquet = api.DatosAPI(tmp_path)

@@ -1,12 +1,13 @@
 """Línea de comandos de Vigía.
 
   vigia detectar     detecta las anomalías diarias del reto en los datos reales (data/rbe) y escribe en outputs/
-                     anomalias.csv (la entrega), alertas_web.csv, importancia_variables.csv y la aplicación web
+                     anomalias.csv (la entrega), alertas_web.csv, importancia_variables.csv, la aplicación web
+                     y outputs/rbe/, lo que lee la API de vigia servir
   vigia evaluar      validación temporal: entrena hasta 09/2025 y mide en el último año con anomalías sintéticas
   vigia servir       arranca la aplicación web con lo ya calculado (con copilot de IA si hay clave configurada)
   vigia preguntar    pregunta en lenguaje natural sobre las alertas (copilot)
 
-  vigia hoy          analiza un día como si fuera hoy                   (simulacion.py)
+  vigia hoy          simula el cierre día a día, para backtesting      (simulacion.py)
   vigia entrega      genera anomalias.csv y lo valida                   (entrega.py)
   vigia banco        mide con anomalías inyectadas y métricas del reto  (banco.py)
   vigia calibrar     elige los umbrales con validación temporal        (calibrar.py)
@@ -27,7 +28,7 @@ from .config import RAIZ, cargar_config
 
 # Comandos que viven en su propio módulo: nombre -> (módulo, ayuda, issue)
 DIFERIDOS = {
-    "hoy": ("simulacion", "Analiza un día como si fuera hoy", 39),
+    "hoy": ("simulacion", "Simula el cierre día a día (backtesting)", 39),
     "entrega": ("entrega", "Genera anomalias.csv y lo valida", 34),
     "banco": ("banco", "Mide con anomalías inyectadas y las métricas del reto", 32),
     "calibrar": ("calibrar", "Elige los umbrales con validación temporal", 33),
