@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: la pestaña Histórico de Alertas enseña todas las alertas hasta el día simulado en una tabla paginada, con filtros, «solo las más importantes» y descarga en CSV; con `vigia servir` usa `/api/historico` (#45).
 - 2026-11-26: la web servida carga datos por HTTP; la API consulta el histórico local de la simulación o los ejemplos del contrato (#40).
 - 2026-11-26: la simulación diaria usa el histórico disponible al cierre y deja las tablas Parquet locales para la API (#39).
 - 2026-11-26: para RBE, la prioridad del día combina impacto en euros, severidad y urgencia; la web muestra el desglose y conserva el orden del CSV de entrega (#37).
