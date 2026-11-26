@@ -24,7 +24,9 @@ function planBase(a) {
   const sube = a.impacto_eur > 0;
   const pasos = [
     { k: 'asignar', t: `Asignar a la responsable de la zona ${a.zona}`, d: 'Recibe el resumen con las cifras y el gráfico.' },
-    { k: 'revisar', t: a.recomendacion.replace(/\.$/, ''), d: 'Tarea para esta semana, con el gerente del local.' },
+    /* lo que hay que revisar ya va en «Qué conviene revisar», encima del plan: el paso no lo repite */
+    a.recomendacion ? { k: 'revisar', t: 'Revisarlo con el gerente del local', d: 'Lo de «Qué conviene revisar», esta semana.' }
+      : { k: 'revisar', t: 'Revisarlo con el gerente del local', d: 'Tarea para esta semana.' },
     { k: 'seguir', t: 'Volver a mirarlo en 7 días', d: a.estado !== 'abierta' ? 'Comprobar que se mantiene en su nivel.' : sube ? 'Si se mantiene, ver qué lo explica y si se puede llevar a locales parecidos.' : 'Si no recupera al menos la mitad, sube a la dirección de zona.' },
   ];
   return pasos;
