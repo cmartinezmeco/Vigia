@@ -178,7 +178,7 @@ comunidad entera desviada 3 semanas seguidas). `anomalias.csv` sale idéntico by
 Con cambios inyectados en series reales [Z]: se detecta el 59,2 % de los escalones (aviso a los 15 días, mediana) y
 el 37,5 % de las rampas (38 días), y 5 de 6 movimientos de zona (20 días). En los datos sin tocar da 0,68 cambios por
 serie y año. En los datos del reto [Y]: 1.109 cambios de nivel, 431 de tendencia y 23 movimientos de zona; el último
-día siguen abiertos 17, 17 y 1.
+día siguen abiertos 15, 15 y 1.
 
 ---
 

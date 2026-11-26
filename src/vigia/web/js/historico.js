@@ -36,8 +36,12 @@ function pintarMosaico(animar) {
     }).join('');
   };
   host.classList.toggle('quieto', !animar);
-  host.innerHTML = L.length ? (ab.length ? `<h2 class="grupo-e">Abiertas · ${ab.length}</h2>${tarjetas(ab, 0)}` : '') + (ce.length ? `<h2 class="grupo-e">Cerradas · ${ce.length}</h2>${tarjetas(ce, ab.length)}` : '')
-    : '<div class="ventana vacio"><b>Ninguna alerta con esos filtros.</b><br>Prueba a quitar alguno o escribe otra cosa.</div>';
+  /* los cambios sostenidos y las zonas abiertos, los mismos que cuenta Hoy; con filtros, solo los días atípicos */
+  const cam = act.length ? [] : tiposActivos();
+  host.innerHTML = (cam.length ? `<h2 class="grupo-e">Cambios y zonas abiertos · ${cam.length}</h2><div class="ah-g al-cambios">${cam.map(cartaTipo).join('')}</div>` : '')
+    + (L.length ? (ab.length ? `<h2 class="grupo-e">Días atípicos abiertos · ${ab.length}</h2>${tarjetas(ab, 0)}` : '') + (ce.length ? `<h2 class="grupo-e">Días atípicos cerrados · ${ce.length}</h2>${tarjetas(ce, ab.length)}` : '')
+    : '<div class="ventana vacio"><b>Ninguna alerta con esos filtros.</b><br>Prueba a quitar alguno o escribe otra cosa.</div>');
+  $$('[data-tipo-id]', host).forEach(b => b.onclick = () => abrirTipo(b.dataset.tipoId));
   $$('.tarj', host).forEach(b => {
     b.onclick = () => abrirAlerta(b.dataset.id, b);
     b.onpointermove = ev => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ev.clientX - r.left + 'px'); b.style.setProperty('--my', ev.clientY - r.top + 'px'); };

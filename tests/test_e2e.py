@@ -484,3 +484,42 @@ def test_historico_con_api(navegador, resultado, tmp_path):
         assert not errores[antes:], errores
     finally:
         srv.shutdown()
+
+
+def test_hoy_es_el_estado_actual_con_los_cambios_abiertos(navegador, resultado, tmp_path):
+    """Hoy no navega por días y enseña los cambios y zonas abiertos (D.tipos), con su ficha. Datos inventados."""
+    datos = web.datos_front(resultado)
+    rid, hoy = datos["rest"][0]["id"], datos["hoy"]
+    n = 60
+    serie = {"i0": hoy - n + 1, "r": [1000 if i < 30 else 700 for i in range(n)], "e": [1000] * n}
+    base = {"ambito": "local", "rid": rid, "canal": "sala", "com": "norte", "prov": "norte", "sube": False,
+            "t0": hoy - 29, "td": hoy - 20, "t1": hoy, "dias": 30, "abierta": True, "pct": -30.0, "eur": -9000,
+            "locales": 1, "en_zona": False, "revisar": "Qué cambió ese día.", **serie}
+    datos["tipos"] = [
+        {**base, "id": "C0001", "tipo": "cambio_nivel", "titulo": "Sala de prueba: vende un 30 % menos", "texto": "Texto."},
+        {**base, "id": "C0002", "tipo": "cambio_tendencia", "en_zona": True, "titulo": "Dentro de su zona", "texto": "T."},
+        {"id": "C0003", "tipo": "movimiento_zona", "ambito": "comunidad", "rid": None, "canal": None, "com": "norte",
+         "prov": None, "sube": False, "t0": hoy - 20, "td": hoy - 6, "t1": hoy, "dias": 21, "abierta": True,
+         "pct": -6.0, "eur": -20000, "locales": 6, "en_zona": False, "revisar": "Algo común.",
+         "semA": [hoy - 7 * k for k in range(8, 0, -1)], "sem": [1, 0, -1, 2, 0, -6, -7, -6],
+         "titulo": "Norte: toda la comunidad vende un 6 % menos", "texto": "Texto de zona."},
+    ]
+    ruta = tmp_path / "app.html"
+    ruta.write_text(montaje.construir_html(montaje.datos_autonomos(datos)), encoding="utf-8")
+    pg, errores = _pagina(navegador, ruta.as_uri())
+    pg.wait_for_selector("#hoy-ahora .ah-c")
+    assert pg.locator("[data-dia]").count() == 0                 # sin flechas de día
+    assert "Datos hasta" in pg.locator("#hoy-f").inner_text()
+    # el cambio dentro de su zona no se cuenta aparte
+    assert pg.locator("#hoy-ahora .ah-c").count() == 2
+    assert "Todo 2" in pg.locator(".ah-seg").inner_text()
+    pg.locator(".ah-seg [data-ah=movimiento_zona]").click()
+    assert pg.locator("#hoy-ahora .ah-c").count() == 1
+    pg.locator("#hoy-ahora .ah-c").first.click()
+    pg.wait_for_selector("#ficha-tipo[open]")
+    assert "Algo común." in pg.locator("#ficha-tipo").inner_text()
+    pg.keyboard.press("Escape")
+    _ir(pg, "alertas")
+    assert pg.locator("#mos .ah-c").count() == 2
+    assert errores == []
+    pg.context.close()

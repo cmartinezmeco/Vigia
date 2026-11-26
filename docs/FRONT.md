@@ -42,15 +42,24 @@ temporal en tres bandas.
 
 ## Vistas
 
-- **Hoy.** Saludo con lo que hay que mirar, el mapa de la red (las regiones con alertas abiertas laten; al pulsar
-  una se acerca a sus locales), las cifras del día en arcos, el briefing en baraja (una carta por alerta abierta,
+- **Hoy.** El estado de la red **ahora**: siempre el último día con datos, sin navegar por días; el histórico se
+  consulta en Alertas → Histórico. Arriba, cuántas cosas hay que mirar (cambios abiertos más días atípicos del
+  último día), el mapa de la red (las regiones con alertas abiertas laten; al pulsar una se acerca a sus locales) y
+  las cifras por tipo en arcos: zonas que se mueven, tendencias y cambios de nivel abiertos, días atípicos de hoy y
+  restaurantes revisados. Debajo, **«Lo que se está moviendo ahora»** (`ahora.js`): los cambios de nivel, de
+  tendencia y los movimientos de zona abiertos (`tipos.py`, [`TIPOS_ALERTA.md`](TIPOS_ALERTA.md)), filtrables por
+  tipo. Cada tarjeta lleva desde cuándo, cuántos días, los euros acumulados y su gráfico con el tramo del cambio
+  (local: ventas en media de 7 días frente a lo habitual; zona: la comunidad semana a semana). Al pulsarla se abre
+  su ficha con qué pasa, qué conviene revisar y qué significa el tipo. Los cambios de un local dentro de un
+  movimiento de su comunidad no se cuentan aparte. Después, el briefing en baraja (una carta por día atípico,
   con su gráfico y el plan de la IA para aceptarlo), la red semana a semana, el simulador «¿y si no hacemos
   nada?», la bandeja de tareas y el pulso por comunidad.
-  Encima de «Qué mirar hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
+  Encima de «Días atípicos de hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
   patrón con en cuántos locales y cuánto dinero en conjunto, el % medio y los días. Al desplegarla, sus locales con lo
   de cada uno en el patrón (cada uno abre su detalle) y qué conviene revisar, como hipótesis. A la derecha, en una
   pantalla de fósforo, «Lo que más dinero mueve hoy»: patrones y alertas sueltas en barras del mismo eje.
-- **Alertas.** Todas las alertas en tarjetas con su anillo de prioridad, abiertas primero. Filtros por estado,
+- **Alertas.** Arriba, sin filtros, los cambios y zonas abiertos (las mismas tarjetas y el mismo recuento que en
+  Hoy). Después, los días atípicos en tarjetas con su anillo de prioridad, abiertos primero. Filtros por estado,
   comunidad, provincia, canal, prioridad, caída o subida, tamaño, tipo de local y ubicación, o escribiendo al asistente
   como se habla («Madrid que caen»). Las opciones salen de los datos. La pestaña **Histórico** muestra las alertas en
   una tabla paginada con las columnas de la entrega (restaurante, fecha, canal, tipo, score, impacto, explicación y
@@ -106,6 +115,7 @@ src/vigia/geo.py                 coordenadas aproximadas de provincias; si el ma
 | Filtros y barra de búsqueda | `filtros.js` | `filtros.css` |
 | Mapa | `mapa.js` | `mapa.css` |
 | Hoy | `hoy.js` | `hoy.css` |
+| Lo que se está moviendo ahora (Hoy y Alertas) y la ficha de un cambio | `ahora.js` | `ahora.css` |
 | Patrones en varios locales (en Hoy) | `grupos.js` | `grupos.css` |
 | Alertas | `historico.js` | `historico.css` |
 | La red | `red.js` | `red.css`, `matriz.css` |
