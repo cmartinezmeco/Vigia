@@ -69,3 +69,77 @@
 .lateral .p-valor{padding:6px 4px 0}
 @media (max-width:1000px){.p-marco{grid-template-columns:1fr}.p-lado{display:none}.lateral .p-hechos{grid-template-columns:repeat(2,minmax(0,1fr))}.lateral .p-in{padding-left:0}}
 
+
+/* ---------- detalle de una alerta del día simulado (issue 46) */
+/* serie de ventas o tickets: real continua, habitual discontinua, banda rayada, rombos y triángulos (no solo color) */
+.sd-host{margin:6px 0 10px;min-width:0;cursor:crosshair}
+.sd-svg{display:block;max-width:100%;height:auto;overflow:visible}
+.sd-rej{stroke:var(--ln);stroke-dasharray:2 4}
+.sd-eje{stroke:var(--ln2)}
+.sd-y,.sd-x{font:600 11px var(--f-num);fill:var(--tx3)}
+.sd-y{text-anchor:end}
+.sd-raya-f{fill:var(--banda, rgba(0,0,0,.05))}
+.sd-raya{stroke:var(--tx3);stroke-width:1;opacity:.4}
+.sd-banda{fill:url(#sdRaya)}
+.sd-esp{fill:none;stroke:var(--tx3);stroke-width:1.6;stroke-dasharray:5 4}
+.sd-real{fill:none;stroke:var(--linea, var(--tx));stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.sd-no{fill:var(--tx3)}
+.sd-al{stroke:var(--sup);stroke-width:1.5}
+.sd-al.baja{fill:var(--baja)}.sd-al.sube{fill:var(--sube)}
+.sd-esta{fill:none;stroke:var(--tx);stroke-width:1.5;stroke-dasharray:3 2}
+.sd-et{font:700 11px var(--f-ui);fill:var(--tx);text-anchor:middle}
+.sd-guia{stroke:var(--tx);stroke-dasharray:2 3;pointer-events:none}
+.sd-ley{margin:4px 0 0}
+.sl-real{width:18px;height:3px;border-radius:2px;background:var(--tx)}
+.sl-esp{width:18px;border-top:2px dashed var(--tx3)}
+.sl-banda{width:14px;height:10px;border-radius:2px;background:repeating-linear-gradient(45deg,var(--tx3) 0 1px,transparent 1px 4px);opacity:.7}
+.sl-al,.sl-no{font-size:10px;color:var(--tx2);letter-spacing:-.5px}
+
+/* comparativa */
+.cp{display:grid;gap:20px}
+.cp-bloque h4{margin:0 0 2px;font:700 14px var(--f-ui);color:var(--tx)}
+.cp-bloque .sub{margin:0;font-size:12.5px}
+.cp ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px}
+.cp-sem li{display:grid;grid-template-columns:128px minmax(0,1fr) 86px 96px;gap:12px;align-items:center;font-size:13.5px}
+.cp-f{display:flex;flex-direction:column;color:var(--tx);font-weight:600}
+.cp-f small{color:var(--tx3);font-size:12px;font-weight:500}
+.cp-b{position:relative;height:12px;border-radius:6px;background:var(--pista)}
+.cp-b i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--tx3);opacity:.75}
+.cp-sem li.este .cp-b i{background:var(--ac);opacity:1}
+.cp-sem li.este .cp-f{color:var(--ac-txt, var(--ac))}
+.cp-b em{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--tx);border-radius:1px}
+.cp b.num{text-align:right;white-space:nowrap}
+.cp-d{color:var(--tx2);text-align:right;white-space:nowrap}
+.cp-d small{display:block;font-size:11px;color:var(--tx3)}
+.cp-can li{display:grid;grid-template-columns:128px 96px 80px auto;gap:12px;align-items:center;font-size:13.5px}
+.cp-e{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--ok-tx)}
+.cp-e.al{color:var(--baja)}
+.cp-txt li{display:flex;gap:8px;align-items:flex-start;color:var(--tx2);font-size:13.5px;line-height:1.45}
+.cp-txt svg{flex:none;margin-top:2px}
+.cp-vacio{color:var(--tx3)}
+@media (max-width:640px){
+  .cp-sem li{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"f n" "b d";gap:4px 12px;padding-bottom:6px;border-bottom:1px solid var(--ln)}
+  .cp-sem .cp-f{grid-area:f;flex-direction:row;align-items:baseline;gap:8px}.cp-sem b.num{grid-area:n}.cp-sem .cp-b{grid-area:b;align-self:center}.cp-sem .cp-d{grid-area:d}
+  .cp-can li{grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px}
+  .cp-can .cp-e{grid-column:1/-1}
+}
+
+/* por qué no es ruido: cada comprobación con icono y resultado en palabras */
+.p-checks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.p-checks li{display:grid;grid-template-columns:30px 150px minmax(0,1fr);gap:12px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--cr)}
+.ck-i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--ok-bg);color:var(--ok-tx)}
+.p-checks li.ojo .ck-i{background:var(--ab-bg);color:var(--ab-tx)}
+.ck-t{display:flex;flex-direction:column}
+.ck-t b{font-size:13.5px;color:var(--tx)}
+.ck-t small{font-size:12px;color:var(--tx3);font-weight:600}
+.ck-x{font-size:13.5px;color:var(--tx2);line-height:1.45}
+@media (max-width:640px){.p-checks li{grid-template-columns:30px minmax(0,1fr)}.ck-x{grid-column:2}}
+
+/* recomendación y euros en juego */
+.p-rec{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgb(var(--ac-rgb) / .08);border:1px solid rgb(var(--ac-rgb) / .25);font-size:14px;line-height:1.5;color:var(--tx2)}
+.p-rec b{display:block;color:var(--tx);margin-bottom:2px}
+.p-rec svg{flex:none;color:var(--ac);margin-top:2px}
+.p-eur{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 14px}
+.p-eur span{font-weight:650;color:var(--tx2)}
+.p-eur b{font-size:22px}
+.p-eur small{color:var(--tx3);font-size:12.5px;flex-basis:100%}
