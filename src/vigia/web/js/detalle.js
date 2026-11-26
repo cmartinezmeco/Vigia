@@ -32,7 +32,7 @@ function leerPlan(txt) {
 async function replanear(a, txt) {
   if (SRV.ia) {
     try {
-      const r = await api('/api/copilot', { pregunta: `Rehaz el plan de tres pasos para esta alerta teniendo en cuenta esta indicación: «${txt}». Responde solo con tres líneas, sin introducción, con el formato «1. Acción | detalle breve».`, alerta_id: a.alerta_id });
+      const r = await api('/api/interfaz/copilot', { pregunta: `Rehaz el plan de tres pasos para esta alerta teniendo en cuenta esta indicación: «${txt}». Responde solo con tres líneas, sin introducción, con el formato «1. Acción | detalle breve».`, alerta_id: a.alerta_id });
       const p = leerPlan(r.texto); if (p) return { pasos: p, ia: true };
     } catch (e) { /* sin servidor: se sigue con el plan adaptado */ }
   }

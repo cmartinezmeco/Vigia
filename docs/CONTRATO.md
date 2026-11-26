@@ -118,6 +118,17 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
 
 `/api/explicar`, que hoy usa el detalle, queda fuera: la explicación ya viene en cada alerta.
 
+`vigia servir` ofrece estos endpoints en `127.0.0.1`. Si el histórico de `vigia hoy` existe,
+la API consulta sus Parquet en `outputs/rbe/`. En un entorno sin ese histórico usa los ejemplos
+del contrato y lo indica en `/api/estado` con `sinteticos: true`. Un histórico incompleto devuelve
+503 con el comando para regenerarlo. Las series sin rango explícito devuelven los últimos 28 días
+disponibles hasta el día elegido y la ficha devuelve las 10 últimas alertas.
+
+La interfaz actual pide su JSON a `/api/interfaz` después de cargar el HTML. Las nuevas vistas
+pueden consultar directamente los endpoints de la tabla. El HTML autónomo del detector conserva
+las alertas del último día y su contexto para abrirlo sin servidor. Si faltan las salidas de
+`vigia detectar`, la API sigue disponible y la página indica cómo preparar la interfaz.
+
 ### Piezas
 
 - **resumen**: `alertas`, `alertas_altas`, `eur_por_debajo`, `eur_por_encima`, `restaurantes_revisados`, `restaurantes_con_alerta`

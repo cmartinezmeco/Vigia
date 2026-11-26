@@ -587,12 +587,13 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
     # Lo que necesita la web: se calcula aquí una vez y `vigia servir` solo lo lee
     import json
     from . import reto_web, web
+    from .montaje import datos_autonomos
     ep = reto_web.episodios(res, a, cfg)
     mapa = json.loads((web.WEB / "mapa.json").read_text(encoding="utf-8"))
     front = reto_web.datos_front(res, ep, importancia, mapa)
     reto_web.guardar(out, ep, front)
     html = out / "vigia_app.html"
-    html.write_text(web.construir_html(front), encoding="utf-8")
+    html.write_text(web.construir_html(datos_autonomos(front)), encoding="utf-8")
     log(f"{len(ep):,} episodios para la web → {html}")
     log(f"{len(a):,} alertas ({(a.tipo == 'caida').sum():,} caídas, {(a.tipo == 'subida').sum():,} subidas) "
         f"→ {ruta}  [{time.time() - t0:.0f} s]")

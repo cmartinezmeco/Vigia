@@ -1,0 +1,223 @@
+"""Consultas del contrato sobre la simulación local o los ejemplos del repositorio."""
+
+from __future__ import annotations
+
+import json
+import math
+import unicodedata
+from datetime import date, timedelta
+from pathlib import Path
+from urllib.parse import parse_qs
+
+from . import contrato, herramientas
+from .config import RAIZ
+from .simulacion import FICHEROS, MANIFIESTO
+
+HISTORICO_PAGINA = 50
+SERIE_DIAS = 28
+
+
+class ErrorAPI(ValueError):
+    def __init__(self, mensaje: str, estado: int = 400, que_hacer: str | None = None):
+        super().__init__(mensaje)
+        self.estado = estado
+        self.que_hacer = que_hacer
+
+
+def _normal(texto: str | None) -> str:
+    normal = "".join(c for c in unicodedata.normalize("NFKD", texto or "").casefold()
+                     if not unicodedata.combining(c))
+    return " ".join(normal.replace("-", " ").split())
+
+
+def parametros(nombre: str, consulta: str | dict) -> dict:
+    """Convierte los números de la URL y aplica las reglas del contrato."""
+    if isinstance(consulta, str):
+        campos = parse_qs(consulta, keep_blank_values=True, max_num_fields=20, strict_parsing=True)
+        if any(len(v) != 1 for v in campos.values()):
+            raise ErrorAPI("Cada parámetro debe aparecer una sola vez.")
+        datos = {k: v[0] for k, v in campos.items()}
+        for k in ("pagina", "por_pagina"):
+            if k in datos:
+                try:
+                    datos[k] = int(datos[k])
+                except ValueError:
+                    raise ErrorAPI(f"«{k}» debe ser un número entero.") from None
+    else:
+        datos = consulta
+    errores = contrato.validar_peticion(nombre, datos)
+    if errores:
+        raise ErrorAPI("; ".join(errores))
+    return datos
+
+
+class DatosAPI:
+    def __init__(self, salida: Path, ejemplos: Path | None = RAIZ / "tests" / "fixtures"):
+        self.salida = salida
+        ficheros = [salida / MANIFIESTO, *(salida / f"{tabla}.parquet" for tabla in FICHEROS)]
+        presentes = [f.is_file() for f in ficheros]
+        self.sinteticos = not any(presentes)
+        if not self.sinteticos and not all(presentes):
+            raise ErrorAPI("El histórico de la simulación está incompleto.", 503,
+                           "Ejecuta vigia hoy --recalcular y reinicia vigia servir.")
+        self.ejemplos = {}
+        if self.sinteticos:
+            if ejemplos is None or not ejemplos.is_dir():
+                raise ErrorAPI("No hay resultados de la simulación.", 503, "Ejecuta vigia hoy y reinicia vigia servir.")
+            fuente = herramientas.Fuente.desde_ejemplos(ejemplos)
+            series = [{**p, "restaurante_id": rid, "canal": canal}
+                      for (rid, canal), ps in fuente.series.items() for p in ps]
+            activos = {}
+            filas = {}
+            for p in series:
+                f = p["fecha"]
+                activos.setdefault(f, set())
+                filas.setdefault(f, 0)
+                if p["ventas"] is not None:
+                    activos[f].add(p["restaurante_id"])
+                    filas[f] += 1
+            dias = [{"fecha": f, "filas": filas[f], "restaurantes_revisados": len(rs)} for f, rs in activos.items()]
+            dia = json.loads((ejemplos / "dia.json").read_text(encoding="utf-8"))
+            avisos = [{**a, "fecha": dia["dia_simulado"]} for a in dia["avisos_red"]]
+            self.ejemplos = dict(alertas=fuente.alertas, restaurantes=fuente.restaurantes,
+                                 series=series, dias=dias, avisos_red=avisos)
+        self.dias = {r["fecha"]: r for r in self.leer("dias")}
+        self.primera, self.ultima = min(self.dias), max(self.dias)
+        self.restaurantes = {r["restaurante_id"]: r for r in self.leer("restaurantes")}
+
+    def leer(self, tabla: str, **filtros) -> list[dict]:
+        """Pasa los filtros al lector Parquet para cargar solo filas de interés."""
+        condiciones = [(c.split("__")[0], op, v) for c, (op, v) in filtros.items()]
+        if self.sinteticos:
+            import operator
+
+            ops = {"=": operator.eq, "<=": operator.le, ">=": operator.ge}
+            return [r for r in self.ejemplos[tabla]
+                    if all(ops[op](r[c], v) for c, op, v in condiciones)]
+        from pyarrow import parquet
+
+        # Los dos extremos de fecha se representan con claves distintas hasta montar los predicados.
+        return parquet.read_table(self.salida / f"{tabla}.parquet", filters=condiciones or None).to_pylist()
+
+    def _dia(self, fecha: str | None) -> str:
+        dia = fecha or self.ultima
+        if dia not in self.dias:
+            raise ErrorAPI(f"La fecha simulada debe estar entre {self.primera} y {self.ultima}.")
+        return dia
+
+    def _rango(self, dia: str, desde: str | None, hasta: str | None, dias: int | None = None) -> tuple[str, str]:
+        fin = hasta or dia
+        if not self.primera <= fin <= dia:
+            raise ErrorAPI(f"La fecha final debe estar entre {self.primera} y el día simulado {dia}.")
+        defecto = (date.fromisoformat(fin) - timedelta(days=dias - 1)).isoformat() if dias else self.primera
+        ini = desde or max(self.primera, defecto)
+        if ini > fin or ini < self.primera:
+            raise ErrorAPI(f"El rango debe empezar a partir del {self.primera} y terminar como máximo el {dia}.")
+        return ini, fin
+
+    def _avisos(self, dia: str) -> list[dict]:
+        return [{k: v for k, v in a.items() if k != "fecha"}
+                for a in self.leer("avisos_red", fecha=("=", dia))]
+
+    def estado(self) -> dict:
+        return {"servidor": True, "ia": False, "proveedor": None, "modelo": None,
+                "dia_simulado": self.ultima, "primera_fecha": self.primera,
+                "ultima_fecha": self.ultima, "sinteticos": self.sinteticos}
+
+    def dia(self, fecha: str | None = None) -> dict:
+        dia = self._dia(fecha)
+        alertas = sorted(self.leer("alertas", fecha=("=", dia)),
+                         key=lambda a: (-a["prioridad_puntos"], a["alerta_id"]))
+        return {"dia_simulado": dia, "alertas": alertas, "avisos_red": self._avisos(dia),
+                "resumen": {"alertas": len(alertas), "alertas_altas": sum(a["prioridad"] == "alta" for a in alertas),
+                            "eur_por_debajo": round(sum(min(0, a["impacto_eur"]) for a in alertas), 2),
+                            "eur_por_encima": round(sum(max(0, a["impacto_eur"]) for a in alertas), 2),
+                            "restaurantes_revisados": self.dias[dia]["restaurantes_revisados"],
+                            "restaurantes_con_alerta": len({a["restaurante_id"] for a in alertas})}}
+
+    def historico(self, fecha=None, desde=None, hasta=None, comunidad=None, provincia=None, canal=None,
+                   tipo=None, prioridad=None, buscar=None, orden="prioridad",
+                   pagina=1, por_pagina=HISTORICO_PAGINA) -> dict:
+        dia = self._dia(fecha)
+        ini, fin = self._rango(dia, desde, hasta)
+        filtros = {k: ("=", v) for k, v in (("canal", canal), ("tipo", tipo), ("prioridad", prioridad)) if v}
+        filas = self.leer("alertas", fecha=(">=", ini), fecha__fin=("<=", fin), **filtros)
+        if comunidad or provincia or buscar:
+            def coincide(a):
+                rid = a["restaurante_id"]
+                r = self.restaurantes.get(rid, {})
+                return ((not comunidad or _normal(comunidad) == _normal(r.get("comunidad")))
+                        and (not provincia or _normal(provincia) == _normal(r.get("provincia")))
+                        and (not buscar or _normal(buscar) in _normal(rid)))
+
+            filas = [a for a in filas if coincide(a)]
+        campo = {"prioridad": "prioridad_puntos", "impacto": "impacto_eur", "score": "score", "fecha": "fecha"}[orden]
+        filas.sort(key=lambda a: a["alerta_id"])
+        filas.sort(key=lambda a: a[campo], reverse=True)
+        inicio = (pagina - 1) * por_pagina
+        return {"dia_simulado": dia, "total": len(filas), "pagina": pagina, "por_pagina": por_pagina,
+                "alertas": filas[inicio:inicio + por_pagina]}
+
+    def restaurante(self, id: str, fecha=None) -> dict:
+        dia = self._dia(fecha)
+        r = self.restaurantes.get(id)
+        if r is None:
+            raise ErrorAPI("Restaurante desconocido.", 404)
+        puntos = self.leer("series", restaurante_id=("=", id), fecha=("<=", dia))
+        canales = sorted({p["canal"] for p in puntos if p["ventas"] is not None})
+        if not canales:
+            raise ErrorAPI("Este restaurante aún no tiene datos en el día simulado.", 404)
+        ultimas = self.leer("alertas", restaurante_id=("=", id), fecha=("<=", dia))
+        ultimas.sort(key=lambda a: (a["fecha"], a["prioridad_puntos"], a["alerta_id"]), reverse=True)
+        return {"dia_simulado": dia, "restaurante": {**r, "canales": canales}, "ultimas_alertas": ultimas[:10]}
+
+    def serie(self, restaurante: str, canal: str, fecha=None, desde=None, hasta=None) -> dict:
+        dia = self._dia(fecha)
+        ini, fin = self._rango(dia, desde, hasta, SERIE_DIAS)
+        filtros = {"restaurante_id": ("=", restaurante), "canal": ("=", canal)}
+        filas = self.leer("series", fecha=(">=", ini), fecha__fin=("<=", fin), **filtros)
+        if not filas and not self.leer("series", fecha=("<=", dia), **filtros):
+            raise ErrorAPI("No hay datos para ese restaurante y canal hasta el día simulado.", 404)
+        alertas = self.leer("alertas", fecha=(">=", ini), fecha__fin=("<=", fin), **filtros)
+        ids = {a["fecha"]: a["alerta_id"] for a in alertas}
+        por_fecha = {p["fecha"]: p for p in filas}
+
+        def banda(p, campo, esp):
+            if f"{campo}_banda" in p:
+                return p[f"{campo}_banda"]
+            escala = p.get(f"{campo}_escala")
+            return [esp * math.exp(x * escala) for x in (-2.5, 2.5)] if esp is not None and escala is not None else None
+
+        puntos = []
+        inicio, final = date.fromisoformat(ini), date.fromisoformat(fin)
+        for i in range((final - inicio).days + 1):
+            f = (inicio + timedelta(days=i)).isoformat()
+            p = por_fecha.get(f, {})
+            ev, ek = p.get("ventas_esperadas"), p.get("tickets_esperados")
+            puntos.append({"fecha": f, "ventas": p.get("ventas"), "ventas_esperadas": ev, "ventas_banda": banda(p, "ventas", ev),
+                           "tickets": p.get("tickets"), "tickets_esperados": ek, "tickets_banda": banda(p, "tickets", ek),
+                           "evaluable": p.get("evaluable", False), "motivo_exclusion": p.get("motivo_exclusion", "Sin ventas ese día"),
+                           "alerta_id": ids.get(f)})
+        return {"dia_simulado": dia, "restaurante_id": restaurante, "canal": canal, "puntos": puntos}
+
+    def copilot(self, pregunta: str, fecha=None, alerta_id=None, idioma=None, historial=None) -> dict:
+        if not pregunta.strip():
+            raise ErrorAPI("Falta la pregunta.")
+        dia = self._dia(fecha)
+        alertas = self.leer("alertas", alerta_id=("=", alerta_id), fecha=("<=", dia)) if alerta_id else self.leer("alertas", fecha=("=", dia))
+        if alerta_id and not alertas:
+            raise ErrorAPI("Alerta desconocida para el día simulado.", 404)
+        filas = self.leer("series", fecha=("=", dia))
+        series = {(p["restaurante_id"], p["canal"]): [p] for p in filas}
+        fuente = herramientas.Fuente(alertas, list(self.restaurantes.values()), series)
+        nombre, args = ("detalle_alerta", {"alerta_id": alerta_id}) if alerta_id else ("resumen_dia", {"fecha": dia})
+        res = herramientas.Herramientas(fuente, dia).ejecutar(nombre, args)
+        return {"dia_simulado": dia, "texto": res["texto"], "origen": "plantilla", "aviso": res["aviso"],
+                "herramientas": [{"nombre": nombre, "argumentos": args}], "tarjetas": res["tarjetas"], "grafico": res["grafico"]}
+
+    def alerta(self, alerta_id: str, fecha: str | None = None) -> dict:
+        dia = self._dia(fecha)
+        filas = self.leer("alertas", alerta_id=("=", alerta_id), fecha=("<=", dia))
+        if not filas:
+            raise ErrorAPI("Alerta desconocida para el día simulado.", 404)
+        return filas[0]
