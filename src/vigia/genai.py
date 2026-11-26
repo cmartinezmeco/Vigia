@@ -87,7 +87,18 @@ def _post_azure(url, ruta: str, cuerpo: dict, cabeceras: dict) -> dict:
         conexion.close()
 
 
-def _claude_indesia(modelo: str) -> LLM | None:
+def _sin_razonamiento(modelo: str, cfg: Cfg) -> dict:
+    """Los Claude 5.5 razonan por defecto y, con un tope corto, gastan todo en pensar y no escriben nada. El copiloto
+    redacta sobre fichas ya calculadas, así que se apaga donde se puede: Sonnet 5.5 con «between_tools» (no admite
+    «disabled»), Haiku con «disabled». Opus 5.5 no se puede apagar: se baja el esfuerzo."""
+    if modelo.startswith("claude-sonnet-5-5"):
+        return {"thinking": {"type": "between_tools"}}
+    if modelo.startswith("claude-haiku"):
+        return {"thinking": {"type": "disabled"}}
+    return {"output_config": {"effort": str(cfg.genai.get("esfuerzo", "low"))}}
+
+
+def _claude_indesia(modelo: str, cfg: Cfg) -> LLM | None:
     url = urlsplit(os.environ.get("ANTHROPIC_ENDPOINT", "").strip())
     clave = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
     if (not clave or not modelo or url.scheme != "https" or not url.hostname
@@ -96,11 +107,11 @@ def _claude_indesia(modelo: str) -> LLM | None:
         return None
 
     def llamar(sistema: str, usuario: str) -> str:
-        cuerpo = {"model": modelo, "max_tokens": 700, "system": sistema,
-                  "messages": [{"role": "user", "content": usuario}]}
+        cuerpo = {"model": modelo, "max_tokens": int(cfg.genai.get("max_tokens", 4000)), "system": sistema,
+                  "messages": [{"role": "user", "content": usuario}], **_sin_razonamiento(modelo, cfg)}
         mensaje = _post_azure(url, url.path, cuerpo, {"anthropic-version": "2023-06-01", "x-api-key": clave})
-        if mensaje.get("stop_reason") == "max_tokens":
-            raise ValueError("Respuesta incompleta de Claude")
+        if mensaje.get("stop_reason") in ("max_tokens", "refusal"):
+            raise ValueError(f"Respuesta incompleta de Claude ({mensaje.get('stop_reason')})")
         return "".join(b["text"] for b in mensaje["content"] if b["type"] == "text")
     return llamar
 
@@ -146,7 +157,7 @@ def crear_llm(cfg: Cfg) -> LLM | None:
     if proveedor == "none":
         return None
     if proveedor == "claude-indesia":
-        return _claude_indesia(modelo)
+        return _claude_indesia(modelo, cfg)
     if proveedor == "azure":
         endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT", "").strip()
         clave = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
