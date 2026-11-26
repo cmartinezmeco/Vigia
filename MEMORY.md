@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: notebook de Databricks listo: llama a `vigia detectar` y al validador del reto; en local sale el mismo `anomalias.csv` byte a byte (#51).
 - 2026-11-26: el copiloto funciona con Claude de IndesIA. Hemos comprobado el chat por HTTP con una alerta inventada y el control de cifras (#19).
 - 2026-11-26: la pestaña Histórico de Alertas enseña todas las alertas hasta el día simulado en una tabla paginada, con filtros, «solo las más importantes» y descarga en CSV; con `vigia servir` usa `/api/historico` (#45).
 - 2026-11-26: la web servida carga datos por HTTP; la API consulta el histórico local de la simulación o los ejemplos del contrato (#40).
@@ -33,7 +34,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 - 2026-11-18: sin reparto fijo de áreas; cada uno coge la issue que le toca a quien esté libre.
 
 ## Pendiente
-- Comprobar si el pipeline corre en Databricks o hay que adaptarlo a notebooks.
+- Ejecutar `notebooks/vigia_databricks.py` en la plataforma (en local da el mismo `anomalias.csv`; en Databricks, sin verificar).
 - Pasar el código a GitLab antes del viernes 27 a las 10:00.
 
 ## Dudas para los mentores (día 25)
