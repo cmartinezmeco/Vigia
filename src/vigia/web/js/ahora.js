@@ -11,26 +11,41 @@ const AHORA = { filtro: 'todo', ver: 6 };
 /* lo que cuenta como activo: abierto el último día y no repetido dentro de un movimiento de su zona */
 const tiposActivos = () => CAMBIOS.filter(x => x.abierta && !x.en_zona);
 
+/* rejilla tenue de pantalla: tres líneas horizontales */
+const rejillaTipo = (W, H) => [0.25, 0.5, 0.75].map(f => `<line x1="0" x2="${W}" y1="${(H * f).toFixed(1)}" y2="${(H * f).toFixed(1)}" class="ah-rej"/>`).join('');
+
 function sparkTipo(x, W = 260, H = 64) {
+  const uid = `ah${x.id}-${W}`;
   if (x.ambito !== 'local') {
     const v = x.sem, n = v.length, lim = Math.max(4, ...v.map(y => Math.abs(y ?? 0))), bw = W / n, y0 = H / 2;
     return `<svg class="ah-sp" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" aria-hidden="true">
-      <line x1="0" x2="${W}" y1="${y0}" y2="${y0}" class="ah-0"/>${v.map((y, i) => {
+      ${rejillaTipo(W, H)}<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" class="ah-0"/>${v.map((y, i) => {
         if (y == null) return '';
-        const h = Math.abs(y) / lim * (H / 2 - 2), en = x.semA[i] + 6 >= x.t0 && x.semA[i] <= x.t1;
-        return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(y > 0 ? y0 - h : y0).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" class="${y < 0 ? 'ah-b' : 'ah-s'}${en ? ' en' : ''}"/>`;
+        const h = Math.abs(y) / lim * (H / 2 - 3), en = x.semA[i] + 6 >= x.t0 && x.semA[i] <= x.t1, w = Math.max(1, bw * 0.62);
+        return `<rect x="${(i * bw + (bw - w) / 2).toFixed(1)}" y="${(y > 0 ? y0 - h : y0).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="${Math.min(2.5, w / 3).toFixed(1)}" class="${y < 0 ? 'ah-b' : 'ah-s'}${en ? ' en' : ''}"/>`;
       }).join('')}</svg>`;
   }
   const r = x.r, e = x.e, N = r.length;
   /* media semanal para que se vea la forma y no el vaivén de cada día de la semana */
   const suave = a => a.map((_, i) => { const s = a.slice(Math.max(0, i - 3), i + 4).filter(v => v != null); return s.length ? s.reduce((p, q) => p + q, 0) / s.length : null; });
   const rs = suave(r), es = suave(e), lims = rs.concat(es).filter(v => v != null), lo = Math.min(...lims) * 0.92, top = Math.max(...lims) * 1.05;
-  const X = i => i * W / Math.max(1, N - 1), Y = v => H - 4 - (v - lo) / Math.max(1, top - lo) * (H - 8);
+  /* margen a los lados para que el punto del último día no quede cortado */
+  const mx = W * 0.025, X = i => mx + i * (W - 2 * mx) / Math.max(1, N - 1), Y = v => H - 6 - (v - lo) / Math.max(1, top - lo) * (H - 12);
   const lin = a => { let d = '', dentro = false; a.forEach((v, i) => { if (v == null) { dentro = false; return; } d += (dentro ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); dentro = true; }); return d; };
   const a0 = Math.max(0, x.t0 - x.i0), a1 = Math.min(N - 1, x.t1 - x.i0);
+  /* área bajo las ventas: el trazo cerrado hasta el suelo en cada tramo con datos */
+  const area = a => lin(a).split('M').filter(Boolean).map(t => { const p = t.split('L'); const x0 = p[0].split(' ')[0], x1 = p[p.length - 1].split(' ')[0]; return `M${x0} ${H}L${t}L${x1} ${H}Z`; }).join('');
+  const ult = rs.reduce((k, v, i) => v != null ? i : k, -1);
+  const col = x.sube ? 'sube' : 'baja';
   return `<svg class="ah-sp" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" aria-hidden="true">
-    <rect x="${X(a0).toFixed(1)}" y="0" width="${Math.max(2, X(a1) - X(a0)).toFixed(1)}" height="${H}" class="ah-tramo ${x.sube ? 'sube' : 'baja'}"/>
-    <path d="${lin(es)}" class="ah-e"/><path d="${lin(rs)}" class="ah-r"/></svg>`;
+    <defs><linearGradient id="${uid}-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ah-ga0"/><stop offset="1" class="ah-ga1"/></linearGradient>
+      <linearGradient id="${uid}-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ah-gt0 ${col}"/><stop offset="1" class="ah-gt1 ${col}"/></linearGradient></defs>
+    ${rejillaTipo(W, H)}
+    <rect x="${X(a0).toFixed(1)}" y="0" width="${Math.max(2, (a1 >= N - 1 ? W : X(a1)) - X(a0)).toFixed(1)}" height="${H}" fill="url(#${uid}-t)"/>
+    <line x1="${X(a0).toFixed(1)}" x2="${X(a0).toFixed(1)}" y1="0" y2="${H}" class="ah-ini ${col}"/>
+    <path d="${area(rs)}" fill="url(#${uid}-a)"/>
+    <path d="${lin(es)}" class="ah-e"/><path d="${lin(rs)}" class="ah-r"/>
+    ${ult >= 0 ? (() => { const px = X(ult).toFixed(1), py = Y(rs[ult]).toFixed(1); return `<line x1="${px}" x2="${px}" y1="${py}" y2="${py}" class="ah-halo"/><line x1="${px}" x2="${px}" y1="${py}" y2="${py}" class="ah-pt"/>`; })() : ''}</svg>`;
 }
 
 function cartaTipo(x) {
@@ -84,7 +99,7 @@ function abrirTipo(id) {
       <div><small>Desviación en ventas</small><b class="num">${pct(x.pct)}</b><span>${x.ambito === 'local' ? 'últimas dos semanas' : 'en conjunto'}</span></div>
       <div><small>Lleva</small><b class="num">${x.dias} días</b><span>desde el ${fecha(x.t0)}</span></div></div>
     <div class="ah-f-g">${sparkTipo(x, 640, 190)}</div>
-    <p class="ah-f-ley">${x.ambito === 'local' ? '<span><i class="l-r"></i>Ventas (media de 7 días)</span><span><i class="l-e"></i>Lo habitual</span><span><i class="l-t"></i>Tramo del cambio</span>' : '<span>Cada barra es una semana de toda la comunidad frente a lo habitual; las marcadas, las del movimiento</span>'}</p>
+    <p class="ah-f-ley">${x.ambito === 'local' ? '<span><i class="l-r"></i>Ventas (media de 7 días)</span><span><i class="l-e"></i>Lo habitual</span><span><i class="l-t' + (x.sube ? ' sube' : '') + '"></i>Tramo del cambio</span>' : '<span>Cada barra es una semana de toda la comunidad frente a lo habitual; las marcadas, las del movimiento</span>'}</p>
     <p class="ah-f-x">${esc(x.texto)}</p>
     ${semanaTxt(x)}
     <p class="p-rec">${ic('lupa', 16, 2.4)}<span><b>Qué conviene revisar</b>${esc(x.revisar)}</span></p>
