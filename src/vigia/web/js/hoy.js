@@ -87,7 +87,7 @@ function vInicio(m) {
     <section class="ventana v-brief" id="guia" aria-label="Briefing del día"></section>
     <div id="hoy-avisos"></div>
     <div id="hoy-grupos"></div>
-    <section class="ventana v-lista" id="hoy-atipicos" tabindex="-1" aria-label="Días atípicos de hoy"><div class="cab-v"><h2 class="h2">Días atípicos de hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
+    <section class="ventana v-lista" id="hoy-atipicos" tabindex="-1" aria-label="Alertas de hoy"><div class="cab-v"><h2 class="h2">Alertas de hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
     <div class="fila-red">
       <section class="ventana v-evol" aria-label="La red día a día"><div class="cab-v"><h2 class="h2">La red día a día</h2><span class="sub" id="hoy-evol-s">toda la red frente a lo habitual y alertas de cada día</span></div><div id="hoy-evol" class="evol"></div></section>
       <section class="ventana" id="t-mini"></section>
@@ -159,12 +159,12 @@ function pintarDia(x, anim) {
 }
 function pintarLista(x) {
   const h = $('#hoy-lista'), n = x.filas.length, ver = x.filas.slice(0, DIA.mostrar);
-  $('#hoy-lista-s').textContent = n ? `${n} ${n === 1 ? 'alerta' : 'alertas'} de más a menos prioridad · pulsa una para ver el detalle` : '';
+  $('#hoy-lista-s').textContent = n ? `${n} ${n === 1 ? 'día atípico' : 'días atípicos'} de un local y canal, de más a menos prioridad · pulsa uno para ver el detalle` : '';
   if (!n) { h.innerHTML = `<p class="vacio">Ningún restaurante se sale de lo habitual este día. ${x.avisos.length ? 'Lo que se mueve es un día compartido, arriba.' : ''}</p>`; return; }
   h.innerHTML = `<div class="pl-cab" aria-hidden="true"><span>Prioridad</span><span>Restaurante</span><span>Qué pasa</span><span>Impacto en ventas</span><span>Desviación</span><span>Urgencia</span></div>
     <ul>${ver.map(f => { const R = REST.get(f.rid);
       return `<li><button type="button" class="pl-f${f.sube ? ' sube' : ''}" data-fila="${esc(f.id)}" data-id="${esc(f.id)}">
-        <span class="pl-p">${anillo(f.puntos, 34, 3.5, null, f.nivel)}</span>
+        <span class="pl-p">${anillo(f.puntos, 28, 3, null, f.nivel)}</span>
         <span class="pl-r"><b>${esc(R ? R.n : f.rid)}</b><small>${esc(f.canal)}${f.dias > 1 ? ` · ${f.dias} días` : ''}</small></span>
         <span class="pl-q" title="${esc(f.que)}">${esc(f.que)}</span>
         <span class="pl-eur"><b class="num ${f.eur < 0 ? 'baja-tx' : 'sube-tx'}">${eur(f.eur, true)}</b><small>${periodoImpactoFila(f)}</small></span>
