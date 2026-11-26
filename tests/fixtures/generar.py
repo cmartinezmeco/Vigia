@@ -155,7 +155,7 @@ def ejemplos() -> dict[str, dict | list]:
                 "avisos_red": [{"ambito": "Galicia", "canal": "domicilio", "tipo": "caida", "restaurantes": 14,
                                 "texto": "14 restaurantes de Galicia bajan a la vez en domicilio: parece algo compartido, "
                                          "no un problema de un local."}],
-                # Forma de un problema repetido. Con 5 locales no sale ninguno de verdad: este es solo de muestra
+                # Forma de un patrón en varios locales. Con 5 locales no sale ninguno de verdad: este es solo de muestra
                 "grupos": [{"grupo_id": "20260930-domicilio-caida-clientes-comunidad-galicia", "canal": "domicilio",
                             "tipo": "caida", "motivo": "clientes", "ambito_tipo": "comunidad", "ambito": "galicia",
                             "ambito_texto": "de Galicia", "locales": 9, "comparables": 26, "parte_pct": 34.6,

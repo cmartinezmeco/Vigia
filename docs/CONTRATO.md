@@ -108,7 +108,7 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
 
 - **estado** mantiene `servidor`, `ia`, `proveedor` y `modelo`, que ya usa la web.
 - **dia**: `alertas` de más a menos prioridad. `avisos_red` son los días compartidos; no son alertas de un local.
-  `grupos` son los problemas repetidos (`grupos.py`): alertas del día y de los dos anteriores con el mismo canal,
+  `grupos` son los patrones en varios locales (`grupos.py`), caídas o subidas: alertas del día y de los dos anteriores con el mismo canal,
   sentido y motivo y algo en común (provincia, comunidad, tipo de local, tamaño o ubicación), con un mínimo de locales
   y que destacan frente a lo esperable por azar. Cada alerta suma en un solo grupo y la entrega no cambia. Umbrales en
   el bloque `grupos` de `config/default.yaml`.

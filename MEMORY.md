@@ -3,7 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
-- 2026-11-26: Hoy enseña los problemas repetidos (`grupos.py`): alertas parecidas en varios locales que destacan frente al azar (binomial), con euros en conjunto, locales y cuadrantes. No cambian la entrega (#73).
+- 2026-11-26: Hoy enseña los patrones en varios locales (`grupos.py`): alertas parecidas en varios locales que destacan frente al azar (binomial), con euros en conjunto, locales y cuadrantes. No cambian la entrega (#73).
 - 2026-11-26: la pestaña Histórico de Alertas enseña todas las alertas hasta el día simulado en una tabla paginada, con filtros, «solo las más importantes» y descarga en CSV; con `vigia servir` usa `/api/historico` (#45).
 - 2026-11-26: la web servida carga datos por HTTP; la API consulta el histórico local de la simulación o los ejemplos del contrato (#40).
 - 2026-11-26: la simulación diaria usa el histórico disponible al cierre y deja las tablas Parquet locales para la API (#39).

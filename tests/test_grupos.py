@@ -1,4 +1,4 @@
-"""Problemas repetidos (grupos.py) con datos inventados: identificadores R9xx que no existen en el reto."""
+"""Patrones en varios locales (grupos.py) con datos inventados: identificadores R9xx que no existen en el reto."""
 import pandas as pd
 
 from vigia import grupos

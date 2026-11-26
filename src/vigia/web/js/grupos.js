@@ -1,4 +1,4 @@
-/* Problemas repetidos (grupos.py): alertas parecidas en varios locales que, sumadas, pesan más que una grande en uno.
+/* Patrones en varios locales (grupos.py), caídas o subidas: alertas parecidas en varios locales que, sumadas, pesan más que una grande en uno.
    Van en Hoy, por encima de las alertas sueltas. Los cuadrantes cruzan tamaño (euros por local) y extensión (locales).
    El texto habla de un patrón parecido y un posible origen común; nunca afirma que la causa sea la misma. */
 const CUAD = { grande_muchos: 'Grande en muchos', pequeno_muchos: 'Pequeño en muchos', grande_uno: 'Grande en uno', pequeno_uno: 'Pequeño en uno' };
@@ -13,9 +13,9 @@ function pintarGrupos(x) {
   const filaDe = new Map(x.filas.map(f => [claveDia(f.rid, f.canal, x.fecha), f]));
   const sueltas = x.filas.filter(f => !enGrupo.has(claveDia(f.rid, f.canal, x.fecha)));
   const nLoc = gs.reduce((s, g) => s + g.locales, 0);
-  h.innerHTML = `<section class="ventana v-grupos" aria-label="Problemas repetidos"><div class="cab-v"><h2 class="h2">Problemas repetidos</h2>
+  h.innerHTML = `<section class="ventana v-grupos" aria-label="Patrones en varios locales"><div class="cab-v"><h2 class="h2">Patrones en varios locales</h2>
       <span class="sub">${gs.length === 1 ? 'Un patrón' : gs.length + ' patrones'} en ${nLoc} locales · desviaciones parecidas que conviene mirar juntas. Los euros están escalados por local: van con el número de locales y el % medio.</span></div>
-    <div class="gr-cuerpo"><figure class="gr-cuad"><div class="c-graf gr-pant">${cuadrantes(gs, sueltas)}</div><figcaption>Cada círculo es un problema. A la izquierda, las alertas sueltas del día (gris); en la zona sombreada, los problemas repetidos, más a la derecha cuantos más locales. Arriba, más euros por local; el tamaño son los euros en conjunto.</figcaption></figure>
+    <div class="gr-cuerpo"><figure class="gr-cuad"><div class="c-graf gr-pant">${cuadrantes(gs, sueltas)}</div><figcaption>Cada círculo es una alerta o un patrón. A la izquierda, las alertas sueltas del día (gris); en la zona sombreada, los patrones en varios locales, más a la derecha cuantos más locales. Arriba, más euros por local; el tamaño son los euros en conjunto.</figcaption></figure>
       <div class="gr-lista">${gs.map((g, i) => tarjetaGrupo(g, i, filaDe, x.fecha)).join('')}</div></div></section>`;
   $$('[data-gr-ver]', h).forEach(b => b.onclick = () => {
     const ul = b.nextElementSibling, ab = ul.hidden; ul.hidden = !ab; b.setAttribute('aria-expanded', ab);
@@ -66,7 +66,7 @@ function cuadrantes(gs, sueltas) {
   const pts = sueltas.map((f, i) => `<circle class="gr-s" data-gr-suelta="${i}" cx="${(X(1) + ((i * 37) % 25) - 12).toFixed(1)}" cy="${Y(Math.max(yMin, Math.abs(f.eur))).toFixed(1)}" r="${R(f.eur).toFixed(1)}" tabindex="0"><title>Alerta suelta</title></circle>`).join('')
     + gs.map((g, i) => `<circle class="gr-p ${g.tipo === 'subida' ? 'sube' : ''}" data-gr-punto="${i}" cx="${X(g.locales).toFixed(1)}" cy="${Y(Math.abs(g.eur_conjunto) / g.locales).toFixed(1)}" r="${R(g.eur_conjunto).toFixed(1)}" tabindex="0"><title>${esc(tituloGrupo(g))}</title></circle>`).join('');
   const base = H - ab;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Problemas del día por tamaño y extensión">
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Alertas y patrones del día por tamaño y extensión">
     <rect class="gr-zona" x="${xC.toFixed(1)}" y="${ar}" width="${(W - de - xC).toFixed(1)}" height="${(base - ar).toFixed(1)}" rx="8"/>
     <line class="gr-eje" x1="${iz}" y1="${base}" x2="${W - de}" y2="${base}"/>
     <line class="gr-div" x1="${iz}" y1="${yC.toFixed(1)}" x2="${W - de}" y2="${yC.toFixed(1)}"/>

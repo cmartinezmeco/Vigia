@@ -1,4 +1,4 @@
-/* ---------- Hoy: problemas repetidos. Piezas del estilo Retrofuturo: pantalla de fósforo (c-graf), anillo de
+/* ---------- Hoy: patrones en varios locales. Piezas del estilo Retrofuturo: pantalla de fósforo (c-graf), anillo de
    prioridad, franja de tres colores de las cartas del briefing, chip de consola y rótulos de cartel. */
 .v-grupos{display:flex;flex-direction:column;gap:14px}
 .gr-cuerpo{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:22px;align-items:start}

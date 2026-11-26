@@ -174,7 +174,7 @@ def leer_dia(salida: Path, fecha: str | None = None, cfg: Cfg | None = None) -> 
 
 
 def _grupos(salida: Path, fecha: str, cfg: Cfg | None) -> list[dict]:
-    """Problemas repetidos del día con las alertas de la ventana y los locales activos (grupos.py)."""
+    """Patrones en varios locales del día con las alertas de la ventana y los locales activos (grupos.py)."""
     from datetime import date, timedelta
 
     from pyarrow import parquet
@@ -240,5 +240,5 @@ def comando(cfg: Cfg, args) -> int:
         print(f"Vigía · simulación con datos hasta el {dia['dia_simulado']}")
         print(f"{r['restaurantes_revisados']} restaurantes revisados · {r['alertas']} alertas · "
               f"{r['alertas_altas']} de prioridad alta · {len(dia['avisos_red'])} avisos de red · "
-              f"{len(dia['grupos'])} problemas repetidos")
+              f"{len(dia['grupos'])} patrones en varios locales")
     return 0

@@ -1,4 +1,4 @@
-"""Problemas repetidos: desviaciones parecidas en varios locales que, sumadas, pesan más que una grande en uno.
+"""Patrones en varios locales: desviaciones parecidas en varios locales que, sumadas, pesan más que una grande en uno.
 
 Agrupa las alertas del día simulado (y de los días anteriores de la ventana) que comparten canal, sentido y motivo
 (menos clientes o menos gasto por cliente) y algo más: provincia, comunidad, tipo de local, tamaño o ubicación.
@@ -99,7 +99,7 @@ def _texto(g: dict) -> tuple[str, str]:
 
 def agrupar(alertas: pd.DataFrame, restaurantes: pd.DataFrame, activos: pd.DataFrame, dia: str,
             cfg: Cfg | None = None) -> list[dict]:
-    """Problemas repetidos del día `dia`.
+    """Patrones en varios locales del día `dia`, caídas o subidas.
 
     - alertas: restaurante_id, canal, fecha (AAAA-MM-DD), tipo (caida/subida), metrica, impacto_eur,
       desviacion_pct y alerta_id. Las posteriores a `dia` se descartan.

@@ -440,7 +440,7 @@ def _avisos_red(res: Resultado, cand: np.ndarray, neutro: np.ndarray, neutro_com
 
 
 def grupos_ultimo_dia(res: Resultado, a: pd.DataFrame, cfg=None) -> dict:
-    """Problemas repetidos del último día para el HTML que se abre sin servidor. No toca la entrega."""
+    """Patrones en varios locales del último día para el HTML que se abre sin servidor. No toca la entrega."""
     from . import contrato, grupos
 
     D = res.D

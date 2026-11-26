@@ -194,7 +194,7 @@ class DatosAPI:
                             "restaurantes_con_alerta": len({a["restaurante_id"] for a in alertas})}}
 
     def grupos(self, dia: str) -> list[dict]:
-        """Problemas repetidos del día: alertas parecidas en varios locales (grupos.py), solo hasta ese día."""
+        """Patrones en varios locales del día: alertas parecidas en varios locales (grupos.py), solo hasta ese día."""
         import pandas as pd
 
         from . import grupos

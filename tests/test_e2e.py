@@ -357,7 +357,7 @@ def test_los_codigos_del_maestro_sin_dato_llegan_vacios():
 
 
 @pytest.mark.parametrize("ancho,alto", [(1440, 900), (390, 844)])
-def test_problemas_repetidos_en_hoy(navegador, url, ancho, alto):
+def test_patrones_en_varios_locales_en_hoy(navegador, url, ancho, alto):
     """Un grupo del contrato se pinta en Hoy encima de las alertas sueltas: tarjeta, cuadrantes y lista de locales."""
     grupo = json.loads((Path(__file__).parent / "fixtures" / "dia.json").read_text(encoding="utf-8"))["grupos"][0]
     pg, errores = _pagina(navegador, url, ancho, alto)

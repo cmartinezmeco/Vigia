@@ -231,7 +231,7 @@ RESPUESTAS: dict[str, dict[str, Campo]] = {
         "resumen": O(RESUMEN),
         "alertas": L("Las del día, de más a menos prioridad", forma=ALERTA),
         "avisos_red": L("Días compartidos: no son alertas de un local", forma=AVISO_RED),
-        "grupos": L("Problemas repetidos, de más a menos puntos. No cambian la entrega", forma=GRUPO),
+        "grupos": L("Patrones en varios locales (caídas o subidas), de más a menos puntos. No cambian la entrega", forma=GRUPO),
     },
     "historico": {
         "dia_simulado": F(),
