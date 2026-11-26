@@ -375,3 +375,65 @@ def test_problemas_repetidos_en_hoy(navegador, url, ancho, alto):
     assert not _desbordes(pg, ancho)
     assert pg.evaluate("document.documentElement.scrollWidth") <= ancho
     assert not errores, errores
+
+
+def _historico(pg):
+    pg.locator(".pest-al [data-modo=tabla]").click()
+    pg.wait_for_selector("#hi-t table, #hi-t .vacio")
+
+
+@pytest.mark.parametrize("ancho,alto", [(1440, 900), (390, 844)])
+def test_historico_sin_servidor(navegador, url, ancho, alto):
+    """Abierta como fichero: tabla con las alertas de la app, filtros, interruptor, detalle y CSV."""
+    pg, errores = _pagina(navegador, url, ancho, alto, vista="alertas")
+    _historico(pg)
+    total = pg.evaluate("filtrarLocal().length")
+    assert total > 0
+    assert pg.locator("#hi-t tbody tr").count() == min(total, 50)
+    assert pg.evaluate("filtrarLocal().every(x => x.fecha <= D.hasta)")
+    assert not _desbordes(pg, ancho)
+    assert pg.evaluate("document.documentElement.scrollWidth") <= ancho
+
+    pg.locator(".hi-sw").click()
+    pg.wait_for_function("H.importantes && H.filas.every(x => x.prioridad === 'alta')")
+    pg.locator(".hi-sw").click()
+    pg.wait_for_function("!H.importantes")
+    rid = pg.evaluate("H.filas[0].restaurante_id")
+    pg.locator("#hi-q").fill(rid)
+    pg.wait_for_function("r => H.q === r && H.filas.length && H.filas.every(x => x.restaurante_id === r)", arg=rid)
+    pg.locator("#hi-orden").select_option("fecha")
+    pg.wait_for_function("H.orden === 'fecha' && H.filas.every((x, i, xs) => !i || xs[i - 1].fecha >= x.fecha)")
+
+    with pg.expect_download() as d:
+        pg.locator("#hi-csv").click()
+    lineas = open(d.value.path(), encoding="utf-8-sig").read().splitlines()
+    assert lineas[0] == "restaurante_id,fecha,canal,tipo,score,impacto_eur,prioridad,explicacion,recomendacion"
+    assert len(lineas) - 1 == pg.evaluate("filtrarLocal().length")
+
+    pg.locator("#hi-t tbody tr").first.click()
+    pg.wait_for_selector("#lateral.on")
+    assert not errores, errores
+
+
+def test_historico_con_api(navegador, resultado, tmp_path):
+    """Con `vigia servir`, la tabla consulta /api/historico hasta el día simulado y la fila abre su ficha."""
+    srv = web.crear_servidor(resultado, puerto=0, directorio_api=tmp_path)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        pg, errores = _pagina(navegador, f"http://127.0.0.1:{srv.server_address[1]}/", vista="alertas")
+        pg.wait_for_function("SRV.on")
+        antes = len(errores)  # la carga servida ya trae un 404 propio; aquí cuenta lo que añade el histórico
+        _historico(pg)
+        pg.wait_for_function("H.origen && H.origen.api && H.filas.length")
+        dia = pg.evaluate("H.dia")
+        assert pg.evaluate("d => H.filas.every(x => x.fecha <= d)", dia)
+        assert pg.evaluate("H.total") == pg.locator("#hi-t tbody tr").count()
+        pg.locator("#hi-canal").select_option("sala")
+        pg.wait_for_function("H.canal === 'sala' && H.filas.every(x => x.canal === 'sala')")
+        pg.locator("#hi-t tbody tr").first.click()
+        pg.wait_for_selector("#lateral.on")
+        if pg.locator("#lateral .hi-ficha").count():
+            pg.wait_for_selector("#hi-graf svg")
+        assert not errores[antes:], errores
+    finally:
+        srv.shutdown()

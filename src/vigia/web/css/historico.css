@@ -28,3 +28,58 @@
 .vacio b{color:var(--tx)}
 
 .tarj .meta .lugar{color:var(--tx2);font-weight:600}
+
+/* ---------- pestañas Tarjetas / Histórico */
+.pest-al{display:inline-flex;border:1px solid var(--ln2);border-radius:999px;padding:3px;background:var(--sup);gap:2px}
+.pest-al button{border:0;background:none;color:var(--tx2);font:600 13px var(--f-txt,inherit);padding:6px 14px;border-radius:999px;cursor:pointer}
+.pest-al button.on{background:var(--tx);color:var(--bg)}
+
+/* ---------- histórico: filtros, tabla y páginas */
+.hi-filtros{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;padding:16px 18px}
+.hi-c{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--tx2);min-width:0}
+.hi-c select,.hi-c input{background:var(--sup);color:var(--tx);border:1px solid var(--ln2);border-radius:8px;font:inherit;font-size:13.5px;padding:7px 8px;min-width:0;max-width:100%}
+.hi-q input{width:120px}
+.hi-sw{display:inline-flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600;color:var(--tx);cursor:pointer;padding-bottom:7px}
+.hi-sw input{position:absolute;opacity:0;width:1px;height:1px}
+.hi-sw .sw{width:36px;height:20px;border-radius:999px;background:var(--ln2);position:relative;transition:background-color .2s;flex:none}
+.hi-sw .sw::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--bg);transition:transform .2s var(--curva)}
+.hi-sw input:checked+.sw{background:var(--ac)}
+.hi-sw input:checked+.sw::after{transform:translateX(16px)}
+.hi-sw input:focus-visible+.sw{outline:2px solid var(--ac);outline-offset:2px}
+.hi-tabla{overflow-x:auto;border:1px solid var(--cr-b);border-radius:18px;background:var(--cr-g);box-shadow:var(--sh-v)}
+.hi-tabla .vacio{border:0;box-shadow:none;background:none}
+.hi-tabla table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:980px}
+.hi-tabla th{text-align:left;font:600 11.5px var(--f-mono,inherit);text-transform:uppercase;letter-spacing:.04em;color:var(--tx2);padding:12px 12px 10px;border-bottom:1px solid var(--ln2);position:sticky;top:0;background:var(--cr-g)}
+.hi-tabla td{padding:11px 12px;border-bottom:1px solid var(--ln);vertical-align:top;color:var(--tx)}
+.hi-tabla tbody tr{cursor:pointer;transition:background-color .15s}
+.hi-tabla tbody tr:hover,.hi-tabla tbody tr:focus-visible{background:color-mix(in oklab,var(--ac) 9%,transparent);outline:none}
+.hi-tabla tbody tr:last-child td{border-bottom:0}
+.hi-tabla td small{display:block;color:var(--tx2);font-size:12px;font-weight:400}
+.hi-tabla .n{text-align:right}
+.hi-tabla .nw{white-space:nowrap}
+.hi-tx{min-width:220px;max-width:340px;color:var(--tx2)!important;line-height:1.4}
+.hi-prio{display:inline-flex;flex-direction:column;align-items:center;font:700 16px var(--f-num-g,inherit);min-width:44px}
+.hi-prio small{font:600 10.5px var(--f-mono,inherit);text-transform:uppercase;color:var(--tx2)}
+.hi-prio.alta{color:var(--baja)}
+.hi-pag{display:flex;justify-content:center;align-items:center;gap:14px;font-size:13.5px;color:var(--tx2)}
+.hi-pag:empty{display:none}
+.hi-pag .btn[disabled]{opacity:.45;cursor:default}
+
+/* ---------- ficha de una alerta que no va en la app */
+.hi-ficha{padding:22px 24px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-height:100%}
+.hi-ficha header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hi-ficha h2{margin:2px 0 0;font:650 22px var(--f-tit)}
+.hi-ficha h3{margin:6px 0 -6px;font:650 15px var(--f-tit)}
+.hi-ficha p{margin:0;line-height:1.5}
+.hi-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.hi-cifras div{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--ln2);border-radius:12px}
+.hi-cifras span{font-size:12px;color:var(--tx2)}
+.hi-cifras b{font-size:18px;white-space:nowrap}
+.hi-chips{display:flex;flex-wrap:wrap;gap:6px}
+.hi-graf svg{width:100%;height:auto;display:block}
+.hi-esp{fill:none;stroke:var(--tx2);stroke-width:1.6;stroke-dasharray:5 4}
+.hi-real{fill:none;stroke:var(--ac);stroke-width:2.2}
+.hi-pt{fill:var(--ac);stroke:var(--bg);stroke-width:2}
+.hi-ley{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2);margin-top:6px!important}
+.hi-ley span{display:inline-block;width:16px;height:0;border-top:2px solid var(--ac)}
+.hi-ley span.e{border-top:2px dashed var(--tx2);margin-left:8px}
