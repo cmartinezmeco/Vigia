@@ -1,10 +1,15 @@
-numpy>=1.24
-pandas>=2.0
-scikit-learn>=1.3
-pyyaml>=6.0
-xgboost>=2.0
-pyarrow>=14.0
-streamlit>=1.50
-plotly>=5.18
-pytest>=7.0
-# IA generativa (opcional): anthropic>=0.30  openai>=1.30
+# Versiones con las que se ha probado Vigía (Python 3.11). Instalación reproducible:
+#   python -m pip install -r requirements.txt
+#   python -m pip install -e . --no-deps
+numpy==2.4.6
+pandas==3.1.1
+scikit-learn==1.9.1
+pyyaml==6.0.3
+xgboost==3.2.0
+pyarrow==26.0.1
+pytest==9.2.0
+
+# Opcionales
+# Pruebas de navegador: playwright==1.65.2 (y después: python -m playwright install chromium)
+# Versión alternativa en Streamlit (app/): streamlit==1.67.0  plotly==7.1.0
+# La IA de IndesIA (claude-indesia y azure) no necesita paquetes; otros proveedores: anthropic>=0.30  openai>=1.30
