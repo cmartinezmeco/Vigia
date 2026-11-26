@@ -56,13 +56,20 @@ function serie(a) {
 }
 const suave = (arr, k = 3) => arr.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - k); j <= Math.min(arr.length - 1, i + k); j++) if (arr[j] != null) { s += arr[j]; n++; } return n ? s / n : null; });
 
+function componentesPrioridad(a) {
+  const { wi, ws, wp } = E.w, total = wi + ws + wp || 1;
+  return [wi * a.comp_impacto, ws * a.comp_rareza, wp * a.comp_urgencia].map(v => 100 * v / total);
+}
+
 function repuntuar(lista) {
   const { wi, ws, wp } = E.w, tt = wi + ws + wp || 1, f = (a, x, y, z) => x * (a.comp_impacto || 0) + y * (a.severidad || 0) + z * (a.persistencia || 0);
-  return lista.map(a => ({ a, sc: Math.min(100, Math.round(a.score * (f(a, wi, ws, wp) / tt) / (f(a, 50, 30, 20) / 100 || 1))) }))
+  return lista.map(a => ({ a, sc: a.comp_urgencia != null
+    ? Math.round(componentesPrioridad(a).reduce((total, parte) => total + parte, 0) * 10) / 10
+    : Math.min(100, Math.round(a.score * (f(a, wi, ws, wp) / tt) / (f(a, 50, 30, 20) / 100 || 1))) }))
     .sort((x, y) => y.sc - x.sc || y.a.score - x.a.score);
 }
 const scoreDe = a => (repuntuar([a])[0] || {}).sc ?? Math.round(a.score);
-const nivelTxt = sc => sc >= 60 ? 'alta' : sc >= 35 ? 'media' : 'baja';
+const nivelTxt = sc => sc >= (D.prioridad_diaria?.alta ?? 60) ? 'alta' : sc >= (D.prioridad_diaria?.media ?? 35) ? 'media' : 'baja';
 
 /* Provincias y niveles comunidad → provincia → local. El mapa trabaja con esto. */
 const media = xs => { const v = xs.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -112,7 +119,7 @@ const VALOR_API = { real: 'util', explicada: 'conocida', falsa: 'ruido' };
 const guardarValor = (a, k) => SRV.on ? api('/api/feedback', { alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }).then(r => !!r.guardado).catch(() => false) : Promise.resolve(false);
 
 const pendientes = () => ABIERTAS.filter(a => !E.hechas.has(a.alerta_id));
-const altas = () => ABIERTAS.filter(a => scoreDe(a) >= 60).length;
+const altas = () => ABIERTAS.filter(a => nivelTxt(scoreDe(a)) === 'alta').length;
 const partes = a => { const i = a.titulo.indexOf(': '); return i < 0 ? [a.restaurante, a.titulo] : [a.titulo.slice(0, i), a.titulo.slice(i + 2)]; };
 const resumenCorto = a => { const p = a.desviacion_actual_pct ?? a.desviacion_pct; return p == null ? pct(a.desviacion_pct) : `${a.direccion === 'caída' ? 'cae' : 'sube'} ${pct(Math.abs(p))}`; };
 const fraseIA = a => (a.explicacion || '').split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.');

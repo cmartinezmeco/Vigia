@@ -88,7 +88,8 @@
 
 /* ---------- fila de tres */
 .fila3{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr) minmax(0,.9fr);gap:26px;align-items:stretch}
-@media (max-width:1180px){.fila3{grid-template-columns:1fr}}
+.fila3.sin-proyeccion{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
+@media (max-width:1180px){.fila3,.fila3.sin-proyeccion{grid-template-columns:1fr}}
 .semanas svg{display:block;overflow:visible}
 .semanas .eje{font:500 11.5px var(--f-ui);fill:var(--tx3)}
 .semanas .bar{transform-box:fill-box;animation:barE .7s var(--curva) backwards;transition:opacity .15s}

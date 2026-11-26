@@ -12,12 +12,50 @@ import numpy as np
 import pandas as pd
 
 from .baseline import Ajuste
-from .config import Cfg
+from .config import Cfg, cargar_config
 from .io import FLAGS, TOTAL, Panel
 
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 PAISES = {"ES": "España", "PT": "Portugal", "IT": "Italia"}
 VENTANA_REF = 34          # días tras el inicio en los que la referencia lenta sigue "limpia"
+
+
+def priorizar_diarias(alertas: pd.DataFrame, cfg: Cfg | None = None) -> pd.DataFrame:
+    """Añade el orden de negocio a las alertas diarias conservando el score de detección."""
+    p = (cfg if cfg is not None else cargar_config()).priorizacion
+    d = alertas.sort_values(["restaurante_id", "canal", "tipo", "fecha"], kind="stable").copy()
+    serie = ["restaurante_id", "canal", "tipo"]
+    d["dia"] = pd.to_datetime(d.fecha)
+    inicio = d.groupby(serie, sort=False).dia.diff().dt.days.ne(1)
+    d["racha_id"] = inicio.cumsum()
+    d["racha_dias"] = d.groupby("racha_id", sort=False).cumcount() + 1
+    d["canales_dia"] = d.groupby(["restaurante_id", "fecha"], sort=False).canal.transform("nunique")
+    d["repeticiones_recientes"] = 0
+    ventana = np.timedelta64(int(p.urgencia_ventana_dias), "D")
+    for _, grupo in d.groupby(serie, sort=False):
+        fechas = grupo.dia.to_numpy(dtype="datetime64[D]")
+        comienzos = fechas[inicio.loc[grupo.index].to_numpy()]
+        comienzo_actual = comienzos[np.searchsorted(comienzos, fechas, side="right") - 1]
+        d.loc[grupo.index, "repeticiones_recientes"] = (
+            np.searchsorted(comienzos, comienzo_actual)
+            - np.searchsorted(comienzos, np.minimum(fechas - ventana, comienzo_actual))
+        )
+    d["impacto_eur"] = d.ventas - d.ventas_esperadas
+    abs_eur = d.impacto_eur.abs()
+    d["comp_impacto"] = abs_eur / (abs_eur + float(p.impacto_ref_eur))
+    d["rareza"] = d[["z_ventas", "z_tickets"]].abs().max(axis=1).fillna(0)
+    d["comp_rareza"] = (d.rareza / float(p.rareza_ref_diaria)).clip(upper=1)
+    d["comp_urgencia"] = (
+        (d.racha_dias / float(p.urgencia_racha_ref)).clip(upper=1)
+        + ((d.canales_dia - 1) / max(1, int(p.urgencia_canales_ref) - 1)).clip(upper=1)
+        + (d.repeticiones_recientes / float(p.urgencia_repeticiones_ref)).clip(upper=1)
+    ) / 3
+    componentes = d[["comp_impacto", "comp_rareza", "comp_urgencia"]]
+    pesos = np.array([p.peso_impacto, p.peso_severidad, p.peso_persistencia])
+    d["prioridad_puntos"] = (100 * (componentes @ pesos) / (pesos.sum() or 1)).round(1)
+    for columna, puntos in (("prioridad", d.prioridad_puntos), ("urgencia", 100 * d.comp_urgencia)):
+        d[columna] = np.select([puntos >= p.umbral_alta, puntos >= p.umbral_media], ["Alta", "Media"], default="Baja")
+    return d.drop(columns=["dia", "racha_id"]).reindex(alertas.index)
 
 
 def _pct(x: float) -> float:

@@ -43,20 +43,21 @@ function vInicio(m) {
         <p class="pista-m">Pulsa una provincia para ver sus locales.</p><span class="asa" aria-hidden="true"></span></section>
       <section class="ventana v-cifras" aria-label="Hoy en cifras"><h2 class="h2">Hoy en cifras</h2><div class="gauges">
         ${gauge({ n: ABIERTAS.length, txt: 'alertas abiertas', sub: `${altas()} de prioridad alta`, f: altas() / Math.max(1, ABIERTAS.length), col: 'url(#gradAnillo)' })}
-        ${gauge({ n: sumCaidas, fmt: 'eurk', cls: 'baja-tx', txt: 'acumulados en caídas', sub: `de ${eurK(-tot4)} si siguen 4 semanas`, f: Math.abs(sumCaidas) / Math.max(1, tot4), col: 'url(#gBajaH)' })}
+        ${gauge({ n: sumCaidas, fmt: 'eurk', cls: 'baja-tx', txt: 'acumulados en caídas', sub: D.sinteticos ? `de ${eurK(-tot4)} si siguen 4 semanas` : 'frente a lo habitual · euros escalados', f: Math.abs(sumCaidas) / Math.max(1, D.sinteticos ? tot4 : Math.abs(sumCaidas)), col: 'url(#gBajaH)' })}
         ${gauge({ n: red4, fmt: 'pct', txt: 'la red en 4 semanas', sub: 'frente a lo habitual', f: 1, col: 'url(#gEsc)', marca: (red4 + 5) / 10, ext: ['−5', '+5'] })}
         ${D.met.f1 == null ? gauge({ n: '—', fmt: 'texto', sinContar: true, txt: 'F1 del detector', sub: 'sin etiquetas para medirlo', f: 0, col: 'url(#gOk)' }) : gauge({ n: D.met.f1, fmt: 'dec', txt: 'F1 del detector', sub: `precisión ${coma(D.met.p)}`, f: D.met.f1, col: 'url(#gOk)' })}</div></section>
     </div>
     <section class="ventana v-brief" id="guia" aria-label="Briefing de hoy"></section>
-    <div class="fila3">
+    <div class="fila3${D.sinteticos ? '' : ' sin-proyeccion'}">
       <section class="ventana"><div class="cab-v"><h2 class="h2">Semana a semana</h2><span class="sub">toda la red frente a lo habitual</span></div><div id="sem"></div></section>
-      <section class="ventana v-sim"><h2 class="h2">¿Y si no hacemos nada?</h2><p class="sub">Gira el dial: semanas sin actuar sobre las ${caidasAb.length} caídas abiertas.</p><div class="dial" id="dial"></div><p class="sub pie">más, sobre los <b>${eur(sumCaidas)}</b> ya perdidos</p></section>
+      ${D.sinteticos ? `<section class="ventana v-sim"><h2 class="h2">¿Y si no hacemos nada?</h2><p class="sub">Gira el dial: semanas sin actuar sobre las ${caidasAb.length} caídas abiertas.</p><div class="dial" id="dial"></div><p class="sub pie">más, sobre los <b>${eur(sumCaidas)}</b> ya perdidos</p></section>` : ''}
       <section class="ventana" id="t-mini"></section>
     </div>
     <section class="ventana"><div class="cab-v"><h2 class="h2">Pulso por comunidad</h2><span class="sub">despliega una comunidad para ver sus provincias</span></div><div id="mz" class="matriz-pulso"></div></section>`;
   contar($('.v-cifras', m)); animarGauges(m);
   MAPA = mapaRed($('#mapa-i', m), { alLocal: consulta });
-  pintarGuia(); pintarTareasMini(); dialSim($('#dial', m));
+  pintarGuia(); pintarTareasMini();
+  if (D.sinteticos) dialSim($('#dial', m));
   requestAnimationFrame(() => semanasBarras($('#sem', m), 240, { izq: 34, rx: 3 }));
   matrizNiveles($('#mz', m), { abiertos: [], alLocal: consulta });
   $('#b-brief', m).onclick = () => $('#guia').scrollIntoView({ behavior: MOV ? 'smooth' : 'auto', block: 'start' });
