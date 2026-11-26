@@ -121,3 +121,13 @@ def test_un_solo_local_no_mueve_su_zona(cfg):
     t = _tabla(cfg, escalon=True)
     assert t[t.tipo_alerta == "movimiento_zona"].empty
     assert not t[t.restaurante_id == "R007"].en_zona.any()
+
+
+def test_para_app_dice_cuando_lo_habria_visto_la_revision_semanal():
+    cfg = cargar_config("config/rbe.yaml", explicados={"periodo_inicio": None}, tipos={"app_dias_recientes": 400})
+    _, app = tipos.calcular(cfg, panel=_panel(escalon=True), con_app=True)
+    x = next(a for a in app if a["rid"] == "R007")
+    s = x["sem"]
+    assert s["umbral"] == 27.5 and s["semanas"] == 2
+    # el escalón del 35 % se ve también en la semana cerrada; la diferencia con Vigía es de pocas semanas
+    assert s["t"] is not None and abs(s["dias"]) <= 28 and (s["eur"] is None or s["eur"] >= 0)

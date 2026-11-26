@@ -329,6 +329,10 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
                 & ((tabla.estado == "abierta") | (tabla.fecha_fin >= reciente))]
     col = {sid: j for j, sid in enumerate(panel.series.restaurante_id + "|" + panel.series.canal)}
     ok = np.isfinite(panel.V) & np.isfinite(esp) & np.isfinite(aj.z_lento)
+    # cuándo lo habría visto una revisión semanal con el mismo número de avisos que Vigía (ventaja.py)
+    from . import ventaja
+    fin_s, dev_s = ventaja.semanas(panel.V, np.where(np.isfinite(aj.z_lento), esp, np.nan), panel.fechas)
+    av_s = ventaja.avisos_semanales(dev_s, float(c.ventaja.app_umbral_pct), int(c.ventaja.app_semanas))
     out = []
     for k, a in enumerate(sel.itertuples(index=False)):
         t0, td, t1 = fi[a.fecha_inicio], fi[a.fecha_aviso], fi[a.fecha_fin]
@@ -343,6 +347,14 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
             it["i0"] = int(i0)
             it["r"] = [None if not np.isfinite(v) else round(float(v)) for v in panel.V[i0:, j]]
             it["e"] = [None if not np.isfinite(v) else round(float(v)) for v in esp[i0:, j]]
+            ts = ventaja.primer_aviso(av_s, fin_s, j, 1 if a.direccion == "subida" else -1, t0, min(T - 1, t1 + 28))
+            it["sem"] = {"umbral": round(float(c.ventaja.app_umbral_pct) * 100, 1), "semanas": int(c.ventaja.app_semanas),
+                         "t": ts, "dias": None if ts is None else int(ts - td), "eur": None}
+            if ts is not None and ts != td:
+                a0, a1 = sorted((td, ts))
+                v, e = panel.V[a0 + 1:a1 + 1, j], esp[a0 + 1:a1 + 1, j]
+                m = np.isfinite(v) & np.isfinite(e)
+                it["sem"]["eur"] = round(abs(float((v[m] - e[m]).sum())))
             prov = a.provincia if isinstance(a.provincia, str) and a.provincia not in ("N/D", "-") else None
             it["titulo"], it["texto"] = _textos(a, f"{a.restaurante_id} · {_nombre_prov(prov)}" if prov else a.restaurante_id)
         else:

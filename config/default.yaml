@@ -103,6 +103,8 @@ tipos:
     umbral_pct: 0.10              # la revisión semanal avisa si la semana cerrada se sale más de un 10 %…
     semanas: 2                    # …dos semanas seguidas en el mismo sentido
     banco_n: 240                  # cambios inyectados (los mismos que vigia tipos --banco con la misma semilla)
+    app_umbral_pct: 0.275         # la ficha de cada cambio compara con la revisión que da los mismos avisos que Vigía
+    app_semanas: 2                #   (±27,5 % dos semanas seguidas: docs/TIPOS_ALERTA.md, «Cuánto antes avisa Vigía»)
     rejilla_desde: 0.10           # umbrales probados para igualar el número de avisos de Vigía
     rejilla_hasta: 0.50
     rejilla_paso: 0.025
