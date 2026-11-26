@@ -129,6 +129,20 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
 
 ## Comandos
 
+`vigia hoy --fecha AAAA-MM-DD` consulta la simulación al cierre del día. Sin fecha usa el último día
+con registros. La primera ejecución precalcula el histórico y `--recalcular` lo vuelve a calcular.
+`--json` escribe la respuesta del contrato de `/api/dia`.
+
+La simulación lee los CSV locales y guarda `alertas.parquet`, `series.parquet`, `restaurantes.parquet`,
+`dias.parquet` y `avisos_red.parquet` en `outputs/rbe/`. La API debe filtrar las tablas fechadas hasta
+el día solicitado y obtener los canales disponibles a partir de `series.parquet`. Las fechas usan
+AAAA-MM-DD. Las series almacenan las filas observadas y la escala de cada patrón; la API puede
+completar los huecos con nulos al responder. Ninguno de esos ficheros se versiona.
+
+El patrón y su variabilidad se ajustan con los días anteriores. La comparación de la red usa la foto
+observada al cierre de ese día. La simulación aplica la exclusión por reforma a partir de la
+reapertura observada, ya que la fecha de cierre en el maestro se deduce retrospectivamente.
+
 `vigia hoy`, `vigia entrega` y `vigia banco` ya están dados de alta. Cada uno lo completa su módulo, **sin tocar `cli.py`**:
 
 | Comando | Módulo | Opciones que ya tiene | Issue |
