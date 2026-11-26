@@ -101,7 +101,7 @@ opcional. Las fechas van en AAAA-MM-DD y los números, sin redondear para pantal
 | `GET /api/serie` | `fecha`?, `restaurante`, `canal`, `desde`?, `hasta`? | `dia_simulado`, `restaurante_id`, `canal`, `puntos` |
 | `GET /api/red` | `fecha`?, `desde`?, `hasta`? | `dia_simulado`, `puntos`, `locales` |
 | `GET /api/restaurante` | `fecha`?, `id` | `dia_simulado`, `restaurante`, `ultimas_alertas` |
-| `POST /api/copilot` | `fecha`?, `pregunta`, `alerta_id`?, `idioma`?, `historial`? | `dia_simulado`, `texto`, `origen`, `aviso`, `herramientas`, `tarjetas`, `grafico` |
+| `POST /api/copilot` | `fecha`?, `pregunta`, `alerta_id`?, `idioma`?, `historial`?, `tareas`? | `dia_simulado`, `texto`, `origen`, `aviso`, `herramientas`, `tarjetas`, `grafico` |
 | `POST /api/feedback` | `fecha`?, `alerta_id`, `valor` | `guardado` |
 
 Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `{"error": …, "que_hacer": …}`.
@@ -121,7 +121,9 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
   mapa de la vista Hoy.
 - **restaurante**: `provincia` y `comunidad` son null en los locales sin datos de maestro. Los códigos (`fs`, `il`…)
   viajan tal cual; la web los traduce.
-- **copilot**: `historial` lleva los turnos anteriores (`rol`: `persona` o `vigia`). La respuesta dice qué consultó
+- **copilot**: `historial` lleva los turnos anteriores (`rol`: `persona` o `vigia`). `tareas` lleva las tareas de la
+  app, que viven en el navegador (`texto`, `estado`: `pend`, `curso` o `hecho`, y `alerta_id`), para poder preguntar
+  por ellas. La respuesta dice qué consultó
   (`herramientas`), si redactó la IA o la plantilla (`origen`) y, si hace falta, trae `tarjetas` y un `grafico`.
 - **feedback**: valores `util`, `conocida`, `ruido` o vacío para retirarla.
 

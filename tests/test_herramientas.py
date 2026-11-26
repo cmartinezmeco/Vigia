@@ -15,7 +15,8 @@ VALIDAS = {
     "serie_restaurante": {"restaurante": "R901", "canal": "domicilio"},
     "comparar_restaurantes": {"restaurantes": ["R901", "R902", "R904"], "canal": "domicilio"},
     "comparar_canales": {"restaurante": "R901"}, "ranking": {"agrupar": "provincia", "por": "perdido"},
-    "estado_calendario": {"provincia": "Madrid"}, "definir_termino": {"termino": "impacto"}}
+    "estado_calendario": {"provincia": "Madrid"}, "definir_termino": {"termino": "impacto"}, "buscar_cambios": {},
+    "estado_red": {}, "patrones_dia": {}, "dias_compartidos": {}, "mis_tareas": {}}
 
 
 @pytest.fixture
@@ -130,7 +131,9 @@ def test_nada_posterior_al_dia_simulado(fuente, nombre):
     assert futuras == []
     # y da lo mismo que si los datos posteriores no existieran
     corte = Fuente([a for a in fuente.alertas if a["fecha"] <= dia], fuente.restaurantes,
-                   {k: [p for p in ps if p["fecha"] <= dia] for k, ps in fuente.series.items()})
+                   {k: [p for p in ps if p["fecha"] <= dia] for k, ps in fuente.series.items()},
+                   cambios=[c for c in fuente.cambios if c["fecha_aviso"] <= dia],
+                   grupos={f: g for f, g in fuente.grupos.items() if f <= dia}, avisos=[a for a in fuente.avisos if a["fecha"] <= dia])
     assert Herramientas(corte, dia).ejecutar(nombre, args) == r
 
 
@@ -188,3 +191,102 @@ def test_los_textos_no_llevan_jerga(h):
         t = h.ejecutar(n, a)["texto"].lower()
         for p in ("z-score", "outlier", "baseline", "residuo", "desviación típica", "modelo", "mad"):
             assert f" {p} " not in f" {t} ", (n, p)
+
+
+# ------------------------------------------------------------------ cambios de nivel, de tendencia y zonas (#115)
+def test_cambios_abiertos_por_defecto_y_lo_que_mas_pesa_primero(h):
+    r = h.ejecutar("buscar_cambios")
+    d = r["datos"]
+    assert r["aviso"] is None and d["estado"] == "abiertos" and d["total"] == d["abiertos"] == 3
+    assert [x["restaurante_id"] or x["lugar"] for x in d["cambios"]] == ["R901", "Galicia", "R904"]
+    assert "R903" not in r["texto"]                         # se avisa el 02/10, después del día que se mira
+    assert r["tarjetas"] == [] and r["grafico"]["tipo"] == "barras"
+
+
+@pytest.mark.parametrize("args, esperados", [
+    ({"tipo": "movimiento_zona"}, ["Galicia"]),
+    ({"restaurante": "R901", "canal": "sala"}, ["R901"]),
+    ({"comunidad": "Galicia"}, ["Galicia", "R904"]),
+    ({"provincia": "Pontevedra"}, ["R904"]),
+    ({"sentido": "subida", "estado": "todos"}, ["R902"]),
+    ({"estado": "cerrados"}, ["R902"]),
+    ({"desde": "2026-08-02", "hasta": "2026-08-31"}, ["R904", "R902"]),
+])
+def test_cambios_con_filtros(h, args, esperados):
+    r = h.ejecutar("buscar_cambios", args)
+    assert r["aviso"] is None
+    assert [x["restaurante_id"] or x["lugar"] for x in r["datos"]["cambios"]] == esperados
+    assert genai.cifras_no_respaldadas(r["texto"], respaldo(r)) == set()
+
+
+def test_cambios_sin_resultado_y_peticiones_imposibles(h):
+    assert h.ejecutar("buscar_cambios", {"restaurante": "R905"})["texto"].startswith("No hay")
+    assert "No existe" in h.ejecutar("buscar_cambios", {"restaurante": "R999"})["aviso"]
+    assert h.ejecutar("buscar_cambios", {"tipo": "dia_atipico"})["aviso"]
+    sin = Herramientas(Fuente(**{**Fuente.desde_ejemplos(EJEMPLOS).__dict__, "cambios": []}))
+    assert "vigia detectar" in sin.ejecutar("buscar_cambios")["aviso"]
+
+
+def test_cambios_no_ven_el_futuro():
+    h = Herramientas(Fuente.desde_ejemplos(EJEMPLOS), "2026-09-20")
+    r = h.ejecutar("buscar_cambios")
+    filas = {x["restaurante_id"]: x for x in r["datos"]["cambios"]}
+    assert set(filas) == {"R901", "R904"}                    # la zona se avisa el 23/09
+    # el 20/09 seguían abiertos: ni sus días ni sus cifras finales se conocían aún
+    assert filas["R901"]["dias"] == 13 and filas["R901"]["fecha_fin"] == "2026-09-20"
+    assert filas["R901"]["impacto_eur"] is None and "%" not in r["texto"] and r["grafico"] is None
+
+
+# ------------------------------------------------------------------ todo lo que enseña la app (#116)
+def test_la_red_semana_a_semana(h):
+    d = h.ejecutar("estado_red")["datos"]
+    assert d["agrupar"] == "red" and len(d["filas"]) == 1 and len(d["filas"][0]["semanas"]) == 4
+    # cuadra con sumar ventas y lo habitual de los días comparables de todos los locales
+    real = hab = 0.0
+    for ps in h._series.values():
+        for p in ps:
+            if p["fecha"] >= d["desde"] and p["evaluable"] and p["ventas"] is not None and p["ventas_esperadas"]:
+                real, hab = real + p["ventas"], hab + p["ventas_esperadas"]
+    assert d["filas"][0]["desviacion_pct"] == round((real / hab - 1) * 100, 1)
+
+
+@pytest.mark.parametrize("agrupar, grupos", [("comunidad", 5), ("provincia", 5), ("tipologia", 3), ("restaurante", 5)])
+def test_la_red_por_grupos_de_peor_a_mejor(h, agrupar, grupos):
+    r = h.ejecutar("estado_red", {"agrupar": agrupar, "semanas": 2})
+    filas = r["datos"]["filas"]
+    assert len(filas) == grupos and [x["desviacion_pct"] for x in filas] == sorted(x["desviacion_pct"] for x in filas)
+    assert genai.cifras_no_respaldadas(r["texto"], respaldo(r)) == set()
+    mejor = h.ejecutar("estado_red", {"agrupar": agrupar, "semanas": 2, "orden": "mejor"})["datos"]["filas"]
+    assert mejor[0]["desviacion_pct"] == filas[-1]["desviacion_pct"]
+
+
+def test_la_red_por_tipo_de_local_con_nombres_de_negocio(h):
+    texto = h.ejecutar("estado_red", {"agrupar": "tipologia"})["texto"]
+    assert "Edificio propio" in texto and "Calle o centro comercial" in texto and " fs " not in texto
+
+
+def test_patrones_y_lo_que_mas_dinero_mueve(h):
+    r = h.ejecutar("patrones_dia")
+    d = r["datos"]
+    assert len(d["patrones"]) == 1 and d["mas_dinero"][0]["que"] == "patrón"
+    eur = [abs(x["eur"]) for x in d["mas_dinero"]]
+    assert eur == sorted(eur, reverse=True)
+    # una alerta que ya está en el patrón no se cuenta otra vez suelta
+    assert not any(x.get("alerta_id") == "R904-domicilio-20260930" for x in d["mas_dinero"])
+    assert "solo los del 30/09/2026" in h.ejecutar("patrones_dia", {"fecha": "2026-09-29"})["aviso"]
+
+
+def test_dias_compartidos(h):
+    r = h.ejecutar("dias_compartidos")
+    assert r["datos"]["total"] == 1 and "Galicia" in r["texto"]
+    assert h.ejecutar("dias_compartidos", {"desde": "2026-08-02", "hasta": "2026-08-31"})["texto"].startswith("No hay días compartidos")
+
+
+def test_tareas_que_llegan_con_la_pregunta(fuente):
+    tareas = [{"texto": "Llamar al gerente", "estado": "pend", "alerta_id": "R901-domicilio-20260930"},
+              {"texto": "Revisar la caja", "estado": "hecho", "alerta_id": None}, {"texto": "raro", "estado": "otro"}]
+    h = Herramientas(fuente, tareas=tareas)
+    d = h.ejecutar("mis_tareas")["datos"]
+    assert d["total"] == 2 and d["por_estado"] == {"pend": 1, "curso": 0, "hecho": 1}
+    assert [t["texto"] for t in h.ejecutar("mis_tareas", {"estado": "pend"})["datos"]["tareas"]] == ["Llamar al gerente"]
+    assert "Aún no hay tareas" in Herramientas(fuente).ejecutar("mis_tareas")["texto"]

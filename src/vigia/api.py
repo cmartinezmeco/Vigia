@@ -126,6 +126,16 @@ class DatosAPI:
             avisos = [{**a, "fecha": dia["dia_simulado"]} for a in dia["avisos_red"]]
             self.ejemplos = dict(alertas=fuente.alertas, restaurantes=fuente.restaurantes,
                                  series=series, dias=dias, avisos_red=avisos)
+            self.cambios = fuente.cambios
+        else:
+            # Cambios de nivel, de tendencia y zonas (salida_app.cambios): opcionales, para el asistente
+            ruta = salida / "cambios.parquet"
+            if ruta.is_file():
+                from pyarrow import parquet
+
+                self.cambios = parquet.read_table(ruta).to_pylist()
+            else:
+                self.cambios = []
         self.dias = {r["fecha"]: r for r in self.leer("dias")}
         self.primera, self.ultima = min(self.dias), max(self.dias)
         self.restaurantes = {r["restaurante_id"]: r for r in self.leer("restaurantes")}
@@ -302,11 +312,14 @@ class DatosAPI:
             for ps in series.values():
                 ps.sort(key=lambda p: p["fecha"])
             self._fuentes_chat = {dia: herramientas.Fuente(self.leer("alertas", fecha=("<=", dia)),
-                                                           list(self.restaurantes.values()), series)}
+                                                           list(self.restaurantes.values()), series,
+                                                           cambios=self.cambios, grupos={dia: self.grupos(dia)},
+                                                           avisos=self.leer("avisos_red", fecha=("<=", dia)))}
         return self._fuentes_chat[dia]
 
-    def copilot(self, pregunta: str, fecha=None, alerta_id=None, idioma=None, historial=None) -> dict:
-        """Con modelo (self.llm), el chat con herramientas y memoria de chat.py; sin modelo, la plantilla."""
+    def copilot(self, pregunta: str, fecha=None, alerta_id=None, idioma=None, historial=None, tareas=None) -> dict:
+        """Con modelo (self.llm), el chat con herramientas y memoria de chat.py; sin modelo, la plantilla.
+        `tareas` son las de la app (viven en el navegador): llegan con la pregunta para que se pueda preguntar por ellas."""
         from . import chat
 
         if not pregunta.strip():
@@ -314,7 +327,7 @@ class DatosAPI:
         dia = self._dia(fecha)
         if alerta_id and not self.leer("alertas", alerta_id=("=", alerta_id), fecha=("<=", dia)):
             raise ErrorAPI("Alerta desconocida para el día simulado.", 404)
-        h = herramientas.Herramientas(self._fuente_chat(dia), dia)
+        h = herramientas.Herramientas(self._fuente_chat(dia), dia, tareas)
         r = chat.conversar(pregunta, h, self.llm, historial, idioma or "es", alerta_id, self.registro_chat)
         return {"dia_simulado": dia, **r}
 
