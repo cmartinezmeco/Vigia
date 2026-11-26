@@ -153,20 +153,40 @@ vigia servir                             # copilot con IA en la aplicación
 vigia preguntar "¿Qué tengo que mirar primero esta semana?"
 ```
 
-Con **Azure OpenAI** (el servicio de la plataforma de IndesIA), los tres datos están en el PDF de accesos de
-Teams. En PowerShell:
+Para usar **Claude de IndesIA**, guarda estos campos en `.env.local` en la raíz del proyecto.
+Usa la URL completa de «Endpoint (Anthropic)» del PDF y la clave «LLM endpoints» de 1Password.
 
-```powershell
-$env:VIGIA_LLM_PROVIDER = "azure"
-$env:AZURE_OPENAI_ENDPOINT = "https://<recurso>.openai.azure.com/"
-$env:AZURE_OPENAI_API_KEY = "<clave>"
-$env:AZURE_OPENAI_DEPLOYMENT = "<nombre del despliegue>"
-vigia servir
+```dotenv
+VIGIA_LLM_PROVIDER=claude-indesia
+VIGIA_LLM_MODEL=claude-sonnet-5-5
+ANTHROPIC_ENDPOINT=https://<recurso>.services.ai.azure.com/anthropic/v1/messages
+AZURE_OPENAI_API_KEY=<clave LLM endpoints>
 ```
 
-Si falta alguno de los tres, Vigía avisa al arrancar y sigue con las plantillas. La versión de la API se puede
-cambiar con `AZURE_OPENAI_API_VERSION`. Las claves solo se leen de variables de entorno: no se escriben en el
-código ni en la configuración.
+Reinicia `vigia servir` y pregunta por una alerta en el chat. El pie «Redactado por la IA»
+identifica una respuesta que superó el control de cifras. Si el servicio falla, se muestra la respuesta estándar.
+El servidor envía la pregunta y las fichas de las alertas seleccionadas al recurso configurado.
+
+Para probar **Azure OpenAI de IndesIA** en el mismo equipo, conserva la clave compartida
+`AZURE_OPENAI_API_KEY`, cambia el valor de `VIGIA_LLM_PROVIDER` en `.env.local` y completa estos campos.
+Copia la URL completa de «Endpoint (OpenAI)» del PDF, incluida la versión de API.
+
+```dotenv
+VIGIA_LLM_PROVIDER=azure
+AZURE_OPENAI_ENDPOINT=https://<recurso>.cognitiveservices.azure.com/openai/responses?api-version=2025-04-01-preview
+AZURE_OPENAI_DEPLOYMENT=<nombre exacto del despliegue que confirme IndesIA>
+```
+
+**Estado de la issue #19 (26/11/2026).** Claude Sonnet respondió desde el chat de Vigía.
+Azure OpenAI devolvió HTTP 404 de modelo o despliegue en la URL de Responses del PDF con los nombres probados.
+Queda confirmar con IndesIA el valor exacto de `model` y si el despliegue está activo en ese recurso.
+
+**Comprobación en la web.** Con las alertas generadas, ejecuta `vigia servir`, abre
+`http://localhost:8000`, entra en el detalle de una alerta y pregunta «¿Qué conviene revisar?».
+Comprueba que la respuesta lleva el pie «Redactado por la IA · cifras comprobadas por el motor».
+El mensaje de arranque indica que hay un proveedor configurado. Ese pie confirma que respondió a la pregunta.
+Para volver a Claude, cambia el selector a `claude-indesia` y reinicia el servidor.
+Las variables ya definidas en la terminal tienen prioridad sobre `.env.local`, que Git ignora.
 
 La IA redacta, no calcula: recibe fichas de hechos ya verificados y cada respuesta pasa un control que descarta
 cualquier cifra que no esté en esas fichas. Si falla la red o el control, se muestra la explicación de plantilla.
