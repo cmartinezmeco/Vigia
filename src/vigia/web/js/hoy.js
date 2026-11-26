@@ -72,9 +72,7 @@ function vInicio(m) {
   const yaMontada = !!$('#hoy-c', m);
   m.innerHTML = `<header class="saludo-e" id="hoy-c"><div class="dia-cab">
       <span class="eti"><span class="sello">${ic('reloj', 12)} Retrospectivo</span><span data-hoy-orig></span></span>
-      <div class="dia-nav"><button type="button" class="ib" data-dia="-1" aria-label="Día anterior">${ic('izq', 18, 2.4)}</button>
-        <span class="dia-f"><button type="button" class="fecha-dia" id="hoy-f" aria-haspopup="dialog" aria-expanded="false" title="Elegir otro día"></button><div class="cal" id="hoy-cal" role="dialog" aria-label="Elegir el día simulado" hidden></div></span>
-        <button type="button" class="ib" data-dia="1" aria-label="Día siguiente">${ic('dcha', 18, 2.4)}</button></div>
+      <div class="dia-nav"><span class="dia-f"><span class="fecha-dia" id="hoy-f"></span></span></div>
       <h1 class="saludo"><span class="realce" data-hoy-titulo>Preparando el día…</span></h1></div>
       <div class="acc"><button class="btn pri" id="b-brief">${ic('chispa', 15)} Empezar el briefing</button><a class="btn" href="#red">Abrir la red ${ic('dcha', 14, 2.2)}</a></div></header>
     <div class="fila-heroe">
@@ -83,10 +81,11 @@ function vInicio(m) {
         <p class="pista-m">Pulsa una provincia para ver sus locales.</p><span class="asa" aria-hidden="true"></span></section>
       <section class="ventana v-cifras" aria-label="El día en cifras"><h2 class="h2">El día en cifras</h2><div class="gauges cinco" id="hoy-cifras"></div></section>
     </div>
+    <section class="ventana v-ahora" id="hoy-ahora" aria-label="Lo que se está moviendo ahora"></section>
     <section class="ventana v-brief" id="guia" aria-label="Briefing del día"></section>
     <div id="hoy-avisos"></div>
     <div id="hoy-grupos"></div>
-    <section class="ventana v-lista" aria-label="Qué mirar hoy"><div class="cab-v"><h2 class="h2">Qué mirar hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
+    <section class="ventana v-lista" aria-label="Días atípicos de hoy"><div class="cab-v"><h2 class="h2">Días atípicos de hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
     <div class="fila-red">
       <section class="ventana v-evol" aria-label="La red día a día"><div class="cab-v"><h2 class="h2">La red día a día</h2><span class="sub" id="hoy-evol-s">toda la red frente a lo habitual y alertas de cada día</span></div><div id="hoy-evol" class="evol"></div></section>
       <section class="ventana" id="t-mini"></section>
@@ -100,8 +99,8 @@ function vInicio(m) {
   });
   pintarTareasMini();
   $('#b-brief', m).onclick = () => $('#guia').scrollIntoView({ behavior: MOV ? 'smooth' : 'auto', block: 'start' });
-  $$('[data-dia]', m).forEach(b => b.onclick = () => irDia(masDias(DIA.fecha, +b.dataset.dia)));
-  $('#hoy-f', m).onclick = ev => { ev.stopPropagation(); if (!DIA.api) return; calendario($('#hoy-cal', m), $('#hoy-f', m), { dia: idxF(DIA.fecha), min: idxF(DIA.min), max: idxF(DIA.max), alElegir: i => irDia(fDeIdx(i)) }); };
+  /* sin navegar por días: la portada es siempre el último día con datos */
+  pintarAhora();
   if (DIA.datos) pintarDia(DIA.datos, !yaMontada);
   else irDia(DIA.fecha, true);
 }
@@ -118,21 +117,19 @@ async function irDia(f, anim = false) {
 function pintarDia(x, anim) {
   const m = $('#vista'), r = x.resumen, i = idxF(x.fecha), d = dt(i), n = x.filas.length;
   /* cabecera */
-  $('#hoy-f', m).textContent = `${cap(DSEM[d.getUTCDay()])} ${fecha(i, true)} ${FECHAS_I18N[IDI].de}${d.getUTCFullYear()}`;
-  $('[data-hoy-orig]', m).textContent = DIA.api ? ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`
-    : DIA.sinHistorico ? ' · último día calculado · para cambiar de día, ejecuta vigia detectar y reinicia vigia servir'
-      : ' · último día con datos · para moverte de día, abre Vigía con vigia servir';
-  $('[data-hoy-titulo]', m).textContent = n ? `${r.alertas_altas ? `${r.alertas_altas} de prioridad alta y ` : ''}${n} ${n === 1 ? 'alerta' : 'alertas'} que mirar.` : 'Ningún restaurante se sale de lo habitual.';
-  $$('[data-dia]', m).forEach(b => { b.hidden = !DIA.api; b.disabled = !DIA.api || (+b.dataset.dia < 0 ? x.fecha <= DIA.min : x.fecha >= DIA.max); });
-  $('#hoy-f', m).disabled = !DIA.api;
+  $('#hoy-f', m).textContent = `Datos hasta el ${DSEM[d.getUTCDay()]} ${fecha(i, true)} ${FECHAS_I18N[IDI].de}${d.getUTCFullYear()}`;
+  $('[data-hoy-orig]', m).textContent = ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`;
+  const act = tiposActivos(), na = act.length + n;
+  $('[data-hoy-titulo]', m).textContent = na ? `${na} ${na === 1 ? 'cosa' : 'cosas'} que mirar ahora.` : 'Ningún restaurante se sale de lo habitual.';
   /* cifras */
   const c = $('#hoy-cifras', m), tot = Math.abs(r.eur_por_debajo) + r.eur_por_encima || 1;
   c.classList.toggle('quieto', !anim);
-  c.innerHTML = gauge({ n: r.alertas_altas, contar: anim, txt: 'alertas de prioridad alta', sub: `de ${r.alertas} ${r.alertas === 1 ? 'alerta' : 'alertas'} del día`, f: r.alertas_altas / Math.max(1, r.alertas), col: 'url(#gradAnillo)' })
-    + gauge({ n: r.eur_por_debajo, fmt: 'eurk', contar: anim, cls: r.eur_por_debajo ? 'baja-tx' : '', txt: 'por debajo de lo habitual', sub: 'suma de las caídas · euros escalados', f: Math.abs(r.eur_por_debajo) / tot, col: 'url(#gBajaH)' })
-    + gauge({ n: r.eur_por_encima, fmt: 'eurk', contar: anim, cls: r.eur_por_encima ? 'sube-tx' : '', txt: 'por encima de lo habitual', sub: 'suma de las subidas', f: r.eur_por_encima / tot, col: 'url(#gOk)' })
-    + gauge({ n: r.restaurantes_revisados, contar: anim, txt: 'restaurantes revisados', sub: `${r.restaurantes_con_alerta} con alguna alerta`, f: r.restaurantes_con_alerta / Math.max(1, r.restaurantes_revisados), col: 'url(#gEsc)' })
-    + gauge({ n: x.avisos.length, contar: anim, txt: x.avisos.length === 1 ? 'día compartido' : 'días compartidos', sub: x.avisos.length ? 'avisos de red, aparte' : 'ningún evento general', f: x.avisos.length ? 1 : 0, col: 'url(#gEsc)' });
+  const cuenta = t => act.filter(y => y.tipo === t).length, locAct = new Set(act.filter(y => y.rid).map(y => y.rid).concat(x.filas.map(f => f.rid))).size;
+  c.innerHTML = gauge({ n: cuenta('movimiento_zona'), contar: anim, txt: 'zonas que se mueven', sub: 'comunidades enteras, varias semanas', f: cuenta('movimiento_zona') ? 1 : 0, col: 'url(#gEsc)' })
+    + gauge({ n: cuenta('cambio_tendencia'), contar: anim, txt: 'tendencias abiertas', sub: 'se alejan semana a semana', f: cuenta('cambio_tendencia') / Math.max(1, act.length), col: 'url(#gradAnillo)' })
+    + gauge({ n: cuenta('cambio_nivel'), contar: anim, txt: 'cambios de nivel abiertos', sub: 'venden a otro nivel desde un día', f: cuenta('cambio_nivel') / Math.max(1, act.length), col: 'url(#gradAnillo)' })
+    + gauge({ n, contar: anim, txt: n === 1 ? 'día atípico hoy' : 'días atípicos hoy', sub: `${r.alertas_altas} de prioridad alta · ${eurK(r.eur_por_debajo)} en caídas`, f: r.alertas_altas / Math.max(1, n), col: 'url(#gBajaH)' })
+    + gauge({ n: r.restaurantes_revisados, contar: anim, txt: 'restaurantes revisados', sub: `${locAct} con algo abierto`, f: locAct / Math.max(1, r.restaurantes_revisados), col: 'url(#gEsc)' });
   if (anim) contar(c);
   animarGauges(c);
   /* aviso de evento compartido: no son alertas de un local */
@@ -213,10 +210,9 @@ function evolucionRed(host, puntos, anim) {
     const i = indice(ev), p = puntos[i];
     guia.setAttribute('visibility', 'visible'); guia.setAttribute('x1', X(i)); guia.setAttribute('x2', X(i));
     if (p.desviacion_pct != null) { bola.setAttribute('visibility', 'visible'); bola.setAttribute('cx', X(i)); bola.setAttribute('cy', Y(p.desviacion_pct)); } else bola.setAttribute('visibility', 'hidden');
-    tip.ver(`<b>${cap(DSEM[dt(idxF(p.fecha)).getUTCDay()])} ${fecha(idxF(p.fecha))}</b><br>${p.desviacion_pct == null ? 'Sin comparación: el calendario explica el día en toda la red' : `Toda la red: ${pct(p.desviacion_pct)} frente a lo habitual`}<br>${p.alertas} ${p.alertas === 1 ? 'alerta' : 'alertas'}: ${p.caidas} ${p.caidas === 1 ? 'caída' : 'caídas'} y ${p.subidas} ${p.subidas === 1 ? 'subida' : 'subidas'}${DIA.api && i < N - 1 ? '<br><small>Pulsa para ir a ese día</small>' : ''}`, ev.clientX, ev.clientY);
+    tip.ver(`<b>${cap(DSEM[dt(idxF(p.fecha)).getUTCDay()])} ${fecha(idxF(p.fecha))}</b><br>${p.desviacion_pct == null ? 'Sin comparación: el calendario explica el día en toda la red' : `Toda la red: ${pct(p.desviacion_pct)} frente a lo habitual`}<br>${p.alertas} ${p.alertas === 1 ? 'alerta' : 'alertas'}: ${p.caidas} ${p.caidas === 1 ? 'caída' : 'caídas'} y ${p.subidas} ${p.subidas === 1 ? 'subida' : 'subidas'}`, ev.clientX, ev.clientY);
   };
   host.onpointerleave = () => { guia.setAttribute('visibility', 'hidden'); bola.setAttribute('visibility', 'hidden'); tip.fuera(); };
-  host.onclick = ev => { if (!DIA.api) return; const i = indice(ev); if (i < N - 1) { tip.fuera(); irDia(puntos[i].fecha); } };
 }
 function pintarTareasMini() {
   const h = $('#t-mini'); if (!h) return; const { n, h: hh } = progresoTareas();
@@ -256,7 +252,7 @@ function cartaHTML(k) {
 }
 function pintarGuia() {
   const g = $('#guia'); if (!g) return;
-  const cab = n => `<div class="guia-cab"><span class="spot-ia">${ic('chispa', 16)}</span><div><h2 class="h2">Briefing del día</h2><span class="sub">Preparado por la IA · ${n} ${n === 1 ? 'alerta' : 'alertas'} del día simulado, de más a menos prioritaria. Pasa la carta y va al final del mazo.</span></div>`;
+  const cab = n => `<div class="guia-cab"><span class="spot-ia">${ic('chispa', 16)}</span><div><h2 class="h2">Briefing del día</h2><span class="sub">Preparado por la IA · ${n} ${n === 1 ? 'día atípico' : 'días atípicos'} del último día, de más a menos prioritario. Pasa la carta y va al final del mazo.</span></div>`;
   if (!BARAJA) { g.innerHTML = cab(DIA.datos ? Math.min(BARAJA_N, DIA.datos.filas.length) : 0) + `</div><p class="sub guia-carga"><span class="puntos-esc"><i></i><i></i><i></i></span> Preparando las cartas del día…</p>`; return; }
   const N = GUIA_N(); K.paso = ((K.paso % N) + N) % N;
   g.innerHTML = cab(BARAJA.length) + `<div class="nav-b"><button type="button" class="ib" data-mov="-1" aria-label="Carta anterior">${ic('izq', 16, 2.4)}</button><div class="pasos-d">${Array.from({ length: N }, (_, k) => `<button type="button" data-ir="${k}" aria-label="${k < N - 1 ? 'Alerta ' + (k + 1) : 'Resumen'}"></button>`).join('')}</div><button type="button" class="ib" data-mov="1" aria-label="Siguiente carta">${ic('dcha', 16, 2.4)}</button></div></div>
