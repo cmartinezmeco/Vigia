@@ -54,6 +54,11 @@ def _coord(prov, orden: int):
     return geo.situar(prov if isinstance(prov, str) else "", "ES", orden) or (40.2, -3.6)
 
 
+def ultimo_metrica(g: pd.DataFrame) -> str:
+    """La métrica que manda en el último día del episodio: «tickets» o la de ventas (sola o con tickets)."""
+    return "tickets" if str(g.metrica.iloc[-1]) == "tickets" else "ventas"
+
+
 def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.DataFrame:
     """Agrupa las alertas diarias en episodios (mismo restaurante, canal y sentido, días seguidos)."""
     D = res.D
@@ -75,6 +80,10 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
         tk, tke = float(g.tickets.sum()), float(g.tickets_esperados.sum())
         imp = real - esp
         tickets_pct = (tk / tke - 1) * 100 if tke > 0 else 0.0
+        # La desviación del episodio es la de la métrica que manda, como en anomalias.csv y en la API (issue 104)
+        desv = round(tickets_pct if ultimo_metrica(g) == "tickets" else ((real / esp - 1) * 100 if esp > 0 else 0.0), 1)
+        if len(g) == 1 and g.metrica.iloc[0] in ("ventas", "tickets"):
+            desv = float(g.desviacion_pct.iloc[0])          # un solo día: el mismo porcentaje que la entrega
         tm_pct = ((real / max(tk, 1)) / (esp / max(tke, 1e-9)) - 1) * 100 if esp > 0 and tke > 0 else 0.0
         palanca = "tickets" if abs(tickets_pct) >= 2 * abs(tm_pct) else ("ticket_medio" if abs(tm_pct) >= 2 * abs(tickets_pct) else "ambos")
         zmax = float(g.rareza.max())
@@ -96,10 +105,10 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
             "tipo_alerta": "puntual", "direccion": "caída" if g.tipo.iloc[0] == "caida" else "subida",
             "fecha_inicio": D.fechas[t0], "fecha_fin": D.fechas[t1], "fecha_deteccion": D.fechas[t1], "dias": dias,
             "dia_semana": DIAS[D.fechas[t0].dayofweek],
-            "estado": "abierta" if t1 >= D.T - 3 else "cerrada",
+            # Abierta: sigue el último día, como «Qué mirar hoy» y «Abiertas hoy» de La red (issue 104)
+            "estado": "abierta" if t1 >= D.T - 1 else "cerrada",
             "real_eur": round(real, 2), "esperado_eur": round(esp, 2),
-            "desviacion_pct": round((real / esp - 1) * 100, 1) if esp > 0 else 0.0,
-            "impacto_eur": round(imp, 2), "desviacion_actual_pct": round((real / esp - 1) * 100, 1) if esp > 0 else 0.0,
+            "desviacion_pct": desv, "impacto_eur": round(imp, 2), "desviacion_actual_pct": desv,
             "impacto_proyectado_4s_eur": None, "palanca": palanca, "tickets_pct": round(tickets_pct, 1),
             "ticket_medio_pct": round(tm_pct, 1), "comparables_pct": round(merc, 1),
             "comunidad_pct": round(float(comp), 1) if np.isfinite(comp) else None,
