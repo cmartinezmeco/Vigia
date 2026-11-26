@@ -46,10 +46,9 @@ temporal en tres bandas.
   una se acerca a sus locales), las cifras del día en arcos, el briefing en baraja (una carta por alerta abierta,
   con su gráfico y el plan de la IA para aceptarlo), la red semana a semana, el simulador «¿y si no hacemos
   nada?», la bandeja de tareas y el pulso por comunidad.
-  Encima de «Qué mirar hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: alertas parecidas en varios locales con algo en
-  común. Cada uno lleva su anillo de puntos, los euros en conjunto junto al % medio y los locales, los días que lleva,
-  si va a más y la lista de sus locales. Al lado, una pantalla de fósforo con los cuatro cuadrantes (grande o pequeño
-  por euros por local; en un local o en varios). El texto habla de un posible origen común, nunca de una causa.
+  Encima de «Qué mirar hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
+  patrón con en cuántos locales y cuánto dinero en conjunto, el % medio y los días. Al desplegarla, sus locales (cada
+  uno abre su detalle) y qué conviene revisar, como hipótesis.
 - **Alertas.** Todas las alertas en tarjetas con su anillo de prioridad, abiertas primero. Filtros por estado,
   comunidad, provincia, canal, prioridad, caída o subida, tamaño, tipo de local y ubicación, o escribiendo al asistente
   como se habla («Madrid que caen»). Las opciones salen de los datos. La pestaña **Histórico** muestra las alertas en

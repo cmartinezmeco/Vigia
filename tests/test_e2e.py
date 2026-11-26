@@ -358,20 +358,20 @@ def test_los_codigos_del_maestro_sin_dato_llegan_vacios():
 
 @pytest.mark.parametrize("ancho,alto", [(1440, 900), (390, 844)])
 def test_patrones_en_varios_locales_en_hoy(navegador, url, ancho, alto):
-    """Un grupo del contrato se pinta en Hoy encima de las alertas sueltas: tarjeta, cuadrantes y lista de locales."""
+    """Un patrón del contrato se pinta en Hoy encima de las alertas sueltas: locales, euros y lista de locales."""
     grupo = json.loads((Path(__file__).parent / "fixtures" / "dia.json").read_text(encoding="utf-8"))["grupos"][0]
     pg, errores = _pagina(navegador, url, ancho, alto)
     pg.wait_for_function("DIA.datos")
     pg.evaluate("g => { DIA.datos.grupos = [g]; pintarGrupos(DIA.datos); }", grupo)
     tarjeta = pg.locator(".v-grupos .gr-t")
     assert tarjeta.count() == 1
-    assert "Domicilio cae en 9 locales de Galicia" in tarjeta.inner_text()
-    assert pg.locator(".v-grupos .gr-p").count() == 1
+    texto = tarjeta.inner_text().casefold()
+    assert "9" in texto and "locales" in texto and "4.121" in texto and "galicia" in texto
     # encima de «Qué mirar hoy»
     assert pg.evaluate("document.querySelector('.v-grupos').compareDocumentPosition(document.querySelector('.v-lista')) & Node.DOCUMENT_POSITION_FOLLOWING")
-    assert pg.locator(".gr-locs").is_hidden()
+    assert pg.locator(".gr-det").is_hidden()
     pg.locator("[data-gr-ver]").click()
-    assert pg.locator(".gr-locs").is_visible()
+    assert pg.locator(".gr-det").is_visible()
     assert not _desbordes(pg, ancho)
     assert pg.evaluate("document.documentElement.scrollWidth") <= ancho
     assert not errores, errores
