@@ -132,11 +132,28 @@ def cambios(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.
 
 
 # ------------------------------------------------------------------ movimiento de zona
+def _semanas_zona(panel: Panel, ok: np.ndarray, esp: np.ndarray, idx: np.ndarray, ini: int, n_sem: int):
+    """Por semanas: la desviación típica de los locales de la zona (mediana de cada restaurante · canal, en log) y
+    las ventas y lo esperado sumados. La mediana hace falta para que un solo local que cae mucho no mueva su zona."""
+    V = np.where(ok[ini:, idx], panel.V[ini:, idx], 0.0).reshape(n_sem, 7, len(idx))
+    E = np.where(ok[ini:, idx], esp[ini:, idx], 0.0).reshape(n_sem, 7, len(idx))
+    n = ok[ini:, idx].reshape(n_sem, 7, len(idx)).sum(axis=1)
+    vs, es = V.sum(axis=1), E.sum(axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        dev_s = np.where((n >= 4) & (es > 0) & (vs > 0), np.log(vs / es), np.nan)
+    validos = np.isfinite(dev_s).sum(axis=1)
+    dev = np.full(n_sem, np.nan)
+    hay = validos >= 3
+    dev[hay] = np.nanmedian(dev_s[hay], axis=1)
+    return dev, vs.sum(axis=1), es.sum(axis=1)
+
+
 def zonas(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.DataFrame:
     """Comunidades enteras desviadas varias semanas seguidas.
 
-    Por semanas (bloques de 7 días que terminan el último día con datos) se suman las ventas y lo esperado de todos
-    los locales de la comunidad en los días comparables. La desviación de la semana es log(ventas / esperado).
+    Por semanas (bloques de 7 días que terminan el último día con datos), la desviación de cada restaurante · canal
+    de la comunidad en los días comparables, log(ventas / esperado), y la de la comunidad es la mediana de todas:
+    tiene que moverse la mayoría de sus locales, no basta con que uno caiga mucho. Los euros son la suma.
     Lo esperado ya lleva el movimiento de toda la red y la estacionalidad propia de cada local, así que lo que queda
     es lo específico de la comunidad. Hay movimiento si la desviación supera el mínimo, con el mismo signo, durante
     `zona_semanas` semanas seguidas y en una comunidad con al menos `zona_min_locales` locales.
@@ -144,7 +161,6 @@ def zonas(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.Da
     c = cfg.tipos.zona
     T = len(panel.fechas)
     ok = np.isfinite(panel.V) & np.isfinite(esp) & np.isfinite(aj.z_lento)
-    V, E = np.where(ok, panel.V, 0.0), np.where(ok, esp, 0.0)
     n_sem = T // 7
     ini = T - n_sem * 7
     minimo, seguidas = np.log1p(float(c.min_pct)), int(c.semanas)
@@ -152,10 +168,7 @@ def zonas(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.Da
     for com, idx in panel.series.groupby("zona").indices.items():
         if com in ("N/D", None) or panel.series.restaurante_id.iloc[idx].nunique() < int(c.min_locales):
             continue
-        v = V[ini:, idx].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
-        e = E[ini:, idx].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            dev = np.where(e > 0, np.log(v / e), np.nan)
+        dev, v, e = _semanas_zona(panel, ok, esp, idx, ini, n_sem)
         signo = np.where(np.abs(dev) >= minimo, np.sign(dev), 0)
         w = 0
         while w < n_sem:
@@ -336,11 +349,9 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
             idx = np.where(panel.series.zona.to_numpy() == a.comunidad)[0]
             n_sem = T // 7
             ini = T - n_sem * 7
-            V = np.where(ok[:, idx], panel.V[:, idx], 0.0)[ini:].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
-            E = np.where(ok[:, idx], esp[:, idx], 0.0)[ini:].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
+            dev, _, _ = _semanas_zona(panel, ok, esp, idx, ini, n_sem)
             w0 = max(0, n_sem - int(c.app_semanas_zona))
-            with np.errstate(divide="ignore", invalid="ignore"):
-                dev = np.where(E > 0, (V / E - 1) * 100, np.nan)[w0:]
+            dev = np.expm1(dev[w0:]) * 100
             it["semA"] = [int(ini + 7 * w) for w in range(w0, n_sem)]
             it["sem"] = [None if not np.isfinite(v) else round(float(v), 1) for v in dev]
             semanas = max(1, round(int(a.dias) / 7))

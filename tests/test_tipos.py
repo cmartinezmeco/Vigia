@@ -114,3 +114,10 @@ def test_para_app_lleva_serie_y_textos():
     for x in app:
         assert x["titulo"] and x["texto"] and x["revisar"] and "nan" not in x["titulo"].lower()
         assert not any(p in (x["titulo"] + x["texto"]).lower() for p in ("cusum", "z-score", "residuo", "baseline"))
+
+
+def test_un_solo_local_no_mueve_su_zona(cfg):
+    """El local que cae un 35 % arrastra la suma de su comunidad (6 locales), pero no la mediana: no hay zona."""
+    t = _tabla(cfg, escalon=True)
+    assert t[t.tipo_alerta == "movimiento_zona"].empty
+    assert not t[t.restaurante_id == "R007"].en_zona.any()
