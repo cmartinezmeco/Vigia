@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: un plan ya en la bandeja no se puede volver a aceptar (el detalle enseña «Plan en tu bandeja · ver tareas»); el deslizador de La red no cambia de largo al arrastrarlo; todas las barras de desplazamiento llevan el estilo de la del chat; «Días atípicos de hoy» pasa a «Alertas de hoy», más compacta.
 - 2026-11-26: medimos cuánto antes avisa Vigía (#114): con el mismo número de avisos que una revisión semanal, avisa antes en más del 60 % de los cambios, una mediana de 3 a 9 días; una revisión semanal laxa avisa antes pero con 6,5 veces más avisos. Los euros, solo como mediana por local (están escalados). La zona pasa a moverse por la mediana de sus locales: un local solo ya no la mueve.
 - 2026-11-26: el asistente responde sobre todo lo que enseña la app, con y sin IA: cambios de nivel, de tendencia y zonas, la red semana a semana (por comunidad, provincia, tipo de local o local), patrones y lo que más dinero mueve, días compartidos y tareas (el navegador las manda con la pregunta). Falta «cuánto antes avisa», cuando esté la #114 (#115, #116).
 - 2026-11-26: Hoy deja de navegar por días: enseña el estado en el último día con datos y «Lo que se está moviendo ahora» (cambios de nivel, de tendencia y zonas abiertos, con su gráfico y su ficha); Alertas los lista igual. Los cambios de series sin datos recientes se cierran (#105).
@@ -36,7 +37,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 | Qué | Quién | Issue / rama |
 |---|---|---|
 | Presentación de 4–5 minutos | djfuga | #56 · `docs/presentacion` |
-| El asistente responde sobre todo lo que enseña la app | djfuga | #115 y #116 · `feat/asistente-tipos` |
+| Arreglos de la app: tareas, deslizador de La red, barras y «Alertas de hoy» | djfuga | `fix/mejoras-app` |
 
 ## Decisiones
 - 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
