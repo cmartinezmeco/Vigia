@@ -130,7 +130,7 @@ Vigía (positivo: Vigía antes), en los cambios que ven las dos.
 Vigía da 0,68 cambios por serie y año.
 
 **Lectura.** Una revisión semanal laxa avisa antes que Vigía, unos 4 a 8 días, pero con 6,5 veces más avisos: en la
-práctica nadie los mira todos. Con el mismo número de avisos, Vigía avisa antes en dos de cada tres cambios o más, una
+práctica nadie los mira todos. Con el mismo número de avisos, Vigía avisa antes en más del 60 % de los cambios, una
 mediana de 3 a 9 días según lo exigente que sea la revisión. A igualdad de avisos, la revisión semanal también se
 pierde más cambios de los datos: no ve 606 de los 1.055 cambios de nivel (±27,5 %, 2 semanas) frente a 67 con la
 revisión laxa. En el banco, la de 2 semanas detecta el 64,2 % de los escalones (Vigía, 59,2 %) y el 30,8 % de las
