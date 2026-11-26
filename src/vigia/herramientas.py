@@ -41,7 +41,12 @@ TERMINOS = {
     "dia_explicado": ("Día con explicación", "Festivo, víspera, fecha especial, apertura, cierre o reforma: no cuenta como anomalía."),
     "ticket_medio": ("Ticket medio", "Ventas entre número de tickets: lo que gasta de media cada cliente."),
     "autoking": ("Autoking", "Las ventas para llevar en coche, sin bajarse."),
+    "cambio_nivel": ("Cambio de nivel", "Un local o canal que, desde un día concreto, vende a otro nivel y se queda ahí."),
+    "cambio_tendencia": ("Cambio de tendencia", "Un local o canal que se va alejando de lo habitual poco a poco, semana a semana."),
+    "movimiento_zona": ("Movimiento de zona", "Una comunidad entera por encima o por debajo de lo habitual varias semanas: es de la zona, no de un local."),
 }
+TIPOS_CAMBIO = {"cambio_nivel": "cambio de nivel", "cambio_tendencia": "cambio de tendencia", "movimiento_zona": "movimiento de zona"}
+PLURAL_CAMBIO = {"cambio_nivel": "cambios de nivel", "cambio_tendencia": "cambios de tendencia", "movimiento_zona": "movimientos de zona"}
 
 
 # ------------------------------------------------------------------------------------------------ datos
@@ -50,18 +55,27 @@ class Fuente:
     """Los datos que ven las herramientas, con la forma del contrato.
 
     `calendario` es opcional: provincia -> fecha -> motivo («Festivo nacional») o "" si es un día normal.
+    `cambios` es opcional: los cambios de nivel, de tendencia y los movimientos de zona (tipos.py), con las columnas
+    de tipos_alerta.csv y el nombre del lugar para leer (`lugar`).
     """
     alertas: list[dict]
     restaurantes: list[dict]
     series: dict[tuple[str, str], list[dict]]
     calendario: dict[str, dict[str, str]] = field(default_factory=dict)
+    cambios: list[dict] = field(default_factory=list)
+    grupos: dict[str, list[dict]] = field(default_factory=dict)      # fecha -> patrones en varios locales (grupos.py)
+    avisos: list[dict] = field(default_factory=list)                 # días compartidos: avisos de red, con su fecha
 
     @classmethod
     def desde_ejemplos(cls, carpeta: str | Path) -> Fuente:
         def leer(n: str) -> list:
-            return json.loads((Path(carpeta) / f"{n}.json").read_text(encoding="utf-8"))
+            ruta = Path(carpeta) / f"{n}.json"
+            return json.loads(ruta.read_text(encoding="utf-8")) if ruta.is_file() or n != "cambios" else []
+        dia = json.loads((Path(carpeta) / "dia.json").read_text(encoding="utf-8"))
         return cls(leer("alertas"), leer("restaurantes"),
-                   {(s["restaurante_id"], s["canal"]): s["puntos"] for s in leer("series")})
+                   {(s["restaurante_id"], s["canal"]): s["puntos"] for s in leer("series")}, cambios=leer("cambios"),
+                   grupos={dia["dia_simulado"]: dia["grupos"]},
+                   avisos=[{**a, "fecha": dia["dia_simulado"]} for a in dia["avisos_red"]])
 
     @property
     def ultima_fecha(self) -> str:
@@ -75,6 +89,11 @@ _REST = {"type": "string", "pattern": r"^[Rr]\d{3}$", "description": "Identifica
 _LUGAR = {"type": "string", "maxLength": 40}
 _DIAS = {"type": "integer", "minimum": 1, "maximum": MAX_DIAS, "description": "Días hasta el día simulado"}
 _LIM = {"type": "integer", "minimum": 1, "maximum": MAX_FILAS}
+_SEMANAS = {"type": "integer", "minimum": 1, "maximum": 12, "description": "Semanas hasta el día simulado"}
+AGRUPAR_RED = {"red": "toda la red", "comunidad": "comunidad", "provincia": "provincia", "tipologia": "tipo de local",
+               "restaurante": "restaurante"}
+TIPOLOGIA = {"fs": "Edificio propio", "il": "Calle o centro comercial", "dr": "Drive", "fc": "Food court"}
+ESTADOS_TAREA = {"pend": "pendiente", "curso": "en curso", "hecho": "hecha"}
 
 DEFINICIONES: dict[str, dict] = {
     "resumen_dia": {"descripcion": "Cifras y alertas principales de un día. Úsala para «¿qué miro primero?».",
@@ -102,6 +121,30 @@ DEFINICIONES: dict[str, dict] = {
                                        "description": "Número de alertas, euros por debajo o euros por encima de lo habitual"},
                                "tipo": {"type": "string", "enum": list(TIPOS)}, "canal": _CANAL, "dias": _DIAS, "limite": _LIM},
                 "obligatorios": ["agrupar", "por"]},
+    "buscar_cambios": {"descripcion": ("Cambios de nivel (vende a otro nivel desde un día), de tendencia (se aleja poco a poco) "
+                                       "y movimientos de zona (una comunidad entera varias semanas). Sin fechas, los que siguen abiertos. "
+                                       "Úsala para «¿qué zonas se mueven?», «¿qué locales llevan semanas cayendo?» o «¿desde cuándo cae…?»."),
+                       "parametros": {"tipo": {"type": "string", "enum": list(TIPOS_CAMBIO)},
+                                      "estado": {"type": "string", "enum": ["abiertos", "cerrados", "todos"],
+                                                 "description": "Por defecto, abiertos; con fechas, todos"},
+                                      "desde": _FECHA, "hasta": _FECHA, "restaurante": _REST, "canal": _CANAL,
+                                      "comunidad": _LUGAR, "provincia": _LUGAR,
+                                      "sentido": {"type": "string", "enum": list(TIPOS), "description": "caida o subida"},
+                                      "limite": _LIM}},
+    "estado_red": {"descripcion": ("Cómo va la red frente a lo habitual, semana a semana: toda la red o por comunidad, provincia, "
+                                   "tipo de local o restaurante. Úsala para «¿cómo va la red?», «¿qué comunidad va peor?» o "
+                                   "«¿cómo van los drive?»."),
+                   "parametros": {"agrupar": {"type": "string", "enum": list(AGRUPAR_RED)}, "semanas": _SEMANAS, "canal": _CANAL,
+                                  "orden": {"type": "string", "enum": ["peor", "mejor"], "description": "Primero los que van peor o mejor"},
+                                  "limite": _LIM}},
+    "patrones_dia": {"descripcion": ("Patrones en varios locales del día (alertas parecidas a la vez en una zona o un tipo de local) "
+                                     "y lo que más dinero mueve ese día, patrones y alertas sueltas juntos."),
+                     "parametros": {"fecha": _FECHA}},
+    "dias_compartidos": {"descripcion": ("Días compartidos: muchos restaurantes de España o de una comunidad se desvían a la vez. "
+                                         "Es un aviso de red, no una alerta de cada local. Sin fechas, los últimos 28 días."),
+                         "parametros": {"desde": _FECHA, "hasta": _FECHA}},
+    "mis_tareas": {"descripcion": "Las tareas de los planes aceptados en la app y en qué estado están.",
+                   "parametros": {"estado": {"type": "string", "enum": list(ESTADOS_TAREA)}}},
     "estado_calendario": {"descripcion": "Si un día tiene explicación de calendario en una provincia.",
                           "parametros": {"fecha": _FECHA, "provincia": _LUGAR}, "obligatorios": ["provincia"]},
     "definir_termino": {"descripcion": "Qué significa un término de Vigía, en lenguaje de negocio.",
@@ -178,8 +221,12 @@ def _validar(v: Any, e: dict, nombre: str) -> None:
 
 # ------------------------------------------------------------------------------------------------ herramientas
 class Herramientas:
-    def __init__(self, fuente: Fuente, dia: str | None = None) -> None:
+    def __init__(self, fuente: Fuente, dia: str | None = None, tareas: list[dict] | None = None) -> None:
         self.dia = date.fromisoformat(dia or fuente.ultima_fecha).isoformat()
+        self._grupos = {f: g for f, g in fuente.grupos.items() if f <= self.dia}
+        self._avisos = [a for a in fuente.avisos if a["fecha"] <= self.dia]
+        # Las tareas viven en el navegador: llegan con la pregunta (texto, estado y alerta)
+        self._tareas = [t for t in (tareas or []) if isinstance(t, dict) and t.get("estado") in ESTADOS_TAREA][:200]
         # Lo posterior al día simulado no llega a entrar: ninguna herramienta lo puede devolver
         self._alertas = [a for a in fuente.alertas if a["fecha"] <= self.dia]
         self._series = {k: [p for p in ps if p["fecha"] <= self.dia] for k, ps in fuente.series.items()}
@@ -187,6 +234,16 @@ class Herramientas:
         self._cal = {_norm(p): {f: m for f, m in d.items() if f <= self.dia} for p, d in fuente.calendario.items()}
         fechas = [p["fecha"] for ps in self._series.values() for p in ps]
         self.primera = min(fechas) if fechas else self.dia
+        # Un cambio se conoce desde su aviso. Si sigue después del día que se mira, ese día estaba abierto y sus
+        # cifras completas aún no se sabían: no se dan
+        self._cambios = []
+        for x in fuente.cambios:
+            if x["fecha_aviso"] > self.dia:
+                continue
+            if x["fecha_fin"] > self.dia:
+                x = {**x, "fecha_fin": self.dia, "estado": "abierta", "desviacion_pct": None, "impacto_eur": None,
+                     "dias": (date.fromisoformat(self.dia) - date.fromisoformat(x["fecha_inicio"])).days + 1}
+            self._cambios.append(x)
 
     def ejecutar(self, nombre: str, argumentos: dict | None = None) -> dict:
         """Ejecuta una herramienta. Nunca lanza por una petición mal hecha: lo cuenta en `aviso`."""
@@ -409,6 +466,181 @@ class Herramientas:
                 "fuentes": [f"Alertas del {dia_txt(ini)} al {dia_txt(self.dia)}", *([ESCALA] if por != "alertas" else [])],
                 "grafico": self._barras({"alertas": "Alertas", "perdido": "Por debajo de lo habitual", "ganado": "Por encima de lo habitual"}[por],
                                         [(x["grupo"], x[por]) for x in filas], "alertas" if por == "alertas" else "€")}
+
+    @staticmethod
+    def _linea_cambio(x: dict) -> str:
+        cae = x["direccion"] == "caida"
+        donde = (f"{x['lugar']} ({_n(x['locales'], 'local', 'locales')})" if x["ambito"] != "local"
+                 else f"{x['restaurante_id']}, {CANAL_TXT.get(x['canal'], x['canal'])}")
+        cifras = (f", {pct(x['desviacion_pct'])} frente a lo habitual, {eur(x['impacto_eur'])}"
+                  if x["desviacion_pct"] is not None and x["impacto_eur"] is not None else "")
+        fin = "sigue abierto" if x["estado"] == "abierta" else f"hasta el {dia_txt(x['fecha_fin'])}"
+        return (f"{donde}: {TIPOS_CAMBIO[x['tipo_alerta']]}, {'cae' if cae else 'sube'} desde el {dia_txt(x['fecha_inicio'])} "
+                f"({_n(x['dias'], 'día', 'días')}, {fin}){cifras}"
+                + (". Es parte de un movimiento de su comunidad" if x.get("en_zona") else ""))
+
+    def _buscar_cambios(self, tipo: str | None = None, estado: str | None = None, desde: str | None = None,
+                        hasta: str | None = None, restaurante: str | None = None, canal: str | None = None,
+                        comunidad: str | None = None, provincia: str | None = None, sentido: str | None = None,
+                        limite: int = 10) -> dict:
+        if not self._cambios:
+            raise Aviso("No hay datos de cambios de nivel, de tendencia ni de zonas: hay que ejecutar vigia detectar.")
+        b = self._fecha(hasta)
+        a = self._fecha(desde) if desde else None
+        if a and a > b:
+            raise Aviso("La fecha de inicio es posterior a la de fin.")
+        estado = estado or ("todos" if (desde or hasta) else "abiertos")
+        rid = self._restaurante(restaurante)["restaurante_id"] if restaurante else None
+        com = _norm(self._lugar(comunidad, "comunidad")) if comunidad else None
+        pro = _norm(self._lugar(provincia, "provincia")) if provincia else None
+        out = []
+        for x in self._cambios:
+            if ((tipo and x["tipo_alerta"] != tipo) or (sentido and x["direccion"] != sentido)
+                    or (estado == "abiertos" and x["estado"] != "abierta") or (estado == "cerrados" and x["estado"] == "abierta")
+                    or (rid and x.get("restaurante_id") != rid) or (canal and x.get("canal") != canal)
+                    or (com and _norm(x.get("comunidad") or "") != com) or (pro and _norm(x.get("provincia") or "") != pro)
+                    or (a and x["fecha_fin"] < a) or x["fecha_inicio"] > b):
+                continue
+            out.append(x)
+        # Lo que más pesa primero: abiertos, fuera de una zona y por euros
+        out.sort(key=lambda x: (x["estado"] != "abierta", bool(x.get("en_zona")), -abs(x["impacto_eur"] or 0), x["fecha_inicio"]))
+        campos = ("tipo_alerta", "ambito", "lugar", "restaurante_id", "canal", "direccion", "fecha_inicio", "fecha_fin", "dias",
+                  "estado", "desviacion_pct", "impacto_eur", "locales", "en_zona")
+        filas = [{k: x.get(k) for k in campos} for x in out[:limite]]
+        uno = len(out) == 1
+        que = ((TIPOS_CAMBIO if uno else PLURAL_CAMBIO)[tipo] if tipo
+               else "cambio de nivel, de tendencia o de zona" if uno else "cambios de nivel, de tendencia o de zona")
+        cuando = (f"entre el {dia_txt(a)} y el {dia_txt(b)}" if a else f"hasta el {dia_txt(b)}") if (desde or hasta) else f"a {dia_txt(self.dia)}"
+        abiertos = {"abiertos": " abierto" if uno else " abiertos", "cerrados": " cerrado" if uno else " cerrados",
+                    "todos": ""}[estado]
+        d = {"estado": estado, "desde": a, "hasta": b, "total": len(out), "mostrados": len(filas),
+             "abiertos": sum(x["estado"] == "abierta" for x in out), "cambios": filas}
+        if not out:
+            return {"datos": d, "texto": f"No hay {que}{abiertos} con esos filtros {cuando}.", "fuentes": [f"Cambios y zonas {cuando}"]}
+        t = (f"Hay {len(out)} {que}{abiertos} {cuando}" + (f"; se muestran {len(filas)}" if len(out) > len(filas) else "") + ":\n"
+             + "\n".join(f"- {self._linea_cambio(x)}" for x in out[:limite]))
+        con_cifras = [x for x in out[:limite] if x["desviacion_pct"] is not None]
+        g = self._barras("Diferencia con lo habitual", [(x["lugar"] if x["ambito"] != "local" else f"{x['restaurante_id']} {x['canal']}",
+                                                          x["desviacion_pct"]) for x in con_cifras]) if con_cifras else None
+        return {"datos": d, "texto": t, "fuentes": [f"Cambios y zonas {cuando}", *([ESCALA] if len(out) > 1 else [])], "grafico": g}
+
+    @staticmethod
+    def _nombre(valor: str | None, agrupar: str) -> str:
+        if agrupar == "tipologia":
+            return TIPOLOGIA.get(valor or "", "Sin clasificar")
+        if agrupar in ("comunidad", "provincia"):
+            from .reto_web import _nombre_prov                # «comunidad-valenciana» -> «Comunitat Valenciana»
+            return _nombre_prov(valor) if valor else "Sin ubicación"
+        return valor or "?"
+
+    def _estado_red(self, agrupar: str = "red", semanas: int = 4, canal: str | None = None, orden: str = "peor",
+                    limite: int = 10) -> dict:
+        fin = date.fromisoformat(self.dia)
+        ini = max(self.primera, (fin - timedelta(days=7 * semanas - 1)).isoformat())
+        # semana k (0 = la más antigua) de los días comparables: real y habitual
+        tot: dict[str, list] = defaultdict(lambda: [[0.0, 0.0] for _ in range(semanas)])
+        locales: dict[str, set] = defaultdict(set)
+        for (rid, c), ps in self._series.items():
+            if canal and c != canal:
+                continue
+            r = self._rest.get(rid, {})
+            g = "red" if agrupar == "red" else rid if agrupar == "restaurante" else r.get(agrupar)
+            for p in ps:
+                if p["fecha"] < ini or not p["evaluable"] or p["ventas"] is None or not p["ventas_esperadas"]:
+                    continue
+                k = semanas - 1 - (fin - date.fromisoformat(p["fecha"])).days // 7
+                tot[g][k][0] += p["ventas"]
+                tot[g][k][1] += p["ventas_esperadas"]
+                locales[g].add(rid)
+        filas = []
+        for g, sem in tot.items():
+            real, hab = sum(x[0] for x in sem), sum(x[1] for x in sem)
+            if hab <= 0:
+                continue
+            filas.append({"grupo": self._nombre(g, agrupar) if agrupar != "red" else "Toda la red", "clave": g,
+                          "locales": len(locales[g]), "desviacion_pct": round((real / hab - 1) * 100, 1),
+                          "semanas": [round((x[0] / x[1] - 1) * 100, 1) if x[1] > 0 else None for x in sem]})
+        if not filas:
+            raise Aviso(f"No hay días comparables entre el {dia_txt(ini)} y el {dia_txt(self.dia)}.")
+        filas.sort(key=lambda x: (x["desviacion_pct"] if orden == "peor" else -x["desviacion_pct"], x["grupo"]))
+        total, filas = len(filas), filas[:limite]
+        periodo = f"últimas {semanas} semanas hasta el {dia_txt(self.dia)}" if semanas > 1 else f"última semana hasta el {dia_txt(self.dia)}"
+        donde = f" en {CANAL_TXT[canal]}" if canal else ""
+        if agrupar == "red":
+            x = filas[0]
+            t = (f"Toda la red{donde}, {periodo}: {pct(x['desviacion_pct'])} frente a lo habitual ({_n(x['locales'], 'local', 'locales')}). "
+                 "Semana a semana, de la más antigua a la última: " + "; ".join(pct(v) for v in x["semanas"] if v is not None) + ".")
+            g = self._barras("Semana a semana frente a lo habitual",
+                             [(f"Semana {i + 1}", v) for i, v in enumerate(x["semanas"]) if v is not None])
+        else:
+            t = (f"Por {AGRUPAR_RED[agrupar]}{donde}, {periodo}, de {'peor' if orden == 'peor' else 'mejor'} a "
+                 f"{'mejor' if orden == 'peor' else 'peor'} frente a lo habitual"
+                 + (f" (se muestran {len(filas)} de {total})" if total > len(filas) else "") + ": "
+                 + "; ".join(f"{x['grupo']} {pct(x['desviacion_pct'])} ({_n(x['locales'], 'local', 'locales')})" for x in filas) + ".")
+            g = self._barras("Diferencia con lo habitual", [(x["grupo"], x["desviacion_pct"]) for x in filas])
+        return {"datos": {"agrupar": agrupar, "canal": canal, "desde": ini, "hasta": self.dia, "semanas": semanas,
+                          "total_grupos": total, "filas": filas},
+                "texto": t, "fuentes": [f"Series del {dia_txt(ini)} al {dia_txt(self.dia)}", ESCALA], "grafico": g}
+
+    def _patrones_dia(self, fecha: str | None = None) -> dict:
+        f = self._fecha(fecha)
+        if f not in self._grupos:
+            hay = ", ".join(dia_txt(x) for x in sorted(self._grupos))
+            raise Aviso(f"No tengo los patrones del {dia_txt(f)}" + (f": solo los del {hay}." if hay else "."))
+        gs = self._grupos[f]
+        al = self._filtrar(f, f)
+        en = {i for g in gs for i in g["alertas"]}
+        rank = sorted([{"que": "patrón", "nombre": f"{CANAL_TXT[g['canal']]} {g['ambito_texto']}", "locales": g["locales"],
+                        "eur": round(g["eur_conjunto"], 2)} for g in gs]
+                      + [{"que": "alerta", "nombre": f"{a['restaurante_id']}, {CANAL_TXT[a['canal']]}", "locales": 1,
+                          "eur": round(a["impacto_eur"], 2), "alerta_id": a["alerta_id"]} for a in al if a["alerta_id"] not in en],
+                      key=lambda x: -abs(x["eur"]))[:5]
+        patrones = [{k: g[k] for k in ("canal", "tipo", "ambito_texto", "locales", "comparables", "parte_pct", "eur_conjunto",
+                                       "pct_medio", "dias", "crece", "texto", "recomendacion")} for g in gs]
+        if gs:
+            t = (f"El {dia_txt(f)} hay {_n(len(gs), 'patrón', 'patrones')} en varios locales: "
+                 + " ".join(f"{g['texto']} En conjunto, {eur(g['eur_conjunto'])}." for g in gs))
+        else:
+            t = f"El {dia_txt(f)} no hay patrones en varios locales: las alertas son de locales sueltos."
+        if rank:
+            t += " Lo que más dinero mueve ese día: " + "; ".join(
+                f"{i}. {x['nombre']} ({x['que']}{', ' + _n(x['locales'], 'local', 'locales') if x['que'] == 'patrón' else ''}), {eur(x['eur'])}"
+                for i, x in enumerate(rank, 1)) + "."
+        return {"datos": {"fecha": f, "patrones": patrones, "mas_dinero": rank}, "texto": t,
+                "fuentes": [f"Patrones y alertas del {dia_txt(f)}", ESCALA],
+                "tarjetas": [a for a in al if a["alerta_id"] in {x.get("alerta_id") for x in rank}][:5],
+                "grafico": self._barras("Lo que más dinero mueve", [(x["nombre"], x["eur"]) for x in rank], "€") if rank else None}
+
+    def _dias_compartidos(self, desde: str | None = None, hasta: str | None = None) -> dict:
+        b = self._fecha(hasta)
+        a = max(self.primera, desde or (date.fromisoformat(b) - timedelta(days=27)).isoformat())
+        if a > b:
+            raise Aviso("La fecha de inicio es posterior a la de fin.")
+        av = sorted((x for x in self._avisos if a <= x["fecha"] <= b), key=lambda x: (x["fecha"], x["ambito"]), reverse=True)
+        filas = [{k: x.get(k) for k in ("fecha", "ambito", "canal", "tipo", "restaurantes", "texto")} for x in av[:MAX_FILAS]]
+        periodo = f"del {dia_txt(a)} al {dia_txt(b)}"
+        if not av:
+            t = f"No hay días compartidos {periodo}: ningún día se desvió a la vez una parte grande de la red."
+        else:
+            t = (f"{_n(len(av), 'aviso', 'avisos')} de red {periodo}:\n" + "\n".join(
+                f"- {dia_txt(x['fecha'])}, {x['ambito']}: {x['texto']}" for x in av[:MAX_FILAS]))
+        return {"datos": {"desde": a, "hasta": b, "total": len(av), "avisos": filas}, "texto": t,
+                "fuentes": [f"Avisos de red {periodo}"]}
+
+    def _mis_tareas(self, estado: str | None = None) -> dict:
+        ts = [t for t in self._tareas if not estado or t["estado"] == estado]
+        cuenta = {e: sum(t["estado"] == e for t in self._tareas) for e in ESTADOS_TAREA}
+        filas = [{"texto": str(t.get("texto", ""))[:200], "estado": ESTADOS_TAREA[t["estado"]], "alerta_id": t.get("alerta_id")}
+                 for t in ts[:MAX_FILAS]]
+        if not self._tareas:
+            t = "Aún no hay tareas: aparecen al aceptar el plan de una alerta, en el briefing o en el detalle."
+        else:
+            t = (f"Hay {_n(len(self._tareas), 'tarea', 'tareas')}: {_n(cuenta['pend'], 'pendiente', 'pendientes')}, "
+                 f"{cuenta['curso']} en curso y {_n(cuenta['hecho'], 'hecha', 'hechas')}." + ("\n" + "\n".join(f"- {x['texto']} ({x['estado']}"
+                                                         + (f", {x['alerta_id']}" if x["alerta_id"] else "") + ")" for x in filas)
+                                                 if filas else f" Ninguna {ESTADOS_TAREA[estado]}." if estado else ""))
+        return {"datos": {"total": len(self._tareas), "por_estado": cuenta, "tareas": filas}, "texto": t,
+                "fuentes": ["Tareas de la app"]}
 
     def _estado_calendario(self, provincia: str, fecha: str | None = None) -> dict:
         f, pro = self._fecha(fecha), self._lugar(provincia, "provincia")
