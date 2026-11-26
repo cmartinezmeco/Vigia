@@ -116,7 +116,12 @@ async function api(ruta, datos) {
   return r.json();
 }
 const VALOR_API = { real: 'util', explicada: 'conocida', falsa: 'ruido' };
-const guardarValor = (a, k) => SRV.on ? api('/api/interfaz/feedback', { alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }).then(r => !!r.guardado).catch(() => false) : Promise.resolve(false);
+/* La valoración de una alerta de la API va al punto del contrato (/api/feedback) con el día simulado */
+const feedbackAPI = (a, k) => fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' },   /* el contrato no lleva idioma */
+  body: JSON.stringify({ fecha: DIA.fecha && DIA.fecha >= a._api.fecha ? DIA.fecha : a._api.fecha, alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }) })
+  .then(r => r.ok ? r.json() : {}).then(r => !!r.guardado).catch(() => false);
+const guardarValor = (a, k) => SRV.on && a._api ? feedbackAPI(a, k)
+  : SRV.on ? api('/api/interfaz/feedback', { alerta_id: a.alerta_id, valor: VALOR_API[k] || '' }).then(r => !!r.guardado).catch(() => false) : Promise.resolve(false);
 
 const pendientes = () => ABIERTAS.filter(a => !E.hechas.has(a.alerta_id));
 const altas = () => ABIERTAS.filter(a => nivelTxt(scoreDe(a)) === 'alta').length;
