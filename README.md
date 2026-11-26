@@ -3,18 +3,20 @@
 </p>
 
 <p align="center">
-  <a href="#puesta-en-marcha-3-minutos"><b>Puesta en marcha</b></a> ·
+  <a href="#reproducir-desde-cero"><b>Reproducir desde cero</b></a> ·
   <a href="#cómo-funciona"><b>Cómo funciona</b></a> ·
   <a href="#la-aplicación"><b>La aplicación</b></a> ·
-  <a href="#cuatro-idiomas"><b>Idiomas</b></a> ·
-  <a href="#resultados-sobre-los-datos-sintéticos"><b>Resultados</b></a> ·
-  <a href="docs/INFORME_TECNICO.md"><b>Informe técnico</b></a>
+  <a href="#resultados-verificados"><b>Resultados</b></a> ·
+  <a href="#limitaciones"><b>Limitaciones</b></a> ·
+  <a href="docs/INFORME_TECNICO_RBE.md"><b>Informe técnico</b></a>
 </p>
 
-# Vigía · radar de anomalías y cambios de tendencia en ventas
+# Vigía · radar de anomalías en las ventas diarias
 
-Prototipo para el reto **Restaurant Brands Europe** de **IndesIAhack 2026**: detecta, prioriza y explica anomalías y
-cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su idioma: español, portugués, italiano o inglés.
+Prototipo para el reto **Restaurant Brands Europe** de **IndesIAhack 2026**. Con las ventas diarias de 541
+restaurantes de Burger King en España, Vigía marca cada **restaurante · canal · día** que se sale de lo habitual sin
+que lo explique el calendario ni un movimiento de toda la red, lo prioriza y se lo explica a Operaciones en su idioma:
+español, portugués, italiano o inglés.
 
 > «Queremos saber antes qué restaurante, canal o periodo se está desviando, cuánto importa y por qué merece revisión.»
 
@@ -22,76 +24,105 @@ cambios de tendencia en ventas de restaurantes, y se lo cuenta a negocio en su i
 
 | El reto pide | Vigía entrega | Dónde |
 |---|---|---|
-| Detectar anomalías puntuales y cambios de tendencia | Días atípicos, cambios de nivel, cambios de tendencia, movimientos de mercado | `src/vigia/baseline.py`, `detect.py` |
-| Distinguir cambio persistente de ruido, estacionalidad o campañas | Patrón esperado en 3 capas: lo habitual del local, calendario, restaurantes comparables | `baseline.py` |
-| Priorizar por impacto, severidad y persistencia | Puntuación 0-100 y prioridad Alta / Media / Baja | `prioritize.py` |
-| Explicar sin «caja negra» | Texto de negocio, palanca (tickets o ticket medio), contexto y qué revisar, en 4 idiomas | `explain.py` |
-| Front con IA generativa | Aplicación web con asistente, plan de acción que se rehace con texto libre y control de cifras; funciona también como un único fichero HTML | `web.py`, `web/`, `genai.py` |
-| F1, precision@K, recall@K | Evaluación por evento y por celda, calibración con validación temporal | `evaluate.py`, `calibrar.py` |
-| Código claro, pipeline ejecutable | Un comando, configuración en YAML, 34 tests | `cli.py`, `config/`, `tests/` |
+| `anomalias.csv`: una fila por restaurante, canal y día anómalo, con tipo y score | Detección diaria con XGBoost entrenado sobre nuestra definición de anomalía; pasa el validador oficial | `reto.py`, `clasificador.py` |
+| No contar los días que tienen explicación | Festivos, vísperas, fechas especiales, aperturas, cierres, reformas, canales pequeños y días compartidos por la red | `explicados.py`, `reto.py` |
+| Priorizar por impacto | Prioridad diaria de 0 a 100 con euros, rareza y urgencia | `prioritize.py` |
+| Explicar sin «caja negra» | Explicación, recomendación y detalle en lenguaje de negocio, con las cifras de la alerta | `explain.py` |
+| Front con IA generativa | Aplicación web con el día simulado, detalle de cada alerta y un chat que consulta los datos con herramientas y comprueba sus cifras | `web/`, `api.py`, `chat.py`, `genai.py` |
+| Métricas del reto (F1, precision@100) | Métricas del enunciado, validación temporal y banco con anomalías inyectadas | `evaluate.py`, `evaluar.py`, `banco.py` |
 
-## Cómo funciona
+## Reproducir desde cero
 
-<p align="center"><img src="docs/media/pipeline.svg" width="100%" alt="Seis pasos: datos, lo habitual, detección, prioridad, explicación con IA y la app"></p>
+**Requisitos.** Python 3.10 o superior (probado con 3.11 en un portátil con Windows 11 y 16 GB de RAM) y git. Sin GPU
+ni internet para la detección; la IA generativa es opcional. Las versiones exactas probadas están en `requirements.txt`.
 
-Un solo comando (`vigia ejecutar`) recorre los seis pasos: carga las ventas, calcula **lo habitual** de cada
-restaurante y canal, busca lo que se aparta, le pone una **prioridad de 0 a 100**, redacta la explicación y genera la
-aplicación en un único fichero HTML.
-
-### Qué detecta
-
-<p align="center"><img src="docs/media/deteccion.svg" width="100%" alt="Cuatro tipos de aviso frente a lo habitual: día atípico, cambio de nivel, cambio de tendencia y movimiento de mercado"></p>
-
-Lo habitual se construye en tres capas: el propio historial del local, el calendario (festivos y campañas) y los
-restaurantes comparables. Así un festivo o una campaña no se confunden con una caída, y si se mueve todo un país a la
-vez sale un solo aviso de mercado en lugar de uno por local.
-
-### Cómo se prioriza
-
-<p align="center"><img src="docs/media/prioridad.svg" width="100%" alt="Prioridad = 100 × impacto elevado a 0,5 × severidad elevado a 0,3 × persistencia elevado a 0,2 × ajustes; ejemplo con resultado 80, prioridad alta"></p>
-
-Es una media geométrica ponderada: una alerta necesita algo de las tres cosas para subir arriba. Los pesos y los
-umbrales están en `config/default.yaml` y en la aplicación se pueden mover en vivo desde cualquier alerta.
-
-## Puesta en marcha (3 minutos)
+**1. Código y dependencias**
 
 ```bash
-python -m venv .venv && source .venv/bin/activate        # Python 3.10 o superior
-pip install -e ".[app,dev]"
-
-vigia generar      # datos sintéticos con anomalías etiquetadas -> data/sintetico/
-vigia ejecutar     # detecta, prioriza, explica y evalúa        -> outputs/
-vigia servir       # aplicación web en http://localhost:8000
-pytest -q          # 34 tests (13 de navegador, se omiten sin Playwright)
+git clone https://github.com/cmartinezmeco/Restaurant-Brands-Europe.git
+cd Restaurant-Brands-Europe
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+python -m pip install -e . --no-deps
 ```
 
-Salidas en `outputs/`:
+**2. Los datos del reto.** No están en el repositorio. Copia en `data/rbe/` los ficheros del zip de estudiantes:
 
-- `alertas.csv` y `alertas_principales.csv`: la tabla de alertas (restaurante, fechas, canal, métrica, tipo, puntuación, impacto estimado, explicación, recomendación).
-- `vigia_app.html`: la aplicación completa en un solo fichero. Se abre con doble clic, sin servidor ni internet.
-- `metricas.json` y `metricas.txt`: F1, precisión, cobertura, top-K y días hasta el aviso.
-- `evaluacion_eventos.csv`: qué anomalía etiquetada se detectó y cuál no.
-
-## Con los datos reales de RBE
-
-1. Copia `ventas.csv`, `calendario.csv` y `restaurantes.csv` (CSV o Parquet) en una carpeta, por ejemplo `data/rbe/`. Si hay anomalías etiquetadas, `etiquetas.csv`.
-2. Crea `config/rbe.yaml` solo con lo que cambia: la carpeta y los nombres de columna.
-
-```yaml
-datos:
-  dir: data/rbe
-  nivel_ticket: true            # si llega una fila por ticket (necesita fecha_hora e importe)
-  columnas:
-    ventas: {restaurante_id: store_id, fecha: business_date, canal: channel, ventas: net_sales, tickets: transactions}
+```
+data/rbe/
+  ventas_diarias.csv      ventas y tickets por restaurante, canal y día
+  restaurantes.csv        maestro de restaurantes
+  calendario.csv          calendario por provincia
+  validar_entrega.py      el validador oficial de la entrega
 ```
 
-3. `vigia -c config/rbe.yaml ejecutar`, y con etiquetas `vigia -c config/rbe.yaml calibrar`.
+`data/rbe/` y `outputs/` están en `.gitignore`: ni los datos ni lo que se genera con ellos se suben.
 
-La guía completa, con las preguntas que hay que hacer al mentor el primer día, está en [`docs/DATOS_REALES.md`](docs/DATOS_REALES.md).
+**3. Todo el flujo**
+
+```bash
+make todo                            # Linux, macOS o Git Bash con make
+python scripts/reproducir.py         # lo mismo sin make (Windows), después del paso 1
+```
+
+Comprueba los datos, detecta, valida `anomalias.csv` con el validador oficial, prepara el histórico de la web y pasa
+las pruebas. Al terminar:
+
+- `outputs/anomalias.csv`: la entrega (termina en «ENTREGA VÁLIDA»).
+- `outputs/vigia_app.html`: la aplicación en un solo fichero; se abre con doble clic, sin servidor ni internet.
+- `outputs/rbe/`: el histórico día a día que usa `vigia servir`.
+
+**4. La aplicación:** `vigia servir` y abre http://localhost:8000. Con la IA configurada (ver más abajo), el chat
+redacta con IA; sin ella, responde con plantillas.
+
+### Comandos
+
+| Orden | Para qué | Tiempo medido |
+|---|---|---|
+| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv` y la aplicación | 3-4 min |
+| `python data/rbe/validar_entrega.py outputs/anomalias.csv` | Valida la entrega con el validador oficial | menos de 1 s |
+| `vigia hoy` | Simula el cierre de cada día y guarda el histórico para la web y la API (`--recalcular` lo rehace) | 33 s |
+| `vigia servir` | La aplicación en http://localhost:8000, con el chat y la API | al momento |
+| `vigia evaluar` | Validación temporal: entrena hasta el 30/09/2025 y mide el último año → `outputs/evaluacion.json` | 1 min 43 s |
+| `vigia banco` | Banco de pruebas con anomalías inyectadas y las métricas del reto → `outputs/rbe/banco.json` | — |
+| `vigia calibrar` | Elige los umbrales de la definición con validación temporal | — |
+| `pytest -q` | Las pruebas, con datos inventados (las de navegador necesitan Playwright) | 2-5 min |
+
+Cada orden de `make` tiene su objetivo: `make detectar`, `make validar`, `make hoy`, `make evaluar`, `make banco`,
+`make test` y `make servir`. **`make evaluar` se ejecuta tras cambiar los umbrales, las variables o el modelo**, para
+comprobar que el detector sigue reproduciendo la definición; no hace falta para generar la entrega.
+
+Tiempos medidos el 26/11/2026 en un portátil con Windows 11 y Python 3.11, con los datos completos del reto.
+
+### Semillas y versiones
+
+- **Mismo resultado en cada ejecución.** El XGBoost usa semillas fijas (`random_state` 0 a 3, una por bloque de la
+  validación cruzada); el banco de pruebas, la semilla 7; las anomalías inyectadas de la calibración, la 0. Dos
+  ejecuciones de `vigia detectar` dan un `anomalias.csv` idéntico byte a byte (huella sha256 que empieza por
+  `c737a93b2707f522`).
+- **Versiones.** `requirements.txt` fija las versiones probadas; `pyproject.toml` declara los mínimos para instalar
+  el paquete en otros entornos. Los umbrales de la definición están en `config/rbe.yaml`.
 
 ### En Databricks
 
 [`notebooks/vigia_databricks.py`](notebooks/vigia_databricks.py) reproduce la entrega en la plataforma: instala el paquete desde el repositorio, lee los datos del volumen, genera `anomalias.csv` con `vigia detectar`, lo valida con el validador del reto y enseña las primeras alertas. Las rutas van en los widgets y no necesita claves. Imprime la huella sha256 del fichero para compararla con la ejecución local. La web no se monta en Databricks.
+
+## Cómo funciona
+
+1. **Datos** (`io.py`): un panel de fechas × restaurante·canal con ventas y tickets. Un día sin fila queda vacío,
+   nunca a cero, y cada local usa el calendario de su provincia.
+2. **Días con explicación** (`explicados.py`): festivos, vísperas, fechas especiales, aperturas, cierres, reformas y
+   canales pequeños no pueden ser anomalía, como pide el enunciado.
+3. **Lo habitual** (`reto.py`): la mediana del mismo día de la semana en las 8 semanas anteriores, ajustada por cómo
+   se mueve ese día toda la cadena en ese canal. Solo mira al pasado.
+4. **Definición de anomalía** (`reto.py`): un cambio material frente a lo habitual que además es extremo para esa
+   serie (varias veces su variación propia). Si se desvía a la vez una parte grande de una comunidad o de España, es
+   un **día compartido**: un aviso de red, no una alerta por local.
+5. **Detector** (`clasificador.py`): un XGBoost aprende esa definición con validación cruzada por bloques de tiempo;
+   cada día lo decide un modelo que no ha visto su bloque. El score de `anomalias.csv` es su probabilidad.
+6. **Prioridad, explicación y chat** (`prioritize.py`, `explain.py`, `chat.py`): prioridad de 0 a 100, explicación y
+   recomendación por canal, y un chat que consulta los datos con herramientas y no puede dar cifras que no salgan de ellas.
 
 ## La aplicación
 
@@ -116,20 +147,19 @@ perspectiva, así que gira de verdad. Corre una vez por sesión y se salta con u
 
 Las vistas:
 
-- **Hoy**: el mapa de la red con las alertas abiertas latiendo, las cifras del día, el briefing, la red semana a semana,
-  el simulador «¿y si no hacemos nada?», la bandeja de tareas y el pulso por país.
-- **Alertas**: todas las alertas, abiertas y cerradas, con su prioridad en un anillo; las caídas en rojo y las subidas
-  en verde. Se filtran por estado, marca, país, canal, dirección y tipo, o escribiéndole al asistente como se habla:
-  «BK de Madrid que caen», «drive abiertas».
-- **Detalle de una alerta**: resumen, ventas frente a lo habitual, qué hacer (el plan de la IA, que se acepta o se
-  ajusta con una indicación escrita), por qué no es ruido, prioridad con pesos ajustables, impacto (lo perdido o lo vendido de
-  más y cuánto suma si dura), pregunta a la IA y de dónde sale cada cifra.
-- **La red**: mapa con rebobinar (velocidades, paso a paso y calendario), cada marca frente a lo habitual y la matriz
-  por niveles (país → región → local).
+- **Hoy**: el centro de mando del día simulado. Fecha con día anterior y siguiente, el mapa (color de los últimos
+  7 días y locales con alerta ese día), las cifras del día, el briefing en baraja, «Qué mirar hoy» de más a menos
+  prioridad, los días compartidos aparte, la red día a día y la bandeja de tareas. Nada posterior al día elegido.
+- **Alertas**: en tarjetas o como histórico paginado con filtros por fechas, comunidad, provincia, canal y
+  restaurante, orden por prioridad, impacto, score o fecha, y descarga en CSV.
+- **Detalle de una alerta**: ventas y tickets frente a lo habitual con su margen normal, los días que no se evalúan
+  y las alertas marcadas; comparativa con semanas anteriores, otros canales y comparables; por qué no es ruido;
+  prioridad y euros; qué conviene revisar con el plan de la IA; pregunta al chat; y valoración.
+- **La red**: mapa con rebobinar, cada tipo de local frente a lo habitual y la matriz por niveles.
 - **Tareas**: los pasos de los planes aceptados, de «Pendiente» a «Hecho».
 - **Ajustes y ayuda**: idioma, tema, sonido, pesos de la prioridad y una guía rápida.
 
-Más un asistente (el robot con delantal de abajo a la derecha, o la tecla `/`). `vigia ejecutar` genera el fichero único;
+Más un asistente (el robot con delantal de abajo a la derecha, o la tecla `/`). `vigia detectar` genera el fichero único;
 `vigia servir` sirve la misma página y además activa el asistente con IA y guarda las valoraciones en
 `outputs/feedback.csv`. Las decisiones de diseño están en [`docs/FRONT.md`](docs/FRONT.md).
 
@@ -199,53 +229,75 @@ El mensaje de arranque indica que hay un proveedor configurado. Ese pie confirma
 Para volver a Claude, cambia el selector a `claude-indesia` y reinicia el servidor.
 Las variables ya definidas en la terminal tienen prioridad sobre `.env.local`, que Git ignora.
 
+**Chat con herramientas (`/api/copilot`).** Con la IA configurada, el chat no recibe una tabla: el modelo pide
+herramientas (resumen del día, buscar alertas, detalle, serie, comparar canales o restaurantes, ranking, calendario,
+glosario), Vigía las ejecuta y le devuelve el resultado como datos. Como mucho 4 consultas y 45 s por pregunta;
+recuerda los últimos turnos («¿y en domicilio?»); toda cifra tiene que salir de lo consultado y cada alerta que cite,
+existir. Si no, se le pide una corrección y, si vuelve a fallar, responde la plantilla. En la web se ve qué consultó,
+si lo redactó la IA y, según la herramienta, tarjetas que abren el detalle y un gráfico o una tabla pequeña. Cada
+pregunta deja una línea en `outputs/chat_registro.jsonl` (local) con herramientas, tiempo, tokens y control.
+
 La IA redacta, no calcula: recibe fichas de hechos ya verificados y cada respuesta pasa un control que descarta
 cualquier cifra que no esté en esas fichas. Si falla la red o el control, se muestra la explicación de plantilla.
 Con `vigia servir` y la IA configurada, en la aplicación la IA explica cada alerta, responde al asistente y a las
 preguntas sobre una alerta, y rehace el plan con la indicación que se le escriba, siempre en el idioma de la interfaz.
 
-## Resultados sobre los datos sintéticos
+## Resultados verificados
 
-Medidos con `vigia ejecutar` sobre el dataset por defecto (48 restaurantes, 2 años, 535 anomalías inyectadas):
+Todo sobre los datos del reto, en local, sin las anomalías de referencia del jurado: **el F1 real de la entrega no se
+conoce hasta la evaluación.** Las cifras son de la ejecución del 26/11/2026 con esta versión; entre versiones cambian
+en la tercera cifra decimal. El método completo está en el [informe técnico](docs/INFORME_TECNICO_RBE.md). Lo que sí está comprobado:
 
-| | Precisión | Cobertura | F1 |
-|---|---|---|---|
-| Global, por evento | 0,85 | 0,68 | **0,76** |
-| Días atípicos | 0,88 | 0,66 | 0,75 |
-| Cambios de nivel y tendencia | 0,70 | 0,90 | 0,79 |
-| Mercado | 0,79 | 0,73 | 0,76 |
+- **La entrega es válida.** `anomalias.csv` pasa el validador oficial (6.240 alertas) y sale idéntica en dos
+  ejecuciones.
+- **El detector reproduce la definición fuera de muestra.** En la validación cruzada por bloques, el XGBoost acierta
+  lo que la regla llama anomalía con precisión 0,968, cobertura 0,994 y F1 0,981. En la validación
+  temporal (`vigia evaluar`: entrena hasta el 30/09/2025 y mide el último año) da precisión 0,947, cobertura
+  0,987 y F1 0,967. Como referencia, la regla sencilla del enunciado (±50 % frente al mismo día de las 4 semanas
+  anteriores) se queda en F1 0,128 en ese mismo año. Mide cuánto se parece a nuestra definición, no al criterio del jurado.
+- **Las 100 primeras tienen sentido.** Contrastadas con referencias que el detector no usa, 87 son claras, 10 dudosas
+  y 3 problemas de datos ([`docs/REVISION_ALERTAS.md`](docs/REVISION_ALERTAS.md)).
+- **El chat se ciñe a los datos.** Con Claude Sonnet 5.5 y 25 preguntas de prueba: las 15 normales usaron la
+  herramienta esperada, reconoció el límite en las 5 sin datos y rechazó las 5 trampas
+  ([`docs/USO_RESPONSABLE_IA.md`](docs/USO_RESPONSABLE_IA.md), `scripts/evaluar_chat.py`).
 
-- Las 25 alertas de mayor prioridad son todas anomalías reales; de las 100 primeras, 94.
-- Un cambio de nivel se avisa a los 8 días (mediana); uno de tendencia, a los 29.
-- En datos sin ninguna anomalía sale en torno a 1 alerta por restaurante y año, casi todas de prioridad baja.
-- Con otras semillas del generador el F1 global queda entre 0,70 y 0,76.
+## Limitaciones
 
-**Estas cifras miden el método sobre datos que hemos fabricado nosotros. No predicen el resultado con los datos de RBE.**
-El detalle y las limitaciones están en [`docs/INFORME_TECNICO.md`](docs/INFORME_TECNICO.md).
+- **Sin etiquetas reales.** La definición de anomalía es nuestra: el F1 frente al jurado es desconocido y los umbrales
+  se han elegido con validación temporal y anomalías inyectadas, no con la clave.
+- **Lo habitual mira 8 semanas atrás.** Un cambio de nivel sostenido acaba pareciendo normal pasadas unas semanas; el
+  detalle avisa con «ya venía bajando o subiendo», pero la entrega solo marca días.
+- **Importes escalados.** Los euros están escalados por restaurante: entre locales distintos se comparan porcentajes.
+- **Un país y una marca.** Los datos del reto son de Burger King en España; Portugal, Italia y las otras marcas se
+  pueden cargar, pero no se han probado con datos reales.
+- **La IA depende del servicio.** Sin clave, sin red o si el control de cifras la rechaza, se responde con plantillas.
+- **Las cifras del primer prototipo** se midieron sobre datos sintéticos fabricados por nosotros y ya no se usan:
+  no dicen nada de los datos de RBE.
 
 ## Estructura
 
 ```
-config/default.yaml        todos los umbrales, comentados
+config/default.yaml, rbe.yaml   umbrales comentados; rbe.yaml, los del reto (bloque `reto`)
 src/vigia/
-  synth.py                 generador de datos sintéticos con etiquetas
-  io.py                    carga, mapeo de columnas, agregación de tickets, panel fechas × series
-  baseline.py              patrón esperado y rareza (referencias rápida y lenta, calendario, comparables)
-  detect.py                episodios: día atípico, cambio de nivel/tendencia, vuelta, mercado; Isolation Forest
-  prioritize.py            impacto en €, palanca, contexto, agrupación, prioridad y confianza
-  explain.py               explicación y recomendación en lenguaje de negocio, en 4 idiomas; ficha de hechos
-  genai.py                 copilot con control de cifras
-  evaluate.py, calibrar.py F1, top-K, anticipación; calibración con validación temporal
-  web.py, montaje.py, web/ aplicación web: datos, HTML/CSS/JS por vistas, idiomas (i18n.js), logo, tipografía y mapa incrustados, servidor
-  geo.py                   coordenadas aproximadas de provincias para situar restaurantes en el mapa
-  pipeline.py, cli.py      orquestación y línea de comandos
-app/streamlit_app.py       versión alternativa en Streamlit (`vigia app`)
-docs/                      arquitectura, informe técnico, front, diccionario de negocio, guía de datos reales
-prototipos/logo/           prototipo del logo con su animación, fotograma a fotograma
-tests/                     34 tests (montaje de la app, calidad mínima, falsas alarmas, fuga de futuro, control de cifras, servidor, navegador)
-scripts/medios_readme.py   ilustraciones animadas del README (SVG)           -> docs/media/
-scripts/gifs_readme.py     GIF de la aplicación grabados con Playwright        -> docs/media/
-scripts/capturas.py        capturas fijas de la aplicación con Playwright      -> docs/media/
-scripts/revisar_alertas.py contraste de las 100 primeras alertas (solo recuentos) -> docs/REVISION_ALERTAS.md
-notebooks/vigia_databricks.py la entrega en Databricks: instala, detecta, valida y enseña las primeras alertas
+  io.py                    carga, calendario por provincia y panel fechas × series
+  explicados.py            días con explicación y días compartidos
+  reto.py                  lo habitual, definición de anomalía, contexto previo y entrega
+  clasificador.py          XGBoost que aprende la definición (validación cruzada por bloques)
+  prioritize.py            prioridad diaria y de episodios
+  explain.py               explicación, recomendación y detalle, en 4 idiomas
+  simulacion.py            cierre día a día y el histórico local para la API (`vigia hoy`)
+  api.py, contrato.py      la API del día simulado y su contrato de datos
+  herramientas.py, chat.py herramientas de datos del chat y el chat con memoria y control de cifras
+  genai.py                 proveedores de IA y control de cifras
+  evaluate.py, evaluar.py  métricas del reto y validación temporal
+  banco.py, calibrar.py    banco con anomalías inyectadas y calibración de umbrales
+  grupos.py                desviaciones que se repiten en varios locales
+  reto_web.py, web.py, montaje.py, web/   aplicación web (HTML, CSS y JS por vistas, sin compilar) y servidor
+  cli.py                   la línea de comandos `vigia`
+scripts/reproducir.py      el flujo de `make todo` sin make
+scripts/revisar_alertas.py contraste de las 100 primeras alertas (solo recuentos)
+scripts/evaluar_chat.py    evaluación del chat con 25 preguntas
+notebooks/                 la entrega en Databricks
+docs/                      arquitectura, informe técnico, contrato, modelo, calibración, diccionario de negocio, uso responsable de la IA
+tests/                     pruebas con datos inventados (motor, API, chat, entrega y navegador)
 ```
