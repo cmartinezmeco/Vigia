@@ -29,7 +29,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| Chat de la web con tarjetas, gráficos y lo que consultó | djfuga | #49 · `feat/chat-web` |
+| Proyecto reproducible desde cero: Makefile, versiones, README | djfuga | #52 · `docs/reproducibilidad` |
 
 ## Decisiones
 - 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
