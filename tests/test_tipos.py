@@ -98,3 +98,17 @@ def test_formato_comun_y_dias_atipicos():
     assert d.iloc[0].tipo_alerta == "dia_atipico" and d.iloc[0].direccion == "caida"
     r = tipos.resumen(d)
     assert set(r) == set(tipos.TIPOS) and r["dia_atipico"]["episodios"] == 1
+
+
+def test_para_app_lleva_serie_y_textos():
+    # en el panel los cambios se cierran meses antes del final: se amplía lo que cuenta como reciente
+    cfg = cargar_config("config/rbe.yaml", explicados={"periodo_inicio": None}, tipos={"app_dias_recientes": 400})
+    tabla, app = tipos.calcular(cfg, panel=_panel(escalon=True, zona=True), con_app=True)
+    assert app, "los cambios y la zona abiertos o recientes van a la app"
+    local = [x for x in app if x["ambito"] == "local" and x["rid"] == "R007"]
+    assert local and len(local[0]["r"]) == len(local[0]["e"]) and local[0]["i0"] <= local[0]["t0"]
+    zona = [x for x in app if x["tipo"] == "movimiento_zona"]
+    assert zona and len(zona[0]["sem"]) == len(zona[0]["semA"])
+    for x in app:
+        assert x["titulo"] and x["texto"] and x["revisar"]
+        assert not any(p in (x["titulo"] + x["texto"]).lower() for p in ("cusum", "z-score", "residuo", "baseline"))

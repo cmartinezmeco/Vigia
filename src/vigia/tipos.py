@@ -215,8 +215,10 @@ def _formato(df: pd.DataFrame, panel: Panel) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------ todo junto
-def calcular(cfg: Cfg, panel: Panel | None = None, episodios_dia: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Los cuatro tipos en una tabla. Solo cuentan los que empiezan dentro del periodo evaluado."""
+def calcular(cfg: Cfg, panel: Panel | None = None, episodios_dia: pd.DataFrame | None = None,
+             con_app: bool = False):
+    """Los cuatro tipos en una tabla. Solo cuentan los que empiezan dentro del periodo evaluado.
+    Con `con_app`, devuelve además lo que pinta la app de los cambios y zonas activos (`para_app`)."""
     panel, aj, cfg_d = ajuste(cfg, panel)
     corr, esp = sin_estacionalidad(aj, cfg.tipos)
     zon = zonas(panel, corr, esp, cfg)
@@ -225,7 +227,115 @@ def calcular(cfg: Cfg, panel: Panel | None = None, episodios_dia: pd.DataFrame |
     ini = (cfg.get("explicados") or {}).get("periodo_inicio")
     if ini is not None and len(tabla):
         tabla = tabla[tabla.fecha_inicio >= str(ini)[:10]]
-    return tabla.sort_values(["fecha_aviso", "tipo_alerta"]).reset_index(drop=True)
+    tabla = tabla.sort_values(["fecha_aviso", "tipo_alerta"]).reset_index(drop=True)
+    return (tabla, para_app(tabla, panel, corr, esp, cfg)) if con_app else tabla
+
+
+# ------------------------------------------------------------------ lo que pinta la app
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+         "noviembre", "diciembre")
+CANAL_TXT = {"sala": "Sala", "domicilio": "Domicilio", "autoking": "Autoking"}
+REVISAR = {
+    ("cambio_nivel", "caida"): "Qué cambió ese día y sigue así: obras o cierres cerca, horario, plantilla, carta o "
+                               "precios, o un competidor nuevo en la zona.",
+    ("cambio_nivel", "subida"): "Qué cambió ese día y si se puede mantener o llevar a otros locales: una acción "
+                                "comercial, una apertura cerca o un cambio en la zona. Que stock y plantilla aguanten.",
+    ("cambio_tendencia", "caida"): "Algo que va a más semana a semana: tiempos de servicio, valoraciones, "
+                                   "competencia nueva o cambios en el entorno del local.",
+    ("cambio_tendencia", "subida"): "Qué está funcionando y si se puede llevar a locales parecidos; que stock y "
+                                    "plantilla acompañen el crecimiento.",
+    ("movimiento_zona", "caida"): "Algo común a toda la comunidad: tiempo, eventos, obras, campañas locales o la "
+                                  "competencia en la zona. Conviene mirarlo con la dirección de zona, no local a local.",
+    ("movimiento_zona", "subida"): "Algo común a toda la comunidad: turismo, eventos o campañas locales. Conviene "
+                                   "aprovecharlo con stock y plantilla en toda la zona.",
+}
+
+
+def _fecha_txt(f: str) -> str:
+    d = pd.Timestamp(f)
+    return f"{d.day} de {MESES[d.month - 1]}"
+
+
+def _textos(a, nombre: str, semanas: int | None = None) -> tuple[str, str]:
+    """Título y explicación de un cambio o una zona, en lenguaje de negocio."""
+    cae = a.direccion == "caida"
+    x = abs(a.desviacion_pct or 0)
+    desde = _fecha_txt(a.fecha_inicio)
+    pct = f"{x:.0f} %"
+    eur = f"{abs(a.impacto_eur):,.0f} €".replace(",", ".")
+    sigue = "y sigue así" if a.estado == "abierta" else f"hasta el {_fecha_txt(a.fecha_fin)}"
+    if a.tipo_alerta == "movimiento_zona":
+        titulo = f"{nombre}: toda la comunidad vende un {pct} {'menos' if cae else 'más'} desde el {desde}"
+        texto = (f"Los {a.locales} locales de {nombre} llevan {semanas} semanas seguidas por "
+                 f"{'debajo' if cae else 'encima'} de lo habitual, un {pct} en conjunto ({'−' if cae else '+'}{eur}). "
+                 "No es de un local concreto: es de toda la zona. Los cambios de sus locales en el mismo sentido "
+                 "forman parte de este movimiento.")
+        return titulo, texto
+    canal = CANAL_TXT.get(a.canal, a.canal)
+    if a.tipo_alerta == "cambio_nivel":
+        titulo = f"{canal} de {nombre}: vende un {pct} {'menos' if cae else 'más'} desde el {desde}"
+        texto = (f"Desde el {desde} el {canal.lower()} vende a otro nivel, un {pct} por "
+                 f"{'debajo' if cae else 'encima'} de lo habitual, {sigue}. Lleva {a.dias} días y suma "
+                 f"{'−' if cae else '+'}{eur} frente a lo habitual.")
+    else:
+        titulo = f"{canal} de {nombre}: {'cae' if cae else 'sube'} poco a poco desde el {desde}"
+        texto = (f"Desde el {desde} el {canal.lower()} se va {'alejando por debajo' if cae else 'alejando por encima'} "
+                 f"de lo habitual semana a semana, {sigue}: ya está un {pct} {'por debajo' if cae else 'por encima'}. "
+                 f"Lleva {a.dias} días y suma {'−' if cae else '+'}{eur}.")
+    texto += " Lo habitual ya descuenta cómo se movía este local estas mismas semanas del año pasado."
+    if a.en_zona:
+        texto += " Su comunidad entera se mueve igual: es parte de un movimiento de zona."
+    return titulo, texto
+
+
+def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> list[dict]:
+    """Cambios y zonas abiertos, o cerrados en los últimos `app_dias_recientes` días, con su serie.
+
+    Local: ventas diarias y lo habitual (ya sin la estacionalidad propia) desde unas semanas antes de empezar.
+    Zona: la desviación de la comunidad semana a semana. Las cifras son las de `tipos_alerta.csv`.
+    """
+    from .reto_web import _nombre_prov
+    c = cfg.tipos
+    T = len(panel.fechas)
+    f = panel.fechas.strftime("%Y-%m-%d")
+    fi = {x: t for t, x in enumerate(f)}
+    reciente = f[max(0, T - int(c.app_dias_recientes))]
+    sel = tabla[tabla.tipo_alerta.isin(["cambio_nivel", "cambio_tendencia", "movimiento_zona"])
+                & ((tabla.estado == "abierta") | (tabla.fecha_fin >= reciente))]
+    col = {sid: j for j, sid in enumerate(panel.series.restaurante_id + "|" + panel.series.canal)}
+    ok = np.isfinite(panel.V) & np.isfinite(esp) & np.isfinite(aj.z_lento)
+    out = []
+    for k, a in enumerate(sel.itertuples(index=False)):
+        t0, td, t1 = fi[a.fecha_inicio], fi[a.fecha_aviso], fi[a.fecha_fin]
+        it = {"id": f"C{k + 1:04d}", "tipo": a.tipo_alerta, "ambito": a.ambito, "rid": a.restaurante_id,
+              "canal": a.canal, "com": a.comunidad, "prov": a.provincia, "sube": a.direccion == "subida",
+              "t0": t0, "td": td, "t1": t1, "dias": int(a.dias), "abierta": a.estado == "abierta",
+              "pct": a.desviacion_pct, "eur": round(float(a.impacto_eur)), "locales": int(a.locales),
+              "en_zona": bool(a.en_zona), "revisar": REVISAR[(a.tipo_alerta, a.direccion)]}
+        if a.ambito == "local":
+            j = col[f"{a.restaurante_id}|{a.canal}"]
+            i0 = max(0, min(t0 - 42, T - int(c.app_ventana_dias)))
+            it["i0"] = int(i0)
+            it["r"] = [None if not np.isfinite(v) else round(float(v)) for v in panel.V[i0:, j]]
+            it["e"] = [None if not np.isfinite(v) else round(float(v)) for v in esp[i0:, j]]
+            it["titulo"], it["texto"] = _textos(a, f"{a.restaurante_id} · {_nombre_prov(a.provincia)}")
+        else:
+            idx = np.where(panel.series.zona.to_numpy() == a.comunidad)[0]
+            n_sem = T // 7
+            ini = T - n_sem * 7
+            V = np.where(ok[:, idx], panel.V[:, idx], 0.0)[ini:].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
+            E = np.where(ok[:, idx], esp[:, idx], 0.0)[ini:].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
+            w0 = max(0, n_sem - int(c.app_semanas_zona))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                dev = np.where(E > 0, (V / E - 1) * 100, np.nan)[w0:]
+            it["semA"] = [int(ini + 7 * w) for w in range(w0, n_sem)]
+            it["sem"] = [None if not np.isfinite(v) else round(float(v), 1) for v in dev]
+            semanas = max(1, round(int(a.dias) / 7))
+            it["titulo"], it["texto"] = _textos(a, _nombre_prov(a.comunidad), semanas)
+        out.append(it)
+    # Lo que más pesa primero: abiertas, fuera de zona y por euros
+    out.sort(key=lambda x: (not x["abierta"], x["en_zona"], -abs(x["eur"])))
+    return out
 
 
 def resumen(tabla: pd.DataFrame, panel_fechas: pd.DatetimeIndex | None = None) -> dict:

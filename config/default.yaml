@@ -95,6 +95,9 @@ tipos:
     semanas: 3                    # semanas seguidas con el mismo signo
     min_locales: 5                # comunidades con menos locales no se evalúan
     semanas_vuelta: 12            # un movimiento contrario en las 12 semanas siguientes es la vuelta a lo normal
+  app_dias_recientes: 28          # la app enseña los cambios y zonas abiertos o cerrados en las últimas 4 semanas
+  app_ventana_dias: 112           # días de serie que lleva cada cambio (al menos 6 semanas antes de empezar)
+  app_semanas_zona: 16            # semanas de evolución que lleva cada movimiento de zona
   banco:                          # vigia tipos --banco
     dias: 56                      # cuánto dura cada cambio inyectado
     rampa_dias: 42                # una rampa llega a su tamaño final en 6 semanas

@@ -694,16 +694,17 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
     mapa = json.loads((web.WEB / "mapa.json").read_text(encoding="utf-8"))
     front = reto_web.datos_front(res, ep, importancia, mapa)
     front.update(grupos_ultimo_dia(res, a, cfg))
-    reto_web.guardar(out, ep, front)
-    from . import salida_app
-    salida_app.guardar(res, a, out / "rbe")              # lo que lee la API de `vigia servir`: las mismas alertas
-    # Tipos para negocio: días atípicos (estos episodios), cambios de nivel y de tendencia y movimientos de zona
+    # Tipos para negocio: días atípicos (estos episodios), cambios de nivel y de tendencia y movimientos de zona.
+    # Los cambios y zonas activos van también a la app (front["tipos"])
     from . import tipos
     cfg_t = D.cfg if D.cfg is not None else cargar_config(RAIZ / "config" / "rbe.yaml")
-    tabla = tipos.calcular(cfg_t, panel=D.panel, episodios_dia=ep)
+    tabla, front["tipos"] = tipos.calcular(cfg_t, panel=D.panel, episodios_dia=ep, con_app=True)
     tabla.to_csv(out / "tipos_alerta.csv", index=False, encoding="utf-8")
     log("Tipos: " + ", ".join(f"{k} {v['episodios']:,}" for k, v in tipos.resumen(tabla).items())
         + f" → {out / 'tipos_alerta.csv'}")
+    reto_web.guardar(out, ep, front)
+    from . import salida_app
+    salida_app.guardar(res, a, out / "rbe")              # lo que lee la API de `vigia servir`: las mismas alertas
     html = out / "vigia_app.html"
     html.write_text(web.construir_html(datos_autonomos(front)), encoding="utf-8")
     log(f"{len(ep):,} episodios para la web → {html}")
