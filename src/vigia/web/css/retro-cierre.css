@@ -2,3 +2,14 @@
 .arranque .retro-fondo{z-index:-1}
 .arranque text,.arranque .marca b{font-family:var(--f-cartel)!important}
 @media (prefers-reduced-motion:reduce){.retro-fondo *,.v-mapa .mapa-lienzo::before,.c-graf::before{animation:none!important}.rf-rama{stroke-dashoffset:0}.rf-roja{opacity:0}}
+/* Barras de desplazamiento de toda la app (página, detalle, matriz, fichas…) con el estilo de la del chat: pulgar con
+   las tres bandas y carril invisible. Las que tienen el suyo (chat, lista del mapa, índice del detalle) lo conservan */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--banda1),var(--banda2) 50%,var(--banda3));background-clip:padding-box;border:3px solid transparent;border-radius:10px}
+::-webkit-scrollbar-thumb:horizontal{background:linear-gradient(90deg,var(--banda1),var(--banda2) 50%,var(--banda3));background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{border-width:2px}
+::-webkit-scrollbar-corner{background:transparent}
+/* la de la página va sobre el fondo de body: el de la app, no el lila o azul que quedaba del estilo Cristal */
+body{background-color:var(--bg)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--banda2) transparent}}
