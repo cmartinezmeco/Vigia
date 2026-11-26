@@ -23,6 +23,7 @@
 .ah-m{font-size:12.5px;color:var(--tx2)}
 .ah-n{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.5px;color:var(--tx2)}
 .ah-n b{font-size:20px;white-space:nowrap}
+.ah-n small{display:block}
 .ah-n span{white-space:nowrap}
 .ah-mas{display:flex;justify-content:center;margin-top:14px}
 /* gráficos: pantalla ámbar, como el resto */

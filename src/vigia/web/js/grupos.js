@@ -37,7 +37,7 @@ function tarjetaGrupo(g, i, filaDe, dia) {
   }).join('');
   return `<article class="gr-t${sube ? ' sube' : ''}" data-g="${i}">
     <span class="chip gr-q">${esc(canalTxt(g.canal))} · ${esc(lugar)}</span>
-    <div class="gr-cifra"><span><b class="num">${g.locales}</b> locales</span><span class="gr-flecha">→</span><span><b class="num ${sube ? 'sube-tx' : 'baja-tx'}">${eur(g.eur_conjunto, true)}</b> en conjunto</span></div>
+    <div class="gr-cifra"><span><b class="num">${g.locales}</b> locales</span><span class="gr-flecha">→</span><span><b class="num ${sube ? 'sube-tx' : 'baja-tx'}">${eur(g.eur_conjunto, true)}</b> ${g.dias > 1 ? 'acumulados' : 'del día'}</span></div>
     <p class="gr-linea">${sube ? 'Suben' : 'Caen'} un ${media} de media · ${g.dias === 1 ? 'hoy' : g.dias + ' días'}${g.crece ? ' · va a más' : ''}</p>
     <button type="button" class="btn gr-ver" data-gr-ver data-txt="${ver}" aria-expanded="false">${ver}</button>
     <div class="gr-det" hidden><ul class="gr-locs">${locs}</ul><p class="gr-tx">${esc(g.recomendacion)}</p></div></article>`;
@@ -45,12 +45,12 @@ function tarjetaGrupo(g, i, filaDe, dia) {
 /* Lo que más dinero mueve hoy: patrones (en conjunto) y alertas sueltas, en barras del mismo eje */
 function rankingImpacto(gs, x) {
   const en = new Set(gs.flatMap(g => g.alertas));
-  const items = [...gs.map((g, i) => ({ g: true, i, eur: g.eur_conjunto, n: `${canalTxt(g.canal)} · ${g.ambito_texto.replace(/^de /, '')}`, s: `${g.locales} locales${g.dias > 1 ? ` · ${g.dias} días` : ''}` })),
-    ...x.filas.filter(f => !en.has(claveDia(f.rid, f.canal, x.fecha))).map(f => ({ g: false, id: f.id, eur: f.eur, n: `${(REST.get(f.rid) || {}).n?.split(' · ')[0] || f.rid} · ${f.canal}`, s: '1 local' }))]
+  const items = [...gs.map((g, i) => ({ g: true, i, eur: g.eur_conjunto, n: `${canalTxt(g.canal)} · ${g.ambito_texto.replace(/^de /, '')}`, s: `${g.locales} locales · ${g.dias > 1 ? `${g.dias} días acumulados` : 'del día'}` })),
+    ...x.filas.filter(f => !en.has(claveDia(f.rid, f.canal, x.fecha))).map(f => ({ g: false, id: f.id, eur: f.eur, n: `${(REST.get(f.rid) || {}).n?.split(' · ')[0] || f.rid} · ${f.canal}`, s: `1 local · ${periodoImpactoFila(f).toLowerCase()}` }))]
     .sort((a, b) => Math.abs(b.eur) - Math.abs(a.eur)).slice(0, RANK_N);
   const max = Math.max(1, ...items.map(it => Math.abs(it.eur)));
-  return `<aside class="gr-rank" aria-label="Lo que más dinero mueve hoy"><div class="c-graf gr-pant">
-      <p class="gr-rk-tit">Lo que más dinero mueve hoy</p>
+  return `<aside class="gr-rank" aria-label="Mayor impacto en ventas"><div class="c-graf gr-pant">
+      <p class="gr-rk-tit">Mayor impacto en ventas</p>
       <ol>${items.map((it, k) => `<li><button type="button" class="gr-rk${it.g ? ' es-g' : ''}" ${it.g ? `data-rk-g="${it.i}"` : `data-rk-f="${esc(it.id)}"`}>
         <span class="gr-rk-n"><b>${k + 1}</b>${esc(it.n)}<small>${esc(it.s)}</small></span>
         <span class="gr-rk-b"><i class="${it.eur < 0 ? 'cae' : 'sube'}" style="width:${(100 * Math.abs(it.eur) / max).toFixed(1)}%"></i></span>

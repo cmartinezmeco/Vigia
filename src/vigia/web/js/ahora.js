@@ -40,7 +40,7 @@ function cartaTipo(x) {
     <b class="ah-t">${esc(x.titulo)}</b>
     <span class="ah-m">${x.ambito === 'local' ? esc(canalTxt(x.canal)) + ' · ' : `${x.locales} locales · `}desde el ${fecha(x.t0)} · ${x.dias} días</span>
     ${sparkTipo(x)}
-    <span class="ah-n"><b class="num ${x.sube ? 'sube-tx' : 'baja-tx'}">${eurK(x.eur)}</b><span class="num">${pct(x.pct)} frente a lo habitual</span></span></button>`;
+    <span class="ah-n"><span><b class="num ${x.sube ? 'sube-tx' : 'baja-tx'}">${eurK(x.eur)}</b><small>Acumulado</small></span><span class="num">${pct(x.pct)} en ventas</span></span></button>`;
 }
 
 function pintarAhora() {
@@ -68,8 +68,8 @@ function abrirTipo(id) {
     <span class="ah-et"><span class="ah-chip t-${x.tipo}">${T.n}</span>${x.abierta ? '<span class="ah-ab">Sigue</span>' : `<span class="ah-ce">Cerrado el ${fecha(x.t1)}</span>`}</span>
     <h2 class="ah-f-t">${esc(x.titulo)}</h2>
     <p class="ah-f-s">${x.ambito === 'local' ? `${esc(R ? R.n : x.rid)} · ${esc(canalTxt(x.canal))} · ${esc(lugarTxt(x.com))}` : `${x.locales} locales`} · Vigía avisó el ${fecha(x.td)}</p>
-    <div class="ah-f-n"><div><small>Frente a lo habitual</small><b class="num ${x.sube ? 'sube-tx' : 'baja-tx'}">${eur(x.eur, true)}</b><span>acumulado desde el ${fecha(x.t0)}</span></div>
-      <div><small>Ahora</small><b class="num">${pct(x.pct)}</b><span>${x.ambito === 'local' ? 'últimas dos semanas' : 'en conjunto'}</span></div>
+    <div class="ah-f-n"><div><small>Impacto en ventas</small><b class="num ${x.sube ? 'sube-tx' : 'baja-tx'}">${eur(x.eur, true)}</b><span>acumulado desde el ${fecha(x.t0)}</span></div>
+      <div><small>Desviación en ventas</small><b class="num">${pct(x.pct)}</b><span>${x.ambito === 'local' ? 'últimas dos semanas' : 'en conjunto'}</span></div>
       <div><small>Lleva</small><b class="num">${x.dias} días</b><span>desde el ${fecha(x.t0)}</span></div></div>
     <div class="ah-f-g">${sparkTipo(x, 640, 190)}</div>
     <p class="ah-f-ley">${x.ambito === 'local' ? '<span><i class="l-r"></i>Ventas (media de 7 días)</span><span><i class="l-e"></i>Lo habitual</span><span><i class="l-t"></i>Tramo del cambio</span>' : '<span>Cada barra es una semana de toda la comunidad frente a lo habitual; las marcadas, las del movimiento</span>'}</p>

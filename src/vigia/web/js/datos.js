@@ -63,13 +63,16 @@ function componentesPrioridad(a) {
 
 function repuntuar(lista) {
   const { wi, ws, wp } = E.w, tt = wi + ws + wp || 1, f = (a, x, y, z) => x * (a.comp_impacto || 0) + y * (a.severidad || 0) + z * (a.persistencia || 0);
-  return lista.map(a => ({ a, sc: a.comp_urgencia != null
+  return lista.map(a => ({ a, sc: a._api?.prioridad_puntos ?? (a.comp_urgencia != null
     ? Math.round(componentesPrioridad(a).reduce((total, parte) => total + parte, 0) * 10) / 10
-    : Math.min(100, Math.round(a.score * (f(a, wi, ws, wp) / tt) / (f(a, 50, 30, 20) / 100 || 1))) }))
+    : Math.min(100, Math.round(a.score * (f(a, wi, ws, wp) / tt) / (f(a, 50, 30, 20) / 100 || 1)))) }))
     .sort((x, y) => y.sc - x.sc || y.a.score - x.a.score);
 }
 const scoreDe = a => (repuntuar([a])[0] || {}).sc ?? Math.round(a.score);
 const nivelTxt = sc => sc >= (D.prioridad_diaria?.alta ?? 60) ? 'alta' : sc >= (D.prioridad_diaria?.media ?? 35) ? 'media' : 'baja';
+const nivelAlerta = (a, sc) => a._api?.prioridad ?? nivelTxt(sc);
+/* En el contrato y en los episodios, cuando se señalan ambas métricas el porcentaje mostrado es el de ventas. */
+const metricaDesviacion = a => a.metrica === 'tickets' ? 'Tickets' : 'Ventas';
 
 /* Provincias y niveles comunidad → provincia → local. El mapa trabaja con esto. */
 const media = xs => { const v = xs.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
