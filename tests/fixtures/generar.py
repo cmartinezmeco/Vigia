@@ -10,6 +10,7 @@ import random
 from datetime import date, timedelta
 from pathlib import Path
 
+from vigia.api import resumen_red
 from vigia.contrato import alerta_id
 
 AQUI = Path(__file__).parent
@@ -156,6 +157,9 @@ def ejemplos() -> dict[str, dict | list]:
                                          "no un problema de un local."}]},
         "historico": {"dia_simulado": hoy, "total": len(al), "pagina": 1, "por_pagina": 10, "alertas": al[:10]},
         "serie": {"dia_simulado": hoy, "restaurante_id": "R901", "canal": "domicilio", "puntos": puntos},
+        "red": {"dia_simulado": hoy, **resumen_red(
+            [{**p, "restaurante_id": r} for (r, _), ps in ser.items() for p in ps], al,
+            (HOY - timedelta(days=27)).isoformat(), hoy)},
         "restaurante": {"dia_simulado": hoy, "restaurante": rest[0], "ultimas_alertas": suyas},
         "copilot": {"dia_simulado": hoy,
                     "texto": f"Empieza por {primera['restaurante_id']}. {primera['explicacion_corta']} {primera['recomendacion']}",

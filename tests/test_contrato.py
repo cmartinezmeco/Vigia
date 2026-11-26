@@ -144,7 +144,7 @@ def test_coherente_con_el_resto_del_codigo():
 
 def test_el_documento_recoge_todos_los_campos():
     doc = (Path(__file__).parents[1] / "docs" / "CONTRATO.md").read_text(encoding="utf-8")
-    formas = [contrato.ALERTA, contrato.RESTAURANTE, contrato.PUNTO, *contrato.RESPUESTAS.values(), *contrato.PETICIONES.values()]
+    formas = [contrato.ALERTA, contrato.RESTAURANTE, contrato.PUNTO, contrato.PUNTO_RED, contrato.LOCAL_RED, *contrato.RESPUESTAS.values(), *contrato.PETICIONES.values()]
     assert [k for f in formas for k in f if f"`{k}`" not in doc and f'"{k}"' not in doc] == []
 
 
