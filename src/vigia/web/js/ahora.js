@@ -21,10 +21,11 @@ function sparkTipo(x, W = 260, H = 64) {
         return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(y > 0 ? y0 - h : y0).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" class="${y < 0 ? 'ah-b' : 'ah-s'}${en ? ' en' : ''}"/>`;
       }).join('')}</svg>`;
   }
-  const r = x.r, e = x.e, N = r.length, vals = r.concat(e).filter(v => v != null), hi = Math.max(...vals) * 1.08 || 1;
+  const r = x.r, e = x.e, N = r.length;
   /* media semanal para que se vea la forma y no el vaivén de cada día de la semana */
   const suave = a => a.map((_, i) => { const s = a.slice(Math.max(0, i - 3), i + 4).filter(v => v != null); return s.length ? s.reduce((p, q) => p + q, 0) / s.length : null; });
-  const rs = suave(r), es = suave(e), X = i => i * W / Math.max(1, N - 1), Y = v => H - 2 - v / hi * (H - 4);
+  const rs = suave(r), es = suave(e), lims = rs.concat(es).filter(v => v != null), lo = Math.min(...lims) * 0.92, top = Math.max(...lims) * 1.05;
+  const X = i => i * W / Math.max(1, N - 1), Y = v => H - 4 - (v - lo) / Math.max(1, top - lo) * (H - 8);
   const lin = a => { let d = '', dentro = false; a.forEach((v, i) => { if (v == null) { dentro = false; return; } d += (dentro ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); dentro = true; }); return d; };
   const a0 = Math.max(0, x.t0 - x.i0), a1 = Math.min(N - 1, x.t1 - x.i0);
   return `<svg class="ah-sp" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" aria-hidden="true">
@@ -45,7 +46,7 @@ function cartaTipo(x) {
 function pintarAhora() {
   const h = $('#hoy-ahora'); if (!h) return;
   const act = tiposActivos(), cuenta = t => act.filter(x => x.tipo === t).length;
-  const lista = (AHORA.filtro === 'todo' ? CAMBIOS : CAMBIOS.filter(x => x.tipo === AHORA.filtro));
+  const lista = AHORA.filtro === 'todo' ? act : act.filter(x => x.tipo === AHORA.filtro);
   const seg = [['todo', 'Todo', act.length], ...Object.entries(TIPO_TXT).map(([k, v]) => [k, v.pl, cuenta(k)])];
   h.innerHTML = `<div class="cab-v"><h2 class="h2">Lo que se está moviendo ahora</h2>
       <span class="sub">${act.length ? `${act.length} ${act.length === 1 ? 'cambio sigue abierto' : 'cambios siguen abiertos'} · zonas, tendencias y cambios de nivel de las últimas semanas` : 'Ningún cambio sostenido abierto: solo días sueltos, abajo'}</span></div>
