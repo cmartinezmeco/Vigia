@@ -52,11 +52,13 @@ function contar(root) {
 /* Gráfico de área con degradado. modo: 'semanal' (suavizado) o 'diario'. */
 function area(host, a, o = {}) {
   const S = serie(a), modo = o.modo || 'semanal', H = o.H || 260, ce = getComputedStyle(host), hueco = parseFloat(ce.paddingLeft) + parseFloat(ce.paddingRight) || 0;
-  const W = Math.max(160, Math.round((host.clientWidth || 640) - hueco - 44));
+  host.innerHTML = '<div class="graf"></div>';
+  const cg = getComputedStyle(host.firstChild), caja = ['marginLeft', 'marginRight', 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((s, k) => s + (parseFloat(cg[k]) || 0), 0);
+  const W = Math.max(160, Math.floor((host.clientWidth || 640) - hueco - caja));
   const r = modo === 'semanal' ? suave(S.r) : S.r, e = modo === 'semanal' ? suave(S.e) : S.e, N = r.length;
   const k = (modo === 'semanal' ? .7 : 1.4) * (S.sd || 0), sup = e.map(v => v == null ? null : v + k), inf = e.map(v => v == null ? null : Math.max(0, v - k));
   const hi = Math.max(...r.concat(sup).filter(v => v != null)) * 1.1, lo = 0;
-  const X = i => i * W / (N - 1), Y = v => H - (v - lo) / (hi - lo) * H;
+  const X = i => i * W / (N - 1), Y = v => H - (v - lo) / (hi - lo) * H, dx = Math.max(6, W / Math.max(1, N - 1));
   let banda = ''; for (let i = 0; i < N; i++) if (sup[i] != null) banda += (banda ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(sup[i]).toFixed(1);
   for (let i = N - 1; i >= 0; i--) if (inf[i] != null) banda += 'L' + X(i).toFixed(1) + ' ' + Y(inf[i]).toFixed(1); banda += 'Z';
   const t0 = Math.max(0, a.t0 - S.i0), td = Math.min(N - 1, a.td - S.i0), t1 = Math.min(N - 1, a.t1 - S.i0);
@@ -69,14 +71,16 @@ function area(host, a, o = {}) {
       ejes += `<div class="g-fest" style="left:${ini.toFixed(0)}px;bottom:${4 + fila * 24}px;transform:none" title="${esc(f[1])}"><i style="left:${(x - ini).toFixed(0)}px"></i>${esc(f[1])}</div>`; }); }
   const id = 'ga' + (++_gid), col = colImp(a.impacto_eur), dr = linea(r, W, H, lo, hi), clave = a.alerta_id + modo + (o.clave || '');
   const dibujar = MOV && !E.dibujadas.has(clave); E.dibujadas.add(clave);
-  host.innerHTML = `<div class="graf${dibujar ? ' crece' : ''}" style="height:${H}px">${ejes}
+  host.innerHTML = `<div class="graf${dibujar ? ' crece' : ''}"><div class="g-lienzo" style="position:relative;height:${H}px">${ejes}
     <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none" role="img" aria-label="Ventas ${modo === 'semanal' ? 'suavizadas' : 'diarias'} frente a lo habitual">
       <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--area1, ${col})" stop-opacity=".55"/><stop offset=".7" stop-color="var(--area2, ${col})" stop-opacity=".08"/><stop offset="1" stop-color="var(--area2, ${col})" stop-opacity="0"/></linearGradient>
       <linearGradient id="${id}z" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".16"/><stop offset="1" stop-color="${col}" stop-opacity=".02"/></linearGradient></defs>
-      <rect x="${X(t0)}" y="0" width="${Math.max(0, X(t1) - X(t0))}" height="${H}" fill="url(#${id}z)"/>
+      <rect x="${(X(t0) - dx / 2).toFixed(1)}" y="0" width="${(X(t1) - X(t0) + dx).toFixed(1)}" height="${H}" fill="url(#${id}z)"/>
       <path d="${banda}" fill="var(--banda)"/>
       <path class="g-area" d="${dr}L${W} ${H}L0 ${H}Z" fill="url(#${id})"/>
-      ${(() => { let d = ''; for (let i = t0; i <= t1; i++) if (r[i] != null && e[i] != null) d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(r[i]).toFixed(1); for (let i = t1; i >= t0; i--) if (r[i] != null && e[i] != null) d += 'L' + X(i).toFixed(1) + ' ' + Y(e[i]).toFixed(1); return d ? `<path class="g-brecha" d="${d}Z" fill="${col}"/>` : ''; })()}
+      ${(() => { let d = ''; for (let i = t0; i <= t1; i++) if (r[i] != null && e[i] != null) d += (d ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(r[i]).toFixed(1); for (let i = t1; i >= t0; i--) if (r[i] != null && e[i] != null) d += 'L' + X(i).toFixed(1) + ' ' + Y(e[i]).toFixed(1);
+        if (t0 === t1 && r[t0] != null && e[t0] != null) return `<rect class="g-brecha" x="${(X(t0) - dx / 2).toFixed(1)}" y="${Math.min(Y(r[t0]), Y(e[t0])).toFixed(1)}" width="${dx.toFixed(1)}" height="${Math.max(2, Math.abs(Y(r[t0]) - Y(e[t0]))).toFixed(1)}" fill="${col}"/>`;
+        return d ? `<path class="g-brecha" d="${d}Z" fill="${col}"/>` : ''; })()}
       <path d="${linea(e, W, H, lo, hi)}" fill="none" stroke="var(--tx3)" stroke-width="1.5" stroke-dasharray="5 5"/>
       <path class="g-linea" pathLength="1" d="${dr}" fill="none" stroke="var(--linea, var(--tx))" stroke-width="${modo === 'semanal' ? 2.6 : 1.8}" stroke-linejoin="round" stroke-linecap="round"/>
       <line x1="${X(td)}" x2="${X(td)}" y1="0" y2="${H}" stroke="var(--tx)" stroke-width="1" stroke-dasharray="2 3"/>
@@ -90,10 +94,10 @@ function area(host, a, o = {}) {
       return choca ? et(xd, ld, `<b><span style="color:${col}">${fecha(a.t0)} empieza</span></b>${tD}`)
         : et(x0, l0, `<b style="color:${col}">${fecha(a.t0)}</b>empieza`) + et(xd, ld, tD);
     })()}
-    <div class="g-guia"></div><div class="g-bola"></div></div>`;
-  const g = $('.graf', host), guia = $('.g-guia', g), bola = $('.g-bola', g);
+    <div class="g-guia"></div><div class="g-bola"></div></div></div>`;
+  const g = $('.graf', host), guia = $('.g-guia', g), bola = $('.g-bola', g), lienzo = $('svg', g);
   g.addEventListener('pointermove', ev => {
-    const b = g.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - b.left) / W * (N - 1))));
+    const b = lienzo.getBoundingClientRect(), i = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - b.left) / b.width * (N - 1))));
     if (r[i] == null) return; g.classList.add('activo');
     guia.style.left = X(i) + 'px'; bola.style.left = X(i) + 'px'; bola.style.top = Y(r[i]) + 'px';
     const d = dt(S.i0 + i), dif = e[i] ? (r[i] / e[i] - 1) * 100 : null;
@@ -105,7 +109,7 @@ function area(host, a, o = {}) {
 /* Lo perdido acumulado (escalado al impacto oficial) + proyección */
 function acumulado(host, a, H = 120) {
   const S = serie(a), off = Math.max(0, a.t0 - S.i0), fin0 = Math.min(S.r.length - 1, a.t1 - S.i0);
-  let c = 0; const acc = []; for (let i = off; i <= fin0; i++) { if (S.r[i] != null && S.e[i] != null) c += S.r[i] - S.e[i]; acc.push(c); }
+  let c = 0; const acc = [0]; for (let i = off; i <= fin0; i++) { if (S.r[i] != null && S.e[i] != null) c += S.r[i] - S.e[i]; acc.push(c); }
   if (c && a.impacto_eur) { const f = a.impacto_eur / c; for (let i = 0; i < acc.length; i++) acc[i] *= f; c = a.impacto_eur; }
   const proy = D.sinteticos && a.estado === 'abierta' ? (a.impacto_proyectado_4s_eur || 0) : 0, tot = acc.length + (proy ? 28 : 0), fin = c + proy;
   const W = Math.max(240, host.clientWidth || 380), lo = Math.min(0, fin, ...acc) * 1.12, hi = Math.max(0, fin, ...acc) * 1.12 || 1;

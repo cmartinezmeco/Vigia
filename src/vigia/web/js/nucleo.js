@@ -13,7 +13,7 @@ const sinTilde = s => String(s || '').toLowerCase().normalize('NFD').replace(/[�
 const sep = n => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, IDI === 'en' ? ',' : '.');
 const dec = (v, d) => IDI === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ',');
 const eur = (v, signo) => v == null ? '—' : (v < 0 ? '−' : signo && v > 0 ? '+' : '') + (IDI === 'en' ? '€' + sep(v) : sep(v) + ' €');
-const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), en = IDI === 'en', s = a >= 1e6 ? dec(a / 1e6, 1) + (en ? 'M' : ' M€') : a >= 1e3 ? Math.round(a / 1e3) + (en ? 'k' : ' k€') : Math.round(a) + (en ? '' : ' €'); return (v < 0 ? '−' : '+') + (en ? '€' + s : s); };
+const eurK = v => { if (v == null) return '—'; const a = Math.abs(v), en = IDI === 'en', s = a >= 1e6 ? dec(a / 1e6, 1) + (en ? 'M' : ' M€') : a >= 1e3 ? Math.round(a / 1e3) + (en ? 'k' : ' k€') : Math.round(a) + (en ? '' : ' €'); return (v < 0 ? '−' : v > 0 ? '+' : '') + (en ? '€' + s : s); };   /* cero, sin signo */
 const pct = (v, d = 1) => v == null ? '—' : (+v.toFixed(d) < 0 ? '−' : +v.toFixed(d) > 0 ? '+' : '') + dec(Math.abs(v), d) + (IDI === 'en' ? '%' : ' %');
 const coma = (v, d = 2) => dec(v ?? 0, d);
 const F0 = Date.parse(D.f0 + 'T00:00:00Z');
