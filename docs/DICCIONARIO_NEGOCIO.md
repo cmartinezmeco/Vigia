@@ -19,7 +19,7 @@ traducción que aplica Vigía. La columna de la izquierda no aparece nunca en pa
 | CUSUM | Desviación que se va acumulando | Muchos días un poco por debajo suman una señal clara |
 | Ventana de confirmación | Días que lleva | Cuánto tiempo dura ya |
 | Impacto estimado | Euros en juego | Lo vendido menos lo que se habría vendido en condiciones normales |
-| Proyección a 4 semanas | Si sigue igual | Lo que supondría si el nivel actual se mantiene 4 semanas más |
+| Proyección a 4 semanas (prototipo sintético) | Si sigue igual | Estimación del prototipo. En la ficha de una alerta diaria se muestra la diferencia observada frente a lo habitual ese día. |
 | Descomposición tickets × ticket medio | Palanca | Viene de que entran menos clientes, o de que gastan menos |
 | Score | Prioridad, de 0 a 100 | Combina euros en juego, cuánto se sale de lo normal y duración |
 | Percentil del Isolation Forest | Confirmada por el segundo modelo | Dos métodos distintos coinciden |

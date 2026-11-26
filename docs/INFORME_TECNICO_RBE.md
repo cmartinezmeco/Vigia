@@ -245,21 +245,20 @@ confirmadas.
 | 4.2 Banco de pruebas | Si la definición encuentra anomalías conocidas y evita trampas | 600 anomalías inyectadas | 05/08/2023–30/09/2026; datos reales con inyecciones |
 | 4.3 Revisión del top 100 | Si las primeras alertas de la entrega tienen sentido | Referencias independientes del detector | Las 100 primeras de la entrega |
 
-### 4.1 El modelo frente a la definición [V]
+### 4.1 El modelo frente a la definición
 
 Partición temporal: el modelo se entrena con 740.153 días hasta el 30/09/2025 (4.131 anomalías según la definición) y
 se mide en el último año, del 01/10/2025 al 30/09/2026, que no ve nunca: 370.322 días y 1.948 anomalías.
 
 | | F1 | Precisión | Recall | precision@100 | Alertas |
 |---|---:|---:|---:|---:|---:|
-| **XGBoost** (probabilidad ≥ 0,5) | **0,965** | 0,945 | 0,987 | 1,00 | 2.035 |
+| **Sistema actual (XGBoost + filtro de eventos generales)** | **0,993** | **1,000** | 0,987 | 1,00 | — |
+| XGBoost antes del filtro (probabilidad ≥ 0,5) [V] | 0,965 | 0,945 | 0,987 | 1,00 | 2.035 |
 | Regla sencilla (4 semanas, ±50 %) | 0,128 | 0,070 | 0,788 | — | — |
 
-| Por canal | autoking 0,995 | domicilio 0,987 | sala 0,941 |
-|---|---|---|---|
-| **Por tipo** | **caída 0,984** | **subida 0,937** | |
+Para el sistema con filtro, el F1 por canal es 0,999 en autoking, 0,998 en domicilio y 0,988 en sala. Por tipo es 1,000 en caídas y 0,983 en subidas. La evaluación está descrita en [Modelo, test temporal](MODELO.md#51-test-temporal) y se incorporó con el [PR #121](https://github.com/cmartinezmeco/Restaurant-Brands-Europe/pull/121).
 
-- Estable según lo exigente que sea el corte de probabilidad: entre 0,3 y 0,9, la precisión va de 0,94 a 0,96 y el
+- Antes del filtro final [V], según el corte de probabilidad: entre 0,3 y 0,9, la precisión va de 0,94 a 0,96 y el
   recall de 0,99 a 0,97.
 - Variables que más pesan: la desviación de tickets frente a los dos últimos meses en unidades de variabilidad
   propia (86,1 %), el indicador de cambio material y extremo (4,1 %), los locales de la comunidad que suben mucho ese
@@ -267,8 +266,7 @@ se mide en el último año, del 01/10/2025 al 30/09/2026, que no ve nunca: 370.3
 - En la ejecución completa de la entrega, con validación cruzada por bloques, el modelo reproduce la definición fuera
   de muestra con F1 0,980 (precisión 0,967, recall 0,993) [E].
 
-**Cómo leerlo.** El 0,965 dice que el modelo aplica bien nuestra definición en datos nuevos. No dice cuántas alertas
-son problemas reales: eso depende de la definición, que se mide en 4.2 y 4.3.
+El F1 de 0,993 mide cuánto reproduce el sistema actual nuestra definición en el test temporal. Los apartados 4.2 y 4.3 aportan otras comprobaciones sobre anomalías inyectadas y la utilidad de las primeras alertas.
 
 ### 4.2 Banco de pruebas: anomalías inyectadas [B]
 
@@ -277,9 +275,7 @@ tickets o en ambas, de 1 a 4 días, en días normales) y **trampas** que no debe
 toda una comunidad, festivos de la provincia con ventas raras, canales muy pequeños y una deriva lenta. Mide con las
 métricas del enunciado: acierto si coinciden restaurante, canal, día **y** tipo.
 
-El banco mide **la definición**, no el modelo. Como el modelo la reproduce con F1 0,965 (4.1), es una aproximación
-de lo que hace la entrega, no su medida exacta. Se compara con una regla sencilla de referencia: mediana del mismo
-día de la semana de las 4 semanas anteriores y umbral fijo de ±50 %.
+El banco evalúa la definición sobre anomalías inyectadas. Para el modelo y el sistema con filtro, véase el test temporal del apartado 4.1. La referencia del banco es la mediana del mismo día de la semana de las cuatro semanas anteriores, con un umbral fijo de ±50 %.
 
 Semilla 7: 601 días con anomalía inyectada y 1.284 días trampa (224 de comunidad, 80 festivos, 80 de canal pequeño y
 900 de deriva lenta).
@@ -329,7 +325,7 @@ provincial y el volumen del canal. Detalle en [`REVISION_ALERTAS.md`](REVISION_A
 - «Clara» quiere decir que la desviación se sostiene frente a referencias independientes, no que se conozca la causa
   ni que esté confirmada en tienda. **No es una estimación del precision@100 frente a etiquetas reales.**
 - La revisión a mano de una muestra de 20 alertas (12 completadas: 8 claras y 4 dudosas) está documentada como
-  preliminar en `REVISION_ALERTAS.md`; falta la segunda revisión y contar el acuerdo entre revisores.
+  preliminar en [`REVISION_ALERTAS.md`](REVISION_ALERTAS.md). La segunda revisión y el acuerdo sobre las cuatro alertas en común siguen sin evidencia registrada. El [PR #86](https://github.com/cmartinezmeco/Restaurant-Brands-Europe/pull/86) cerró la tarea con la clasificación mediante el script.
 
 ---
 
@@ -424,8 +420,7 @@ cubre: una cifra válida atribuida al canal equivocado, o usada para sugerir una
 Detalle de costes, gobierno del dato y plan de adopción en [`PRODUCCION_Y_COSTES.md`](PRODUCCION_Y_COSTES.md).
 
 - **Ejecución diaria.** `vigia hoy --fecha AAAA-MM-DD` analiza un día con el histórico disponible a su cierre. La
-  detección completa con el modelo tarda un minuto y medio en un portátil [E]; el notebook `notebooks/vigia_databricks.py` reproduce la
-  entrega en Databricks.
+  detección completa con el modelo tardó un minuto y medio en la ejecución [E]. El notebook pasó el validador en local con `dbutils` simulado y produjo un CSV idéntico al del CLI. La ejecución en Databricks sigue sin verificar. [PR #93](https://github.com/cmartinezmeco/Restaurant-Brands-Europe/pull/93)
 - **Solo pasado en todo.** Fijar `reto.ventana_escala` para que la variabilidad se mida con días anteriores, y
   entrenar el modelo solo con el pasado (como en la validación temporal), no con bloques futuros.
 - **Retroalimentación.** Que Operaciones marque cada alerta como útil o no (la web ya guarda las valoraciones). Con
@@ -441,12 +436,12 @@ Detalle de costes, gobierno del dato y plan de adopción en [`PRODUCCION_Y_COSTE
 
 ## 9. Cómo reproducirlo
 
-Con los CSV del reto en `data/rbe/` (`ventas_diarias.csv`, `restaurantes.csv`, `calendario.csv`). La carpeta y las
-salidas con datos reales están fuera de git.
+Copia `ventas_diarias.csv`, `restaurantes.csv`, `calendario.csv` y `validar_entrega.py` a `data/rbe/`. Git ignora esa carpeta y las salidas locales. El [README](../README.md#reproducir-desde-cero) explica la preparación del entorno.
 
 ```bash
-pip install -e ".[app,dev]"
-vigia -c config/rbe.yaml detectar          # anomalias.csv, avisos de red y la web → outputs/
+python -m pip install -r requirements.txt
+python -m pip install -e . --no-deps
+python scripts/reproducir.py               # comprobación inicial, detección, validador oficial y pruebas
 vigia -c config/rbe.yaml evaluar           # validación temporal y sensibilidad → outputs/evaluacion.txt
 vigia -c config/rbe.yaml banco --semilla 7 # banco de pruebas → outputs/rbe/banco.json
 vigia -c config/rbe.yaml calibrar          # calibración de umbrales → outputs/rbe/

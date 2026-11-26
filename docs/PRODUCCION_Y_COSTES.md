@@ -4,9 +4,7 @@ Qué hace la IA, qué se automatiza, qué decide una persona, cómo se gobierna 
 un piloto de 20 locales, a Burger King España (541 restaurantes) y a toda la red de RBE (1.300). La arquitectura
 está en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 
-> **Cómo leer las cifras.** Las que llevan [n] salen de la fuente n (al final, consultadas el 25/11/2026). Las que
-> llevan *(supuesto)* son decisiones nuestras, a falta de datos de uso reales. Los consumos de la IA son
-> *supuestos* hasta que el registro del chat mida los tokens reales con Azure; entonces se sustituyen.
+> **Cómo leer las cifras.** Las referencias [n] se consultaron el 25/11/2026. Los importes del piloto son estimaciones. El [banco de 25 preguntas](USO_RESPONSABLE_IA.md#comparación-con-azure-openai) ya mide tokens con Azure OpenAI sobre datos ficticios. En esa ejecución se registró consumo en 24 de 25 preguntas. Para presupuestar el piloto hace falta medir el volumen y el consumo en uso representativo y aplicar la tarifa del despliegue elegido.
 
 ## En una diapositiva
 
@@ -21,8 +19,7 @@ está en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 
 - **El coste son las personas, no la IA.** La IA es menos del 1 % del total en el escenario base y menos del 10 %
   incluso con el modelo grande y uso intensivo.
-- **La IA entiende y redacta; las reglas y la estadística calculan; una persona decide.** Ninguna cifra la inventa
-  el modelo: un control la compara con lo que devolvió el motor.
+- **La IA entiende y redacta; las reglas y la estadística calculan; una persona decide.** El control del chat contrasta cifras e identificadores con las fuentes disponibles. Operaciones verifica el contexto y decide cómo actuar.
 - **Se adopta por fases:** cuatro semanas en sombra con 20 locales, ocho con acción, y después BK España y el resto
   de marcas y países.
 
@@ -35,7 +32,7 @@ está en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 | — | Comprobar que cada cifra del texto coincide con la del motor | Umbrales y calendario de campañas |
 
 La IA no ve la tabla de ventas: recibe solo la ficha de hechos de las alertas o la respuesta de una herramienta
-(`ARQUITECTURA.md`, principio 5). Sin clave o sin red, la app responde con plantillas.
+([Arquitectura](ARQUITECTURA.md#cómo-está-hecho-hoy)). Sin clave o sin red, la app responde con plantillas.
 
 ## 2. Gobierno del dato
 
@@ -59,8 +56,8 @@ La IA no ve la tabla de ventas: recibe solo la ficha de hechos de las alertas o 
 | Puesta en marcha | días-persona | 15 · 30 · 60 | *(supuesto)*: conectar datos, calendario por provincia, despliegue y formación |
 | Alertas prioritarias | restaurantes × 2,5 % × 30 días | 15 · 406 · 975 al mes | *(supuesto)*, del orden de lo que da la ejecución de prueba sobre los datos del reto |
 | Preguntas al chat | usuarios × preguntas al día × 22 días laborables | 3 · 25 · 60 usuarios; 10 preguntas al día | *(supuesto)*: un usuario por cada 20–25 restaurantes |
-| Tokens por pregunta | 2 vueltas con herramientas | 6.000 de entrada y 400 de salida | *(supuesto)* hasta medirlo con Azure |
-| Tokens por alerta redactada | una llamada | 1.200 de entrada y 250 de salida | *(supuesto)* hasta medirlo con Azure |
+| Tokens por pregunta | 2 vueltas con herramientas | 6.000 de entrada y 400 de salida | *(supuesto de dimensionamiento)*. El banco ficticio de Azure se documenta en [Uso responsable de la IA](USO_RESPONSABLE_IA.md). |
+| Tokens por alerta redactada | una llamada | 1.200 de entrada y 250 de salida | *(supuesto)*. Falta una medición representativa de esta operación. |
 | Precio de la IA (por millón de tokens, entrada / salida) | — | gpt-4o-mini 0,15 / 0,60 $ · gpt-4.1-mini 0,40 / 1,60 $ · gpt-4o 2,50 / 10 $ | Precios de pago por uso, despliegue Global Standard [1] [2] |
 | Servidor de la app y del cálculo diario | plan B1 (1 núcleo, 1,75 GB) | 13,14 $/mes; RBE con el doble, 26,28 $ | [6]; el doble para RBE es *(supuesto)* |
 | Almacenamiento y registros | — | 1 €/mes | *(supuesto)*: una ejecución deja unos 22 MB |

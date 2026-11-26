@@ -29,7 +29,7 @@ Actual: rareza 4,0, banda 0,5, compartido 20 % y 4 %. Propuesta: rareza 4,5, ban
 
 ## Por qué no se ha aplicado
 
-La regla adopta la propuesta, pero **la configuración sigue igual hasta que el equipo decida**:
+La calibración propone esos umbrales. `config/rbe.yaml` conserva los valores de la fila «Actual».
 
 - **El banco premia avisar poco.** Las anomalías reales sin etiquetar cuentan como fallos y son muchas más que las inyectadas, así
   que cualquier umbral más estricto gana precisión aunque deje de ver anomalías de verdad. El recall baja de 0,45 a 0,37.

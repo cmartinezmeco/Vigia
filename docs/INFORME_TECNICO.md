@@ -1,4 +1,6 @@
-# Informe técnico
+# Informe técnico · Prototipo sintético
+
+Este documento conserva los experimentos del prototipo inicial con datos inventados. Para la metodología, las salidas y las métricas de la entrega del reto, consulta el [informe técnico de Vigía con datos de RBE](INFORME_TECNICO_RBE.md).
 
 Reto Restaurant Brands Europe · IndesIAhack 2026. Este informe cubre lo que pide el enunciado: metodología, supuestos,
 métricas, limitaciones, recomendaciones para productivizar y controles contra falsos positivos.
