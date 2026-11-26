@@ -113,3 +113,33 @@ def test_azure_responses_desde_env_local(resultado, monkeypatch, tmp_path):
 
     monkeypatch.setattr(genai, "_post_azure", post)
     assert genai.crear_llm(resultado.cfg)("sistema", "pregunta") == "respuesta"
+
+
+def test_claude_indesia_apaga_el_razonamiento_y_da_margen(resultado, monkeypatch):
+    """Los Claude 5.5 razonan por defecto: con un tope corto no escribían nada y la web caía a la plantilla."""
+    monkeypatch.setattr(genai.os, "environ", genai.os.environ.copy())
+    _sin_variables_ia(monkeypatch)
+    monkeypatch.setenv("VIGIA_LLM_PROVIDER", "claude-indesia")
+    monkeypatch.setenv("ANTHROPIC_ENDPOINT", "https://demo.services.ai.azure.com/anthropic/v1/messages")
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "ejemplo")
+    cuerpos = []
+
+    def post(url, ruta, cuerpo, cabeceras):
+        cuerpos.append(cuerpo)
+        return {"stop_reason": "end_turn", "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "respuesta"}]}
+
+    monkeypatch.setattr(genai, "_post_azure", post)
+    esperado = {"claude-sonnet-5-5": {"thinking": {"type": "between_tools"}},
+                "claude-haiku-5-5": {"thinking": {"type": "disabled"}},
+                "claude-opus-5-5": {"output_config": {"effort": "low"}}}
+    for modelo, extra in esperado.items():
+        monkeypatch.setenv("VIGIA_LLM_MODEL", modelo)
+        assert genai.crear_llm(resultado.cfg)("sistema", "pregunta") == "respuesta"
+        c = cuerpos[-1]
+        assert c["max_tokens"] == resultado.cfg.genai.max_tokens >= 2000
+        assert {k: c[k] for k in extra} == extra and "temperature" not in c
+
+    # Si aun así se corta, no se enseña a medias: la web usa la plantilla
+    monkeypatch.setattr(genai, "_post_azure", lambda *a: {"stop_reason": "max_tokens", "content": []})
+    r = genai.redactar_alerta(resultado.alertas.iloc[0].to_dict(), genai.crear_llm(resultado.cfg))
+    assert r["origen"] == "plantilla"

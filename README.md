@@ -174,12 +174,19 @@ Copia la URL completa de «Endpoint (OpenAI)» del PDF, incluida la versión de 
 ```dotenv
 VIGIA_LLM_PROVIDER=azure
 AZURE_OPENAI_ENDPOINT=https://<recurso>.cognitiveservices.azure.com/openai/responses?api-version=2025-04-01-preview
-AZURE_OPENAI_DEPLOYMENT=<nombre exacto del despliegue que confirme IndesIA>
+AZURE_OPENAI_DEPLOYMENT=gpt-6.1-sol             # o gpt-6-luna
 ```
 
-**Estado de la issue #19 (26/11/2026).** Claude Sonnet respondió desde el chat de Vigía.
-Azure OpenAI devolvió HTTP 404 de modelo o despliegue en la URL de Responses del PDF con los nombres probados.
-Queda confirmar con IndesIA el valor exacto de `model` y si el despliegue está activo en ese recurso.
+**Estado (26/11/2026).** Funcionan los dos proveedores con los datos reales: 10 explicaciones y 6 preguntas
+desde la web, todas redactadas por la IA y sin cifras descartadas por el control.
+
+- **Claude Sonnet 5.5** (`claude-indesia`) es el que usamos: unos 3 s por respuesta.
+- **Azure OpenAI** responde igual de bien, pero tarda unos 6-9 s. Los despliegues del recurso se llaman
+  `gpt-6.1-sol` y `gpt-6-luna`, no como en el PDF: con `gpt-6.2`, `sol` o `luna` el servicio devuelve 404
+  (`DeploymentNotFound`).
+- Los Claude 5.5 razonan antes de responder por defecto. Vigía lo apaga en Sonnet (`between_tools`) y en Haiku
+  (`disabled`) y en Opus baja el esfuerzo (`genai.esfuerzo`). Con el tope antiguo de 700 tokens se quedaban
+  pensando sin escribir y casi todo caía a la plantilla; ahora el tope es `genai.max_tokens` (4000).
 
 **Comprobación en la web.** Con las alertas generadas, ejecuta `vigia servir`, abre
 `http://localhost:8000`, entra en el detalle de una alerta y pregunta «¿Qué conviene revisar?».

@@ -151,6 +151,8 @@ genai:
   modelo: ""                      # o VIGIA_LLM_MODEL; en Azure, el despliegue (AZURE_OPENAI_DEPLOYMENT)
   azure_api_version: "2024-10-21" # o variable de entorno AZURE_OPENAI_API_VERSION
   temperatura: 0.2
+  max_tokens: 4000                # tope de cada respuesta de Claude; con 700 los modelos 5.5 se quedaban pensando sin escribir
+  esfuerzo: low                   # Claude Opus 5.5, que no permite apagar el razonamiento: low | medium | high
   max_alertas_contexto: 12
 
 salida:
