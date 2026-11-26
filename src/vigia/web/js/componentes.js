@@ -17,9 +17,8 @@ const IC = {
 const ic = (k, s = 18, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 
 /* Anillo de prioridad con el número dentro */
-function anillo(sc, size = 46, grosor = 5, col) {
+function anillo(sc, size = 46, grosor = 5, col, nivel = nivelTxt(sc)) {
   const r = (size - grosor) / 2, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, sc / 100));
-  const nivel = nivelTxt(sc);
   const color = col || (nivel === 'alta' ? 'var(--anillo-alta, var(--baja))' : nivel === 'media' ? 'var(--anillo-media, var(--ac))' : 'var(--anillo-baja, var(--tx3))');
   return `<span class="anillo-p" style="width:${size}px;height:${size}px" aria-label="Prioridad ${sc} de 100"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--pista, rgba(127,127,127,.18))" stroke-width="${grosor}"/><circle class="arco" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${grosor}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}" style="--c:${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg><b>${sc}</b></span>`;
 }

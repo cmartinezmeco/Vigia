@@ -43,9 +43,9 @@ temporal en tres bandas.
 ## Vistas
 
 - **Hoy.** El estado de la red **ahora**: siempre el último día con datos, sin navegar por días; el histórico se
-  consulta en Alertas → Histórico. Arriba, cuántas cosas hay que mirar (cambios abiertos más días atípicos del
-  último día), el mapa de la red (las regiones con alertas abiertas laten; al pulsar una se acerca a sus locales) y
-  las cifras por tipo en arcos: zonas que se mueven, tendencias y cambios de nivel abiertos, días atípicos de hoy y
+  consulta en Alertas → Histórico. Arriba hay dos accesos directos con los recuentos de cambios sostenidos abiertos y
+  de días atípicos del último día. El mapa de la red permite acercarse a los locales al pulsar una región. Los
+  arcos muestran las cifras por tipo: zonas que se mueven, tendencias y cambios de nivel abiertos, días atípicos de hoy y
   restaurantes revisados. Debajo, **«Lo que se está moviendo ahora»** (`ahora.js`): los cambios de nivel, de
   tendencia y los movimientos de zona abiertos (`tipos.py`, [`TIPOS_ALERTA.md`](TIPOS_ALERTA.md)), filtrables por
   tipo. Cada tarjeta lleva desde cuándo, cuántos días, los euros acumulados y su gráfico con el tramo del cambio
@@ -58,17 +58,17 @@ temporal en tres bandas.
   Encima de «Días atípicos de hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
   patrón con en cuántos locales y cuánto dinero en conjunto, el % medio y los días. Al desplegarla, sus locales con lo
   de cada uno en el patrón (cada uno abre su detalle) y qué conviene revisar, como hipótesis. A la derecha, en una
-  pantalla de fósforo, «Lo que más dinero mueve hoy»: patrones y alertas sueltas en barras del mismo eje.
+  pantalla de fósforo, «Mayor impacto en ventas»: patrones y alertas sueltas en barras del mismo eje, con el periodo junto a cada importe.
 - **Alertas.** Arriba, sin filtros, los cambios y zonas abiertos (las mismas tarjetas y el mismo recuento que en
   Hoy). Después, los días atípicos en tarjetas con su anillo de prioridad, abiertos primero. Filtros por estado,
   comunidad, provincia, canal, prioridad, caída o subida, tamaño, tipo de local y ubicación, o escribiendo al asistente
   como se habla («Madrid que caen»). Las opciones salen de los datos. La pestaña **Histórico** muestra las alertas en
-  una tabla paginada con las columnas de la entrega (restaurante, fecha, canal, tipo, score, impacto, explicación y
-  recomendación): filtros por fechas, comunidad, provincia y canal, búsqueda por identificador, interruptor «Solo las
+  una tabla paginada con prioridad, restaurante, fecha, canal, tipo, desviación con su métrica, impacto en ventas y
+  explicación breve. La recomendación se consulta en la ficha. Hay filtros por fechas, comunidad, provincia y canal, búsqueda por identificador, interruptor «Solo las
   más importantes» (prioridad alta), orden por prioridad, impacto, score o fecha y descarga de lo filtrado en CSV, que
   se genera en el navegador. Con `vigia servir` consulta `/api/historico` y llega a todas las alertas hasta el día
   simulado; abierta como fichero, usa las que lleva la app. Nunca enseña fechas posteriores al día simulado. Una
-  fila abre el detalle completo si la alerta va en la app y, si no, su ficha con la serie de `/api/serie`.
+  fila abre el detalle con la serie de `/api/serie` cuando se sirve la app. El CSV conserva el score y la recomendación.
 - **La red.** Mapa con rebobinar (reproduce día a día qué alertas habría tenido abiertas Vigía), cada tipo de local frente
   a lo habitual y la matriz semana a semana por niveles: comunidad → provincia → local.
 - **Tareas.** Los pasos de los planes aceptados, de «Pendiente» a «En curso» y «Hecho».

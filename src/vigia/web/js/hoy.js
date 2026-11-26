@@ -39,11 +39,12 @@ DIA.listo = SRV.listo.then(async () => {
 });
 
 /* Cada alerta, en una fila común venga de la API (alerta del contrato) o de los datos incrustados (episodio) */
+const periodoImpactoFila = f => f.api || f.ep?.impacto_diario_eur != null || f.dias === 1 ? 'Del día' : 'Acumulado';
 const filaAPI = a => ({ id: a.alerta_id, rid: a.restaurante_id, canal: canalTxt(a.canal), sube: a.tipo === 'subida', que: numEs(a.explicacion_corta),
-  eur: a.impacto_eur, pct: a.desviacion_pct, urg: a.urgencia, nivel: a.prioridad, puntos: a.prioridad_puntos, dias: a.dias_seguidos || 1, api: a });
+  eur: a.impacto_eur, pct: a.desviacion_pct, metrica: a.metrica, urg: a.urgencia, nivel: a.prioridad, puntos: a.prioridad_puntos, dias: a.dias_seguidos || 1, api: a });
 const filaEp = a => ({ id: a.alerta_id, rid: a.restaurante_id, canal: a.canal, sube: a.direccion === 'subida', que: fraseIA(a),
-  eur: a.impacto_diario_eur ?? a.impacto_eur, pct: a.desviacion_pct, urg: String(a.urgencia || '').toLowerCase() || null,
-  nivel: String(a.prioridad || nivelTxt(scoreDe(a))).toLowerCase(), puntos: scoreDe(a), dias: a.dias || 1, ep: a });
+  eur: a.impacto_diario_eur ?? a.impacto_eur, pct: a.desviacion_pct, metrica: a.metrica, urg: String(a.urgencia || '').toLowerCase() || null,
+  nivel: nivelAlerta(a, scoreDe(a)), puntos: scoreDe(a), dias: a.dias || 1, ep: a });
 
 function diaLocal() {
   const alertas = TOP.filter(a => a.td === D.hoy).map(filaEp).sort((x, y) => y.puntos - x.puntos), red = D.red || { puntos: [], locales: [] };
@@ -73,7 +74,8 @@ function vInicio(m) {
   m.innerHTML = `<header class="saludo-e" id="hoy-c"><div class="dia-cab">
       <span class="eti"><span class="sello">${ic('reloj', 12)} Retrospectivo</span><span data-hoy-orig></span></span>
       <div class="dia-nav"><span class="dia-f"><span class="fecha-dia" id="hoy-f"></span></span></div>
-      <h1 class="saludo"><span class="realce" data-hoy-titulo>Preparando el día…</span></h1></div>
+      <h1 class="saludo"><span class="realce">Qué mirar ahora</span></h1>
+      <nav class="hoy-atajos" aria-label="Resumen de alertas" data-hoy-atajos></nav></div>
       <div class="acc"><button class="btn pri" id="b-brief">${ic('chispa', 15)} Empezar el briefing</button><a class="btn" href="#red">Abrir la red ${ic('dcha', 14, 2.2)}</a></div></header>
     <div class="fila-heroe">
       <section class="ventana v-mapa" aria-label="Mapa de la red el día simulado"><div class="mapa-lienzo" id="mapa-i"></div>
@@ -81,11 +83,11 @@ function vInicio(m) {
         <p class="pista-m">Pulsa una provincia para ver sus locales.</p><span class="asa" aria-hidden="true"></span></section>
       <section class="ventana v-cifras" aria-label="El día en cifras"><h2 class="h2">El día en cifras</h2><div class="gauges cinco" id="hoy-cifras"></div></section>
     </div>
-    <section class="ventana v-ahora" id="hoy-ahora" aria-label="Lo que se está moviendo ahora"></section>
+    <section class="ventana v-ahora" id="hoy-ahora" tabindex="-1" aria-label="Lo que se está moviendo ahora"></section>
     <section class="ventana v-brief" id="guia" aria-label="Briefing del día"></section>
     <div id="hoy-avisos"></div>
     <div id="hoy-grupos"></div>
-    <section class="ventana v-lista" aria-label="Días atípicos de hoy"><div class="cab-v"><h2 class="h2">Días atípicos de hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
+    <section class="ventana v-lista" id="hoy-atipicos" tabindex="-1" aria-label="Días atípicos de hoy"><div class="cab-v"><h2 class="h2">Días atípicos de hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
     <div class="fila-red">
       <section class="ventana v-evol" aria-label="La red día a día"><div class="cab-v"><h2 class="h2">La red día a día</h2><span class="sub" id="hoy-evol-s">toda la red frente a lo habitual y alertas de cada día</span></div><div id="hoy-evol" class="evol"></div></section>
       <section class="ventana" id="t-mini"></section>
@@ -121,8 +123,14 @@ function pintarDia(x, anim) {
   /* sin el histórico del servidor, la app usa lo que lleva dentro: se avisa de cómo actualizarlo */
   $('[data-hoy-orig]', m).textContent = ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`
     + (DIA.sinHistorico ? ' · para datos nuevos, ejecuta vigia detectar y reinicia vigia servir' : '');
-  const act = tiposActivos(), na = act.length + n;
-  $('[data-hoy-titulo]', m).textContent = na ? `${na} ${na === 1 ? 'cosa' : 'cosas'} que mirar ahora.` : 'Ningún restaurante se sale de lo habitual.';
+  const act = tiposActivos(), atajos = $('[data-hoy-atajos]', m);
+  atajos.innerHTML = `<button type="button" class="btn" data-hoy-ir="hoy-ahora"><b>${sep(act.length)}</b> <span>${act.length === 1 ? 'cambio sostenido abierto' : 'cambios sostenidos abiertos'}</span></button>
+    <button type="button" class="btn" data-hoy-ir="hoy-atipicos"><b>${sep(n)}</b> <span>${n === 1 ? 'alerta del último día' : 'alertas del último día'}</span></button>`;
+  $$('[data-hoy-ir]', atajos).forEach(b => b.onclick = () => {
+    const sec = document.getElementById(b.dataset.hoyIr);
+    sec.focus({ preventScroll: true });
+    sec.scrollIntoView({ behavior: MOV ? 'smooth' : 'auto', block: 'start' });
+  });
   /* cifras */
   const c = $('#hoy-cifras', m), tot = Math.abs(r.eur_por_debajo) + r.eur_por_encima || 1;
   c.classList.toggle('quieto', !anim);
@@ -153,14 +161,14 @@ function pintarLista(x) {
   const h = $('#hoy-lista'), n = x.filas.length, ver = x.filas.slice(0, DIA.mostrar);
   $('#hoy-lista-s').textContent = n ? `${n} ${n === 1 ? 'alerta' : 'alertas'} de más a menos prioridad · pulsa una para ver el detalle` : '';
   if (!n) { h.innerHTML = `<p class="vacio">Ningún restaurante se sale de lo habitual este día. ${x.avisos.length ? 'Lo que se mueve es un día compartido, arriba.' : ''}</p>`; return; }
-  h.innerHTML = `<div class="pl-cab" aria-hidden="true"><span>Prioridad</span><span>Restaurante</span><span>Qué pasa</span><span>Euros</span><span>%</span><span>Urgencia</span></div>
+  h.innerHTML = `<div class="pl-cab" aria-hidden="true"><span>Prioridad</span><span>Restaurante</span><span>Qué pasa</span><span>Impacto en ventas</span><span>Desviación</span><span>Urgencia</span></div>
     <ul>${ver.map(f => { const R = REST.get(f.rid);
       return `<li><button type="button" class="pl-f${f.sube ? ' sube' : ''}" data-fila="${esc(f.id)}" data-id="${esc(f.id)}">
-        <span class="pl-p">${anillo(Math.round(f.puntos), 34, 3.5)}</span>
+        <span class="pl-p">${anillo(f.puntos, 34, 3.5, null, f.nivel)}</span>
         <span class="pl-r"><b>${esc(R ? R.n : f.rid)}</b><small>${esc(f.canal)}${f.dias > 1 ? ` · ${f.dias} días` : ''}</small></span>
         <span class="pl-q" title="${esc(f.que)}">${esc(f.que)}</span>
-        <b class="num pl-eur ${f.eur < 0 ? 'baja-tx' : 'sube-tx'}">${eur(f.eur, true)}</b>
-        <span class="num pl-pct">${pct(f.pct)}</span>
+        <span class="pl-eur"><b class="num ${f.eur < 0 ? 'baja-tx' : 'sube-tx'}">${eur(f.eur, true)}</b><small>${periodoImpactoFila(f)}</small></span>
+        <span class="pl-pct"><b class="num">${pct(f.pct)}</b><small>${metricaDesviacion(f)}${f.ep && f.dias > 1 ? ' · episodio' : ''}</small></span>
         <span class="pl-u u-${f.urg || 'baja'}">${f.urg ? cap(f.urg) : '—'}</span></button></li>`; }).join('')}</ul>
     ${n > ver.length ? `<button type="button" class="btn pl-mas" data-mas>Ver las ${n} alertas del día</button>` : n > LIM_LISTA ? '<button type="button" class="btn pl-mas" data-menos>Ver solo las primeras</button>' : ''}`;
   $$('[data-fila]', h).forEach(b => b.onclick = () => abrirFila(x.filas.find(f => f.id === b.dataset.fila), b));
@@ -240,7 +248,7 @@ function cartaHTML(k) {
   if (k < n) {
     const a = L[k], hecho = E.hechas.has(a.alerta_id), sc = scoreDe(a);
     return `<article class="carta-b" data-k="${k}"><span class="ojeada">${k + 1} de ${n} · ${esc(a.titulo)}</span>
-      <div class="c-txt"><span class="num-paso">${k + 1} de ${n} · prioridad ${nivelTxt(sc)} · ${sc}</span><h3>${esc(a.titulo)}</h3><p>${esc(fraseIA(a))}</p>
+      <div class="c-txt"><span class="num-paso">${k + 1} de ${n} · prioridad ${nivelAlerta(a, sc)} · ${sc}</span><h3>${esc(a.titulo)}</h3><p>${esc(fraseIA(a))}</p>
         <div class="g-ley c-ley"><span><i class="l-real"></i>Ventas de cada día</span><span><i class="l-esp"></i>Lo habitual</span><span><i class="l-banda"></i>Margen normal</span></div>
         <div class="acc">${hecho ? `<span class="chip ok">${ic('ok', 12, 3)} Plan aceptado</span>` : `<button type="button" class="btn pri" data-plan="${a.alerta_id}">${ic('chispa', 15)} Aceptar el plan</button>`}<button type="button" class="btn" data-ver="${a.alerta_id}">Ver todo el detalle</button></div></div>
       <div class="c-graf" data-g="${a.alerta_id}"></div></article>`;

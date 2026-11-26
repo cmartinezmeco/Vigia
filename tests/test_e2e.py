@@ -462,25 +462,52 @@ def test_historico_sin_servidor(navegador, url, ancho, alto):
     assert not errores, errores
 
 
-def test_historico_con_api(navegador, resultado, tmp_path):
+def test_historico_con_api(navegador, resultado, tmp_path, monkeypatch):
     """Con `vigia servir`, la tabla consulta /api/historico hasta el día simulado y la fila abre su ficha."""
+    datos_front = web.datos_front
+    monkeypatch.setattr(web, "datos_front", lambda res: {**datos_front(res), "sinteticos": True})
     srv = web.crear_servidor(resultado, puerto=0, directorio_api=tmp_path)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        pg, errores = _pagina(navegador, f"http://127.0.0.1:{srv.server_address[1]}/", vista="alertas")
+        pg, errores = _pagina(navegador, f"http://127.0.0.1:{srv.server_address[1]}/")
         pg.wait_for_function("SRV.on")
+        pg.wait_for_function("DIA.datos?.filas[0]?.api && BARAJA?.[0]?._api")
+        fila = pg.evaluate("DIA.datos.filas[0]")
+        assert fila["puntos"] == 85.2 and fila["nivel"] == "alta"
+        assert "prioridad alta · 85.2" in pg.locator(".carta-b .num-paso").first.inner_text().casefold()
+        assert pg.locator("#hoy-lista [data-fila] .anillo-p b").first.inner_text() == "85.2"
+        alertas = pg.get_by_role("button", name="6 alertas del último día")
+        alertas.click()
+        assert pg.locator("#hoy-atipicos").evaluate("(el) => document.activeElement === el")
+        assert "Del día" in pg.locator("#hoy-lista .pl-eur").first.inner_text()
+        assert "Tickets" in pg.locator("#hoy-lista .pl-pct").all_inner_texts()[-1]
+        _ir(pg, "alertas")
         antes = len(errores)  # la carga servida ya trae un 404 propio; aquí cuenta lo que añade el histórico
         _historico(pg)
         pg.wait_for_function("H.origen && H.origen.api && H.filas.length")
         dia = pg.evaluate("H.dia")
         assert pg.evaluate("d => H.filas.every(x => x.fecha <= d)", dia)
         assert pg.evaluate("H.total") == pg.locator("#hi-t tbody tr").count()
+        columnas = pg.locator("#hi-t th").all_text_contents()
+        assert "Desviación" in columnas and "Score" not in columnas and "Recomendación" not in columnas
         pg.locator("#hi-canal").select_option("sala")
         pg.wait_for_function("H.canal === 'sala' && H.filas.every(x => x.canal === 'sala')")
         pg.locator("#hi-t tbody tr").first.click()
         pg.wait_for_selector("#lateral.on")
-        if pg.locator("#lateral .hi-ficha").count():
-            pg.wait_for_selector("#hi-graf svg")
+        pg.wait_for_selector("#ps-grafico svg")
+        assert pg.locator("#lateral .p-top .anillo-p b").inner_text() == "85.2"
+        desglose = pg.locator("#lateral [data-desglose]").inner_text()
+        assert "85.2 de 100 · prioridad alta" in desglose and "+44.9" in desglose
+        assert pg.locator("#ps-resumen .p-rec").is_visible()
+        assert pg.locator("#lateral .p-rec").count() == 1
+        assert "1.795" in pg.locator("#ps-impacto .p-eur").inner_text()
+        assert "Diferencia en ventas del" in pg.locator("#ps-impacto .p-eur").inner_text()
+        comprobaciones = pg.locator("#ps-ruido .p-ruido")
+        assert comprobaciones.locator("li").first.is_hidden()
+        comprobaciones.locator("summary").click()
+        assert comprobaciones.locator("li").first.is_visible()
+        assert pg.locator("#lateral [data-sim], #lateral [data-w]").count() == 0
+        assert "Proyección" not in pg.locator("#ps-fuentes").inner_text()
         assert not errores[antes:], errores
     finally:
         srv.shutdown()
@@ -513,6 +540,8 @@ def test_hoy_es_el_estado_actual_con_los_cambios_abiertos(navegador, resultado, 
     assert "Datos hasta" in pg.locator("#hoy-f").inner_text()
     # el cambio dentro de su zona no se cuenta aparte
     assert pg.locator("#hoy-ahora .ah-c").count() == 2
+    pg.get_by_role("button", name="2 cambios sostenidos abiertos").click()
+    assert pg.locator("#hoy-ahora").evaluate("(el) => document.activeElement === el")
     assert "Todo 2" in pg.locator(".ah-seg").inner_text()
     pg.locator(".ah-seg [data-ah=movimiento_zona]").click()
     assert pg.locator("#hoy-ahora .ah-c").count() == 1

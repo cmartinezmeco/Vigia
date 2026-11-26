@@ -61,7 +61,6 @@ function textoInforme() {
    pide su serie (ventas y tickets con banda y días no evaluables) y los otros canales del local ese día. */
 function episodioDeAPI(a) {
   const r = REST.get(a.restaurante_id) || {}, sube = a.tipo === 'subida', canal = canalTxt(a.canal), t1 = idxF(a.fecha), dias = a.dias_seguidos || 1;
-  const W = E.w, tot = W.wi + W.ws + W.wp || 1, dg = a.desglose_prioridad || {}, comp = (k, w) => w ? Math.min(1, (dg[k] || 0) * tot / (100 * w)) : 0;
   const tk = a.tickets_esperados ? (a.tickets / a.tickets_esperados - 1) * 100 : 0;
   const tm = a.tickets && a.tickets_esperados && a.ventas_esperadas ? ((a.ventas / a.tickets) / (a.ventas_esperadas / a.tickets_esperados) - 1) * 100 : 0;
   const lgTk = Math.abs(Math.log1p(tk / 100) || 0), lgTm = Math.abs(Math.log1p(tm / 100) || 0);
@@ -76,7 +75,6 @@ function episodioDeAPI(a) {
     confianza: cap(a.confianza), confianza_motivo: ((a.motivos || []).find(m => m.regla === 'variabilidad') || {}).texto || '',
     motivos: a.motivos || [], explicacion: numEs(a.explicacion), explicacion_breve: numEs(a.explicacion_corta), recomendacion: a.recomendacion,
     score: a.prioridad_puntos, prioridad: cap(a.prioridad), urgencia: cap(a.urgencia),
-    comp_impacto: comp('impacto', W.wi), comp_rareza: comp('rareza', W.ws), comp_urgencia: comp('urgencia', W.wp),
     racha_dias: dias, canales_dia: 1 + (a.canales_afectados || []).length, repeticiones_recientes: null, severidad: 0, persistencia: dias, alertas_previas_12m: 0, n_restaurantes: 1, agrupada_en: '', _api: a };
 }
 async function prepararAPI(a) {
@@ -188,21 +186,35 @@ function motivosCompletos(a) {
     variabilidad: b && p.ventas != null ? `Las ventas (${eur(p.ventas)}) quedan fuera del margen normal de ese día, de ${eur(b[0])} a ${eur(b[1])}.` : null };
   return [...a.motivos, ...Object.entries(implicitos).filter(([k, t]) => t && !ya.has(k)).map(([regla, texto]) => ({ regla, descartado: true, texto }))];
 }
-const ruidoHTML = a => `<ul class="p-checks">${ORDEN_MOTIVOS.map(k => motivosCompletos(a).find(m => m.regla === k)).filter(Boolean).map(m =>
-  `<li class="${m.descartado ? 'ok' : 'ojo'}"><span class="ck-i">${ic(m.descartado ? 'ok' : 'ayuda', 15, 2.8)}</span><span class="ck-t"><b>${MOTIVO[m.regla] || m.regla}</b><small>${m.descartado ? 'Descartado' : 'Puede influir'}</small></span><span class="ck-x">${esc(numEs(m.texto))}</span></li>`).join('')}</ul>`;
+function ruidoHTML(a) {
+  const motivos = new Map(motivosCompletos(a).map(m => [m.regla, m]));
+  const visibles = ORDEN_MOTIVOS.map(k => motivos.get(k)).filter(Boolean);
+  const influyen = visibles.filter(m => !m.descartado).map(m => MOTIVO[m.regla] || m.regla);
+  const n = visibles.length - influyen.length;
+  return `<p class="p-nota">${n} ${n === 1 ? 'factor descartado' : 'factores descartados'}</p>
+    ${influyen.length ? `<p class="p-nota"><b>Pueden influir</b> · ${esc(influyen.join(', '))}</p>` : ''}
+    <details class="p-ruido"><summary>Ver todas las comprobaciones</summary><ul class="p-checks">${visibles.map(m =>
+      `<li class="${m.descartado ? 'ok' : 'ojo'}"><span class="ck-i">${ic(m.descartado ? 'ok' : 'ayuda', 15, 2.8)}</span><span class="ck-t"><b>${MOTIVO[m.regla] || m.regla}</b><small>${m.descartado ? 'Descartado' : 'Puede influir'}</small></span><span class="ck-x">${esc(numEs(m.texto))}</span></li>`).join('')}</ul></details>`;
+}
 
 /* ---------------------------------------------------------------- panel de alerta (contenido común)
    Todas las secciones abiertas, con índice para saltar y cabeceras que pliegan. */
 const SECCIONES = [['resumen', 'Resumen'], ['grafico', 'Ventas'], ['comparativa', 'Comparativa'], ['plan', 'Qué hacer'], ['ruido', 'Por qué no es ruido'], ['prioridad', 'Prioridad'], ['impacto', 'Impacto'], ['pregunta', 'Pregunta'], ['fuentes', 'Fuentes']];
 const seccionesDe = a => SECCIONES.filter(([k]) => k !== 'comparativa' || a._puntos);
 const pasosPlan = plan => plan.map((p, i) => `<li data-paso="${p.k}"><span class="pp-n">${i + 1}</span><span><b>${esc(p.t)}</b>${p.d ? `<small>${esc(p.d)}</small>` : ''}</span><span class="pp-ok">${ic('ok', 14, 3)}</span></li>`).join('');
+const esDiaria = a => !!a._api || a.comp_urgencia != null || a.tipo_alerta === 'puntual';
+const impactoDeUnDia = a => !!a._api || a.t0 === a.t1;
+const admiteProyeccion = a => D.sinteticos && a.estado === 'abierta' && !esDiaria(a) && a.impacto_proyectado_4s_eur != null;
 function htmlPanel(a) {
   const sc = scoreDe(a), c = colImp(a.impacto_eur), ab = a.estado === 'abierta', plan = planIA(a);
-  const proyeccion = D.sinteticos && ab;
+  const proyeccion = admiteProyeccion(a);
+  const deUnDia = impactoDeUnDia(a);
+  const periodo = deUnDia ? 'Del día' : `Desde el ${fecha(a.t0)}`;
+  const tramo = deUnDia ? `del ${fecha(a.t1)}` : `del ${fecha(a.t0)} al ${fecha(a.t1)}`;
   const sec = (id, tit, cuerpo, extra = '') => `<section class="p-sec" id="ps-${id}" data-sec="${id}"><button class="p-cab" aria-expanded="true" aria-controls="pc-${id}"><span>${tit}</span><span class="p-chev">${ic('abajo', 16, 2.2)}</span></button><div class="p-cuerpo" id="pc-${id}"><div class="p-in">${extra ? `<div class="p-herr">${extra}</div>` : ''}${cuerpo}</div></div></section>`;
   return `
   <header class="p-head">
-    <div class="p-top">${anillo(sc, 64, 6)}<div class="p-meta">
+    <div class="p-top">${anillo(sc, 64, 6, null, nivelAlerta(a, sc))}<div class="p-meta">
       <div class="p-chips"><span class="chip">${tipoTxt(a)}</span><span class="chip">${esc(a.canal)}</span>${ab ? `<span class="chip ab">Abierta · ${a.dias} ${a.dias === 1 ? 'día' : 'días'}</span>` : `<span class="chip">Cerrada · ${a.dias} ${a.dias === 1 ? 'día' : 'días'}</span>`}<span class="chip ${a.confianza === 'Alta' ? 'ok' : ''}">${a.confianza === 'Alta' ? ic('ok', 12, 2.8) : ''} Confianza ${String(a.confianza).toLowerCase()}</span></div>
       <h2 class="p-tit">${esc(a.titulo)}</h2>
       <div class="p-lugar">${esc(etiquetaR(a.restaurante_id))}${lugarDetalle(a)}</div></div>
@@ -212,9 +224,10 @@ function htmlPanel(a) {
   <div class="p-scroll">
     ${sec('resumen', 'Resumen', `
       <div class="p-ia"><span class="ia-et">${ic('chispa', 14)} <span data-ia-et>Explicación · cifras comprobadas</span></span><p class="p-expl"></p></div>
-      <div class="p-hechos">
-        <div><small>Diferencia</small><b class="num" style="color:${c}" data-cuenta="${a.impacto_eur}" data-fmt="eur">${eur(a.impacto_eur)}</b><small>${pct(a.desviacion_pct)} sobre lo habitual</small></div>
-        <div><small>${proyeccion ? 'Si sigue igual, 4 semanas' : 'Nivel en el episodio'}</small><b class="num">${proyeccion ? eur(a.impacto_proyectado_4s_eur) : pct(a.desviacion_actual_pct)}</b><small>${proyeccion ? 'más a sumar' : 'frente a lo habitual'}</small></div>
+      ${a.recomendacion ? `<p class="p-rec">${ic('lupa', 16, 2.4)}<span><b>Qué conviene revisar</b>${esc(a.recomendacion)}</span></p>` : ''}
+      <div class="p-hechos${esDiaria(a) ? ' p-hechos-diarios' : ''}">
+        <div><small>Impacto en ventas · ${periodo}</small><b class="num" style="color:${c}" data-cuenta="${a.impacto_eur}" data-fmt="eur">${eur(a.impacto_eur)}</b><small>${pct(a.desviacion_pct)} · ${metricaDesviacion(a)}</small></div>
+        ${esDiaria(a) ? '' : `<div><small>${proyeccion ? 'Si sigue igual, 4 semanas' : 'Nivel en el episodio'}</small><b class="num">${proyeccion ? eur(a.impacto_proyectado_4s_eur) : pct(a.desviacion_actual_pct)}</b><small>${proyeccion ? 'más a sumar' : 'frente a lo habitual'}</small></div>`}
         <div><small>Palanca</small><b class="num">${pct(a.tickets_pct)}</b><small>tickets · ticket medio ${pct(a.ticket_medio_pct)}</small></div>
         <div><small>Vendido</small><b class="num">${eurK(a.real_eur).replace('+', '')}</b><small>habitual ${eurK(a.esperado_eur).replace('+', '')}</small></div>
       </div>`)}
@@ -228,34 +241,38 @@ function htmlPanel(a) {
       <div class="p-acciones"><button class="btn pri" data-acc="plan">${ic('chispa', 15)} Aceptar el plan de la IA</button>
         <div class="menu"><button class="btn" data-menu aria-haspopup="true" aria-expanded="false">Otras acciones ${ic('abajo', 14, 2.4)}</button>
           <div class="menu-lista" role="menu"><button role="menuitem" data-acc="asignar">Asignar a ${esc(a.zona === SIN_UBI ? 'operaciones' : a.zona)}</button><button role="menuitem" data-acc="correo">Redactar correo al gerente</button><button role="menuitem" data-acc="tarea">Crear tarea suelta</button><button role="menuitem" data-acc="posponer">Posponer 7 días</button><button role="menuitem" data-acc="explicada">Tenía explicación</button></div></div></div>
-      ${a.recomendacion ? `<p class="p-rec">${ic('lupa', 16, 2.4)}<span><b>Qué conviene revisar</b>${esc(a.recomendacion)}</span></p>` : ''}
       <ol class="p-plan">${pasosPlan(plan)}</ol>
       <form class="p-pide" data-replan><label class="oculto" for="rp-${a.alerta_id}">Indicación para la IA</label><input id="rp-${a.alerta_id}" autocomplete="off" maxlength="300" placeholder="Pide un cambio: «el gerente está de vacaciones»…"><button class="btn" type="submit">${ic('chispa', 14)} Rehacer el plan</button></form>`)}
     ${sec('ruido', 'Por qué no es ruido', a._puntos && a.motivos.length ? ruidoHTML(a) : `<ul class="p-lista">${contexto(a).map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('')}</ul><p class="p-nota">${esc(a.confianza_motivo || '')}</p>`)}
     ${sec('prioridad', 'Por qué tiene esta prioridad', `${a._puntos ? `<p class="p-eur"><span>Euros en juego ese día</span><b class="num ${a.impacto_eur < 0 ? 'baja-tx' : 'sube-tx'}">${eur(a.impacto_eur, true)}</b><small>${eur(a.real_eur)} vendidos frente a ${eur(a.esperado_eur)} habituales</small></p>` : ''}<div data-desglose></div>
-      <details class="p-pesos"><summary>Ajustar los pesos</summary><div class="pesos">${[['wi', 'Euros en juego'], ['ws', 'Severidad'], ['wp', a.comp_urgencia == null ? 'Duración' : 'Urgencia']].map(([k, n]) => `<label><span>${n}<b class="num" data-vw="${k}">${E.w[k]}</b></span><input type="range" min="0" max="100" value="${E.w[k]}" data-w="${k}"></label>`).join('')}</div></details>`)}
-    ${sec('impacto', 'Impacto', `<div class="p-dos"><div><small class="et">${a.impacto_eur < 0 ? 'Lo que se ha dejado de vender' : 'Lo que se ha vendido de más'}</small><div data-acum></div><div class="p-acum-pie"></div></div>
+      ${a._api ? '' : `<details class="p-pesos"><summary>Ajustar los pesos</summary><div class="pesos">${[['wi', 'Euros en juego'], ['ws', 'Severidad'], ['wp', a.comp_urgencia == null ? 'Duración' : 'Urgencia']].map(([k, n]) => `<label><span>${n}<b class="num" data-vw="${k}">${E.w[k]}</b></span><input type="range" min="0" max="100" value="${E.w[k]}" data-w="${k}"></label>`).join('')}</div></details>`}`)}
+    ${sec('impacto', 'Impacto', deUnDia ? `<p class="p-eur"><span>Diferencia en ventas ${tramo}</span><b class="num" style="color:${c}">${eur(a.impacto_eur, true)}</b><small>${eur(a.real_eur)} vendidos frente a ${eur(a.esperado_eur)} habituales</small></p>`
+      : `<div class="p-dos"><div><small class="et">${a.impacto_eur < 0 ? 'Lo que se ha dejado de vender' : 'Lo que se ha vendido de más'}</small><div data-acum></div><div class="p-acum-pie"></div></div>
       ${proyeccion ? `<div class="p-sim${a.impacto_eur > 0 ? ' pos' : ''}"><small class="et">${a.impacto_eur > 0 ? '¿Cuánto suma si se mantiene?' : '¿Cuánto cuesta esperar?'}</small><p>${a.impacto_eur > 0 ? 'Si sigue así durante' : 'Si se corrige dentro de'} <b class="num" data-sim-n>4 semanas</b></p><input type="range" min="1" max="12" value="4" data-sim aria-label="Semanas"><b class="p-sim-v num" data-sim-v></b><small data-sim-d></small></div>`
-        : D.sinteticos ? `<div class="p-sim"><small class="et">Cómo terminó</small><p>Duró ${a.dias} días y se cerró el ${fecha(a.t1, true)}. Vigía avisó ${a.td - a.t0} días después de empezar.</p></div>`
-        : '<p class="p-nota">Los importes están escalados por restaurante. Para comparar locales, consulta también la desviación porcentual.</p>'}</div>`)}
+        : D.sinteticos && !esDiaria(a) && !ab ? `<div class="p-sim"><small class="et">Cómo terminó</small><p>Duró ${a.dias} días y se cerró el ${fecha(a.t1, true)}. Vigía avisó ${a.td - a.t0} días después de empezar.</p></div>`
+        : D.sinteticos ? '' : '<p class="p-nota">Los importes están escalados por restaurante. Para comparar locales, consulta también la desviación porcentual.</p>'}</div>`)}
     ${sec('pregunta', 'Pregunta sobre esta alerta', `<div class="p-sug">${['¿Por qué puede ser?', '¿Ha pasado antes aquí?', 'Redacta un correo al gerente'].map(x => `<button class="chip-b" data-pq="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <form class="p-pide" data-pqf><label class="oculto" for="pq-${a.alerta_id}">Tu pregunta</label><input id="pq-${a.alerta_id}" autocomplete="off" maxlength="400" placeholder="O escribe tu pregunta sobre esta alerta…"><button class="btn" type="submit">${ic('enviar', 14)} Preguntar</button></form><div class="p-resp"></div>`)}
-    ${sec('fuentes', 'De dónde sale cada cifra', `<div class="p-fuentes"><p><b>Diferencia.</b> Suma de real − esperado del ${fecha(a.t0)} al ${fecha(a.t1)}: ${eur(a.real_eur)} frente a ${eur(a.esperado_eur)}.</p><p><b>Palanca.</b> Ventas = tickets × ticket medio en el mismo periodo.</p>${D.sinteticos ? '<p><b>Proyección.</b> Desviación actual aplicada a lo habitual de las próximas 4 semanas.</p>' : ''}<p><b>Detección.</b> Comparación con lo habitual para ese restaurante y canal.</p></div>`)}
+    ${sec('fuentes', 'De dónde sale cada cifra', `<div class="p-fuentes"><p><b>Diferencia.</b> Ventas reales menos habituales ${tramo}: ${eur(a.real_eur)} frente a ${eur(a.esperado_eur)}.</p><p><b>Palanca.</b> Ventas = tickets × ticket medio en el mismo periodo.</p>${proyeccion ? '<p><b>Proyección.</b> Desviación actual aplicada a lo habitual de las próximas 4 semanas.</p>' : ''}<p><b>Detección.</b> Comparación con lo habitual para ese restaurante y canal.</p></div>`)}
     <div class="p-valor"><b>¿Te ha servido?</b>${[['real', 'Sí, era real'], ['explicada', 'Tenía explicación'], ['falsa', 'Falsa alarma']].map(([k, n]) => `<button class="chip-b ${E.valor[a.alerta_id] === k ? 'on' : ''}" data-val="${k}">${n}</button>`).join('')}</div>
   </div>`;
 }
 function desglose(host, a) {
   const { wi, ws, wp } = E.w, tt = wi + ws + wp || 1, sc = scoreDe(a);
   const ci = wi * a.comp_impacto / tt, cs = ws * a.severidad / tt, cp = wp * a.persistencia / tt, s = ci + cs + cp || 1;
-  const diaria = a.comp_urgencia != null;
-  const p = diaria ? componentesPrioridad(a) : [ci / s * sc, cs / s * sc, cp / s * sc];
+  const diaria = a._api || a.comp_urgencia != null;
+  const dg = a._api?.desglose_prioridad;
+  const total = `<li><span><b>Total</b></span><b class="num">${sc} de 100 · prioridad ${nivelAlerta(a, sc)}</b></li>`;
+  if (a._api && !dg) { host.innerHTML = `<ul class="p-lista">${total}</ul>`; return; }
+  const p = dg ? [dg.impacto ?? dg.euros, dg.rareza, dg.urgencia].map(v => v ?? 0)
+    : diaria ? componentesPrioridad(a) : [ci / s * sc, cs / s * sc, cp / s * sc];
   const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   const partesU = diaria ? [a.racha_dias != null && pl(a.racha_dias, 'día seguido en este canal', 'días seguidos en este canal'),
     a.canales_dia != null && pl(a.canales_dia, 'canal con alerta ese día', 'canales con alerta ese día'),
     a.repeticiones_recientes != null && D.prioridad_diaria && pl(a.repeticiones_recientes, `episodio previo del mismo tipo en ${D.prioridad_diaria.ventana} días`, `episodios previos del mismo tipo en ${D.prioridad_diaria.ventana} días`)].filter(Boolean) : [];
   const urgencia = diaria ? `<p class="p-nota">Urgencia ${esc(String(a.urgencia || '').toLowerCase())} el ${fecha(a.t1)}${partesU.length ? '. ' + partesU.join(' · ') : ''}.</p>` : '';
   host.innerHTML = `<div class="dg-barra"><i style="width:${p[0].toFixed(1)}%;background:var(--d1)"></i><i style="width:${p[1].toFixed(1)}%;background:var(--d2)"></i><i style="width:${p[2].toFixed(1)}%;background:var(--d3)"></i></div>
-    <ul class="p-lista"><li><span><i class="dg-c" style="background:var(--d1)"></i>Euros en juego${diaria ? ' ese día' : ''} · peso ${wi}</span><b class="num">+${p[0].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d2)"></i>Severidad · peso ${ws}</span><b class="num">+${p[1].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d3)"></i>${diaria ? 'Urgencia' : 'Duración'} · peso ${wp}</span><b class="num">+${p[2].toFixed(1)}</b></li><li><span><b>Total</b></span><b class="num">${sc} de 100 · prioridad ${nivelTxt(sc)}</b></li></ul>${urgencia}`;
+    <ul class="p-lista"><li><span><i class="dg-c" style="background:var(--d1)"></i>Euros en juego${diaria ? ' ese día' : ''}${a._api ? '' : ` · peso ${wi}`}</span><b class="num">+${p[0].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d2)"></i>Severidad${a._api ? '' : ` · peso ${ws}`}</span><b class="num">+${p[1].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d3)"></i>${diaria ? 'Urgencia' : 'Duración'}${a._api ? '' : ` · peso ${wp}`}</span><b class="num">+${p[2].toFixed(1)}</b></li>${total}</ul>${urgencia}`;
 }
 /* Conecta el panel: escritura de la IA, gráfico, índice con scrollspy, plegado, acciones */
 function activarPanel(root, a, cb = {}) {
@@ -280,7 +297,7 @@ function activarPanel(root, a, cb = {}) {
   requestAnimationFrame(pintarG);
   $$('[data-modo]', root).forEach(b => b.onclick = ev => { ev.stopPropagation(); modo = b.dataset.modo; $$('[data-modo]', root).forEach(x => x.classList.toggle('on', x === b)); pintarG(); });
   const acc = () => { const r = acumulado($('[data-acum]', root), a); $('.p-acum-pie', root).innerHTML = `<span>Hasta ${a.estado === 'abierta' ? 'hoy' : 'el cierre'}: <b class="num">${eur(r.c)}</b></span>${r.proy ? `<span>en 4 semanas: <b class="num">${eur(r.fin)}</b></span>` : ''}`; };
-  requestAnimationFrame(acc);
+  if ($('[data-acum]', root)) requestAnimationFrame(acc);
   desglose($('[data-desglose]', root), a);
   contar(root);
   $$('[data-w]', root).forEach(r => r.oninput = () => { E.w[r.dataset.w] = +r.value; $(`[data-vw="${r.dataset.w}"]`, root).textContent = r.value; desglose($('[data-desglose]', root), a); cb.alPesos && cb.alPesos(); });
@@ -358,7 +375,13 @@ function cerrarAlerta() {
 
 /* ---------- detalle de la alerta: índice lateral numerado y cada apartado en su tarjeta, con número y para qué sirve */
 const DESC_SEC = { resumen: 'Qué pasa, en una frase y cuatro cifras', grafico: 'Ventas y tickets frente a lo habitual', comparativa: 'Otras semanas, otros canales y comparables', plan: 'El plan de la IA, en tres pasos', ruido: 'Las pruebas de que es real', prioridad: 'De dónde sale su número', impacto: 'Lo perdido y lo que cuesta esperar', impactoPos: 'Lo vendido de más y cuánto suma si dura', pregunta: 'Pregunta a la IA sobre este caso', fuentes: 'Cómo se calcula cada cifra' };
-const descSec = k => (k === 'impacto' && E.sel && (POR_ID.get(E.sel) || {}).impacto_eur > 0 ? DESC_SEC.impactoPos : DESC_SEC[k]) || '';
+function descSec(k) {
+  const a = POR_ID.get(E.sel);
+  if (k === 'resumen') return 'Qué pasó y qué conviene revisar';
+  if (k !== 'impacto' || !a) return DESC_SEC[k] || '';
+  if (!admiteProyeccion(a)) return impactoDeUnDia(a) ? 'Diferencia del día frente a lo habitual' : 'Diferencia acumulada frente a lo habitual';
+  return a.impacto_eur > 0 ? DESC_SEC.impactoPos : DESC_SEC.impacto;
+}
 PANEL.abrir = () => {
   const pan = $('#lateral .panel'); if (!pan || $('.p-marco', pan)) return;
   const ind = $('.p-indice', pan), sc = $('.p-scroll', pan);
