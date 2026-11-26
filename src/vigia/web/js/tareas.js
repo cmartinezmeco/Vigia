@@ -4,10 +4,13 @@ function nuevaTarea(a, txt, estado = 'pend') {
   const t = { id: 't' + Date.now() + Math.random().toString(36).slice(2, 5), alerta: a.alerta_id, txt, estado, quien: 'Zona ' + a.zona, cuando: fecha(DIA.fecha ? idxF(DIA.fecha) : D.hoy) };
   E.tareas.push(t); return t;
 }
+/* Una alerta con su plan ya en la bandeja (aceptado o asignado): no se vuelve a meter */
+const planEnBandeja = a => E.hechas.has(a.alerta_id) || E.tareas.some(t => t.alerta === a.alerta_id);
 function progresoTareas() { const n = E.tareas.length, h = E.tareas.filter(t => t.estado === 'hecho').length; return { n, h }; }
 
 /* ---------- plan y tareas */
 function aceptarPlan(a) {
+  if (planEnBandeja(a)) return aviso('Este plan ya está en tu bandeja de tareas.');
   planIA(a).forEach((p, k) => nuevaTarea(a, p.t, k === 0 ? 'hecho' : 'pend')); E.hechas.add(a.alerta_id); sonido();
   aviso('Plan aceptado: 3 tareas en tu bandeja', () => { E.hechas.delete(a.alerta_id); E.tareas = E.tareas.filter(t => t.alerta !== a.alerta_id); K.alCambiar('plan'); });
   K.alCambiar('plan');
