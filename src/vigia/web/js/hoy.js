@@ -36,7 +36,7 @@ const filaEp = a => ({ id: a.alerta_id, rid: a.restaurante_id, canal: a.canal, s
 function diaLocal() {
   const alertas = TOP.filter(a => a.td === D.hoy).map(filaEp).sort((x, y) => y.puntos - x.puntos), red = D.red || { puntos: [], locales: [] };
   const ult = red.puntos[red.puntos.length - 1] || {};
-  return { fecha: D.hasta, filas: alertas, avisos: [], red,
+  return { fecha: D.hasta, filas: alertas, avisos: [], grupos: D.grupos || [], red,
     resumen: { alertas: alertas.length, alertas_altas: alertas.filter(f => f.nivel === 'alta').length,
       eur_por_debajo: alertas.reduce((s, f) => s + Math.min(0, f.eur), 0), eur_por_encima: alertas.reduce((s, f) => s + Math.max(0, f.eur), 0),
       restaurantes_revisados: ult.restaurantes ?? D.rest.length, restaurantes_con_alerta: new Set(alertas.map(f => f.rid)).size } };
@@ -46,7 +46,7 @@ async function cargarDia(f) {
   if (!DIA.api) { DIA.fecha = D.hasta; return diaLocal(); }
   const k = f || DIA.fecha || DIA.max;
   if (!DIA.cache.has(k)) DIA.cache.set(k, Promise.all([leerJSON('/api/dia?fecha=' + k), leerJSON('/api/red?fecha=' + k)])
-    .then(([d, red]) => ({ fecha: d.dia_simulado, filas: d.alertas.map(filaAPI), avisos: d.avisos_red, resumen: d.resumen, red })));
+    .then(([d, red]) => ({ fecha: d.dia_simulado, filas: d.alertas.map(filaAPI), avisos: d.avisos_red, grupos: d.grupos || [], resumen: d.resumen, red })));
   try { const x = await DIA.cache.get(k); DIA.fecha = x.fecha; return x; }
   catch (e) { DIA.cache.delete(k); aviso('No se pudo leer ese día de la simulación.', null, 'cerrar'); throw e; }
 }
@@ -107,6 +107,7 @@ function vInicio(m) {
       <section class="ventana v-cifras" aria-label="El día en cifras"><h2 class="h2">El día en cifras</h2><div class="gauges cinco" id="hoy-cifras"></div></section>
     </div>
     <div id="hoy-avisos"></div>
+    <div id="hoy-grupos"></div>
     <section class="ventana v-lista" aria-label="Qué mirar hoy"><div class="cab-v"><h2 class="h2">Qué mirar hoy</h2><span class="sub" id="hoy-lista-s"></span></div><div class="pl" id="hoy-lista"></div></section>
     <div class="fila-red">
       <section class="ventana v-evol" aria-label="La red día a día"><div class="cab-v"><h2 class="h2">La red día a día</h2><span class="sub" id="hoy-evol-s">toda la red frente a lo habitual y alertas de cada día</span></div><div id="hoy-evol" class="evol"></div></section>
@@ -159,6 +160,7 @@ function pintarDia(x, anim) {
   $('#hoy-avisos', m).innerHTML = x.avisos.length ? `<section class="ventana v-aviso" role="note" aria-label="Días compartidos"><span class="av-gr">${ic('pulso', 22, 2.2)}</span>
       <div><h2 class="h2">Día compartido en la red</h2><p class="sub">Muchos restaurantes se mueven a la vez: es un evento general y no se cuenta como alerta de cada local.</p>
       <ul>${x.avisos.map(a => `<li><b>${esc(a.ambito)}${a.canal ? ' · ' + esc(canalTxt(a.canal)) : ''}</b><span>${esc(numEs(a.texto))}</span><em class="num ${a.tipo === 'caida' ? 'baja-tx' : 'sube-tx'}">${a.restaurantes} locales</em></li>`).join('')}</ul></div></section>` : '';
+  pintarGrupos(x);
   pintarLista(x);
   /* la red */
   LOC = new Map(x.red.locales.map(l => [l.restaurante_id, { d: l.desviacion_pct, n: l.alertas }]));

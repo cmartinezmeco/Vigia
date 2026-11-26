@@ -13,8 +13,10 @@ Si Playwright o el navegador no están instalados, el test se omite.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -352,3 +354,24 @@ def test_restaurantes_sin_ubicacion(navegador, resultado, tmp_path):
 
 def test_los_codigos_del_maestro_sin_dato_llegan_vacios():
     assert [web._texto(v) for v in ("fs", "-", "", "N/D", None, float("nan"))] == ["fs", None, None, None, None, None]
+
+
+@pytest.mark.parametrize("ancho,alto", [(1440, 900), (390, 844)])
+def test_problemas_repetidos_en_hoy(navegador, url, ancho, alto):
+    """Un grupo del contrato se pinta en Hoy encima de las alertas sueltas: tarjeta, cuadrantes y lista de locales."""
+    grupo = json.loads((Path(__file__).parent / "fixtures" / "dia.json").read_text(encoding="utf-8"))["grupos"][0]
+    pg, errores = _pagina(navegador, url, ancho, alto)
+    pg.wait_for_function("DIA.datos")
+    pg.evaluate("g => { DIA.datos.grupos = [g]; pintarGrupos(DIA.datos); }", grupo)
+    tarjeta = pg.locator(".v-grupos .gr-t")
+    assert tarjeta.count() == 1
+    assert "Domicilio cae en 9 locales de Galicia" in tarjeta.inner_text()
+    assert pg.locator(".v-grupos .gr-p").count() == 1
+    # encima de «Qué mirar hoy»
+    assert pg.evaluate("document.querySelector('.v-grupos').compareDocumentPosition(document.querySelector('.v-lista')) & Node.DOCUMENT_POSITION_FOLLOWING")
+    assert pg.locator(".gr-locs").is_hidden()
+    pg.locator("[data-gr-ver]").click()
+    assert pg.locator(".gr-locs").is_visible()
+    assert not _desbordes(pg, ancho)
+    assert pg.evaluate("document.documentElement.scrollWidth") <= ancho
+    assert not errores, errores

@@ -96,7 +96,7 @@ opcional. Las fechas van en AAAA-MM-DD y los números, sin redondear para pantal
 | Punto | Recibe | Devuelve |
 |---|---|---|
 | `GET /api/estado` | — | `servidor`, `ia`, `proveedor`, `modelo`, `dia_simulado`, `primera_fecha`, `ultima_fecha`, `sinteticos` |
-| `GET /api/dia` | `fecha`? | `dia_simulado`, `resumen`, `alertas`, `avisos_red` |
+| `GET /api/dia` | `fecha`? | `dia_simulado`, `resumen`, `alertas`, `avisos_red`, `grupos` |
 | `GET /api/historico` | `fecha`?, `desde`?, `hasta`?, `comunidad`?, `provincia`?, `canal`?, `tipo`?, `prioridad`?, `buscar`?, `orden`?, `pagina`?, `por_pagina`? | `dia_simulado`, `total`, `pagina`, `por_pagina`, `alertas` |
 | `GET /api/serie` | `fecha`?, `restaurante`, `canal`, `desde`?, `hasta`? | `dia_simulado`, `restaurante_id`, `canal`, `puntos` |
 | `GET /api/red` | `fecha`?, `desde`?, `hasta`? | `dia_simulado`, `puntos`, `locales` |
@@ -108,6 +108,10 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
 
 - **estado** mantiene `servidor`, `ia`, `proveedor` y `modelo`, que ya usa la web.
 - **dia**: `alertas` de más a menos prioridad. `avisos_red` son los días compartidos; no son alertas de un local.
+  `grupos` son los problemas repetidos (`grupos.py`): alertas del día y de los dos anteriores con el mismo canal,
+  sentido y motivo y algo en común (provincia, comunidad, tipo de local, tamaño o ubicación), con un mínimo de locales
+  y que destacan frente a lo esperable por azar. Cada alerta suma en un solo grupo y la entrega no cambia. Umbrales en
+  el bloque `grupos` de `config/default.yaml`.
 - **historico**: por páginas. `orden`: `prioridad`, `impacto`, `score`, `fecha`; siempre de mayor a menor.
 - **serie**: un punto por día, sin saltos. Sin ventas ese día, `ventas` y `tickets` son null. Las bandas son
   `[inferior, superior]`. Si un día no se evalúa, `motivo_exclusion` lo dice en lenguaje de negocio.
@@ -138,6 +142,7 @@ las alertas del último día y su contexto para abrirlo sin servidor. Si faltan 
 
 - **resumen**: `alertas`, `alertas_altas`, `eur_por_debajo`, `eur_por_encima`, `restaurantes_revisados`, `restaurantes_con_alerta`
 - **avisos_red**: `ambito`, `canal`, `tipo`, `restaurantes`, `texto`
+- **grupos**: `grupo_id`, `canal`, `tipo`, `motivo`, `ambito_tipo`, `ambito`, `ambito_texto`, `locales`, `comparables`, `parte_pct`, `esperados_por_azar`, `probabilidad_azar`, `eur_conjunto`, `pct_medio`, `dias`, `locales_hoy`, `crece`, `puntos`, `cuadrante`, `restaurantes`, `alertas`, `texto`, `recomendacion`
 - **restaurante**: `restaurante_id`, `marca`, `comunidad`, `provincia`, `tipologia`, `tamano`, `ubicacion`, `canales`
 - **puntos**: `fecha`, `ventas`, `ventas_esperadas`, `ventas_banda`, `tickets`, `tickets_esperados`, `tickets_banda`, `evaluable`, `motivo_exclusion`, `alerta_id`
 - **puntos de red**: `fecha`, `ventas`, `ventas_esperadas`, `desviacion_pct`, `restaurantes`, `alertas`, `caidas`, `subidas`

@@ -146,7 +146,7 @@ def guardar(tablas: dict[str, pd.DataFrame], salida: Path, origen: dict) -> None
         (tmp / MANIFIESTO).replace(salida / MANIFIESTO)
 
 
-def leer_dia(salida: Path, fecha: str | None = None) -> dict:
+def leer_dia(salida: Path, fecha: str | None = None, cfg: Cfg | None = None) -> dict:
     """Lee únicamente las alertas y avisos de la fecha solicitada, sin reentrenar."""
     from pyarrow import parquet
 
@@ -170,7 +170,27 @@ def leer_dia(salida: Path, fecha: str | None = None) -> dict:
         "eur_por_encima": round(sum(max(0, a["impacto_eur"]) for a in alertas), 2),
         "restaurantes_revisados": cuentan["restaurantes_revisados"],
         "restaurantes_con_alerta": len({a["restaurante_id"] for a in alertas}),
-    }, "alertas": alertas, "avisos_red": avisos}
+    }, "alertas": alertas, "avisos_red": avisos, "grupos": _grupos(salida, fecha, cfg)}
+
+
+def _grupos(salida: Path, fecha: str, cfg: Cfg | None) -> list[dict]:
+    """Problemas repetidos del día con las alertas de la ventana y los locales activos (grupos.py)."""
+    from datetime import date, timedelta
+
+    from pyarrow import parquet
+
+    from . import grupos
+
+    cfg = cfg if cfg is not None else cargar_config()
+    desde = (date.fromisoformat(fecha) - timedelta(days=int(cfg.get("grupos", {}).get("ventana_dias", 2)))).isoformat()
+    alertas = parquet.read_table(salida / "alertas.parquet", filters=[("fecha", ">=", desde), ("fecha", "<=", fecha)],
+                                 columns=["restaurante_id", "canal", "fecha", "tipo", "metrica", "impacto_eur",
+                                          "desviacion_pct", "alerta_id"]).to_pandas()
+    activos = parquet.read_table(salida / "series.parquet", filters=[("fecha", "=", fecha)],
+                                 columns=["restaurante_id", "canal", "ventas"]).to_pandas()
+    activos = activos[activos.ventas.notna()]
+    maestro = parquet.read_table(salida / "restaurantes.parquet").to_pandas()
+    return grupos.agrupar(alertas, maestro, activos, fecha, cfg)
 
 
 def _origen(cfg: Cfg) -> dict:
@@ -207,7 +227,7 @@ def comando(cfg: Cfg, args) -> int:
     try:
         if args.recalcular or not vigente or not all((salida / f"{n}.parquet").is_file() for n in FICHEROS):
             guardar(calcular(construir_panel(cargar_datos(cfg)), cfg), salida, origen)
-        dia = leer_dia(salida, args.fecha)
+        dia = leer_dia(salida, args.fecha, cfg)
     except (FileNotFoundError, ImportError, ValueError) as exc:
         import sys
 
@@ -219,5 +239,6 @@ def comando(cfg: Cfg, args) -> int:
         r = dia["resumen"]
         print(f"Vigía · simulación con datos hasta el {dia['dia_simulado']}")
         print(f"{r['restaurantes_revisados']} restaurantes revisados · {r['alertas']} alertas · "
-              f"{r['alertas_altas']} de prioridad alta · {len(dia['avisos_red'])} avisos de red")
+              f"{r['alertas_altas']} de prioridad alta · {len(dia['avisos_red'])} avisos de red · "
+              f"{len(dia['grupos'])} problemas repetidos")
     return 0

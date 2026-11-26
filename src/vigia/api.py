@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from . import contrato, herramientas
-from .config import RAIZ
+from .config import RAIZ, cargar_config
 from .simulacion import FICHEROS, MANIFIESTO
 
 HISTORICO_PAGINA = 50
@@ -95,7 +95,7 @@ def parametros(nombre: str, consulta: str | dict) -> dict:
 
 
 class DatosAPI:
-    def __init__(self, salida: Path, ejemplos: Path | None = RAIZ / "tests" / "fixtures"):
+    def __init__(self, salida: Path, ejemplos: Path | None = RAIZ / "tests" / "fixtures", cfg=None):
         self.salida = salida
         ficheros = [salida / MANIFIESTO, *(salida / f"{tabla}.parquet" for tabla in FICHEROS)]
         presentes = [f.is_file() for f in ficheros]
@@ -127,6 +127,8 @@ class DatosAPI:
         self.dias = {r["fecha"]: r for r in self.leer("dias")}
         self.primera, self.ultima = min(self.dias), max(self.dias)
         self.restaurantes = {r["restaurante_id"]: r for r in self.leer("restaurantes")}
+        self.cfg = cfg if cfg is not None else cargar_config()
+        self._grupos: dict[str, list[dict]] = {}
 
     def leer(self, tabla: str, **filtros) -> list[dict]:
         """Pasa los filtros al lector Parquet para cargar solo filas de interés."""
@@ -184,12 +186,27 @@ class DatosAPI:
         dia = self._dia(fecha)
         alertas = sorted(self.leer("alertas", fecha=("=", dia)),
                          key=lambda a: (-a["prioridad_puntos"], a["alerta_id"]))
-        return {"dia_simulado": dia, "alertas": alertas, "avisos_red": self._avisos(dia),
+        return {"dia_simulado": dia, "alertas": alertas, "avisos_red": self._avisos(dia), "grupos": self.grupos(dia),
                 "resumen": {"alertas": len(alertas), "alertas_altas": sum(a["prioridad"] == "alta" for a in alertas),
                             "eur_por_debajo": round(sum(min(0, a["impacto_eur"]) for a in alertas), 2),
                             "eur_por_encima": round(sum(max(0, a["impacto_eur"]) for a in alertas), 2),
                             "restaurantes_revisados": self.dias[dia]["restaurantes_revisados"],
                             "restaurantes_con_alerta": len({a["restaurante_id"] for a in alertas})}}
+
+    def grupos(self, dia: str) -> list[dict]:
+        """Problemas repetidos del día: alertas parecidas en varios locales (grupos.py), solo hasta ese día."""
+        import pandas as pd
+
+        from . import grupos
+
+        if dia not in self._grupos:
+            desde = (date.fromisoformat(dia) - timedelta(days=int(self.cfg.get("grupos", {}).get("ventana_dias", 2)))).isoformat()
+            alertas = self.tabla("alertas", ["restaurante_id", "canal", "fecha", "tipo", "metrica", "impacto_eur",
+                                             "desviacion_pct", "alerta_id"], fecha=(">=", desde), fecha__fin=("<=", dia))
+            activos = self.tabla("series", ["restaurante_id", "canal", "ventas"], fecha=("=", dia))
+            activos = activos[activos.ventas.notna()] if not activos.empty else activos
+            self._grupos[dia] = grupos.agrupar(alertas, pd.DataFrame(list(self.restaurantes.values())), activos, dia, self.cfg)
+        return self._grupos[dia]
 
     def historico(self, fecha=None, desde=None, hasta=None, comunidad=None, provincia=None, canal=None,
                    tipo=None, prioridad=None, buscar=None, orden="prioridad",
