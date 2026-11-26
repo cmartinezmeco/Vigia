@@ -138,6 +138,39 @@ AVISO_RED = {
     "texto": T(),
 }
 
+GRUPO_LOCAL = {
+    "restaurante_id": T(patron=PATRON_RESTAURANTE),
+    "eur": N("Suma de sus alertas en el patrón"),
+    "dias": Z("Días con alerta en el patrón", minimo=1),
+}
+
+GRUPO = {
+    "grupo_id": T("día-canal-tipo-motivo-ámbito; estable para el mismo día"),
+    "canal": T(valores=CANALES),
+    "tipo": T(valores=TIPOS),
+    "motivo": T("clientes: se mueven los tickets; gasto: solo el gasto por cliente", valores=("clientes", "gasto")),
+    "ambito_tipo": T("Lo que tienen en común", valores=("provincia", "comunidad", "tipologia", "tamano", "ubicacion")),
+    "ambito": T("Valor tal como viene en el maestro; la web lo traduce"),
+    "ambito_texto": T("«de Galicia», «de food court»…"),
+    "locales": Z("Locales del grupo; cada alerta suma en un solo grupo", minimo=1),
+    "comparables": Z("Locales activos del ámbito con ese canal el día simulado", minimo=1),
+    "parte_pct": N("locales / comparables, en %", minimo=0, maximo=100),
+    "esperados_por_azar": N("Locales que cabría esperar por el peso del ámbito en la red", minimo=0),
+    "probabilidad_azar": N("P(tantos o más solo por azar), binomial", minimo=0, maximo=1),
+    "eur_conjunto": N("Suma de impacto_eur de sus alertas (escalado por local)"),
+    "pct_medio": N("Desviación media por local, en %"),
+    "dias": Z("Desde la primera alerta del grupo hasta el día simulado", minimo=1),
+    "locales_hoy": Z("Locales con alerta el día simulado", minimo=1),
+    "crece": B("Hoy hay más locales que cualquier día anterior del grupo"),
+    "puntos": N("Orden conjunto: tamaño (euros) y extensión (locales)", minimo=0, maximo=100),
+    "cuadrante": T(valores=("grande_muchos", "pequeno_muchos", "grande_uno", "pequeno_uno")),
+    "restaurantes": L(elementos="texto"),
+    "por_local": L("Lo de cada local en el patrón; suma eur_conjunto", forma=GRUPO_LOCAL),
+    "alertas": L("alerta_id de las alertas que suma", elementos="texto"),
+    "texto": T("Patrón parecido, posible origen común; nunca afirma la causa"),
+    "recomendacion": T("Qué conviene revisar; siempre como hipótesis"),
+}
+
 RESUMEN = {
     "alertas": Z(minimo=0),
     "alertas_altas": Z(minimo=0),
@@ -205,6 +238,7 @@ RESPUESTAS: dict[str, dict[str, Campo]] = {
         "resumen": O(RESUMEN),
         "alertas": L("Las del día, de más a menos prioridad", forma=ALERTA),
         "avisos_red": L("Días compartidos: no son alertas de un local", forma=AVISO_RED),
+        "grupos": L("Patrones en varios locales (caídas o subidas), de más a menos puntos. No cambian la entrega", forma=GRUPO),
     },
     "historico": {
         "dia_simulado": F(),

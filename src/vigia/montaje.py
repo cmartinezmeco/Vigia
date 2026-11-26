@@ -14,12 +14,12 @@ from pathlib import Path
 WEB = Path(__file__).with_name("web")
 
 # «arranque» va el último: pone en marcha la app cuando todo lo demás ya está definido
-JS = ("nucleo", "datos", "componentes", "filtros", "mapa", "hoy", "historico", "red", "detalle", "tareas", "chat",
+JS = ("nucleo", "datos", "componentes", "filtros", "mapa", "hoy", "grupos", "historico", "red", "detalle", "tareas", "chat",
       "ajustes", "logo", "arranque")
 
 # Capas, de menos a más prioridad: piezas comunes, estilo Cristal y vistas, móvil y extras, Retrofuturo y asistente
 CSS = ("base", "mapa", "matriz", "detalle-base", "avisos", "chat-base",
-       "cristal", "hoy", "historico", "filtros", "red", "tareas", "ajustes", "detalle",
+       "cristal", "hoy", "grupos", "historico", "filtros", "red", "tareas", "ajustes", "detalle",
        "movil", "extras", "arranque",
        "retro", "chat", "retro-cierre")
 

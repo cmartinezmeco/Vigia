@@ -132,6 +132,20 @@ revision:
   parte_comunidad: 0.2            # parte de los locales de la comunidad desviados a la vez
   dias_episodio: 7                # alertas del mismo local y canal a menos de estos días: un episodio
 
+# Patrones en varios locales: alertas parecidas en varios locales (grupos.py). No cambian la entrega.
+grupos:
+  ventana_dias: 2                 # alertas del día simulado y de estos días anteriores
+  dimensiones: [provincia, comunidad, tipologia, tamano, ubicacion]   # lo que pueden tener en común, por preferencia
+  min_locales: 3
+  p_max: 0.01                     # probabilidad máxima de reunir tantos locales solo por azar (binomial)
+  min_parte: 0.0                  # parte mínima de los comparables del ámbito
+  min_comparables_fuera: 10       # locales fuera del ámbito con los que comparar; si no, es un día compartido
+  impacto_ref_eur: 2500           # euros en conjunto con los que la parte de tamaño vale 0,63
+  extension_ref: 6                # locales de más con los que la parte de extensión vale 0,63
+  peso_impacto: 0.6
+  peso_extension: 0.4
+  grande_eur_local: 1000          # euros por local a partir de los que un patrón o una alerta son grandes (≈ la mediana de una alerta)
+
 genai:
   proveedor: none                 # none | claude-indesia | anthropic | openai | azure (o VIGIA_LLM_PROVIDER)
   modelo: ""                      # o VIGIA_LLM_MODEL; en Azure, el despliegue (AZURE_OPENAI_DEPLOYMENT)

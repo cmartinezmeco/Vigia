@@ -154,7 +154,20 @@ def ejemplos() -> dict[str, dict | list]:
                 "alertas": del_dia,
                 "avisos_red": [{"ambito": "Galicia", "canal": "domicilio", "tipo": "caida", "restaurantes": 14,
                                 "texto": "14 restaurantes de Galicia bajan a la vez en domicilio: parece algo compartido, "
-                                         "no un problema de un local."}]},
+                                         "no un problema de un local."}],
+                # Forma de un patrón en varios locales. Con 5 locales no sale ninguno de verdad: este es solo de muestra
+                "grupos": [{"grupo_id": "20260930-domicilio-caida-clientes-comunidad-galicia", "canal": "domicilio",
+                            "tipo": "caida", "motivo": "clientes", "ambito_tipo": "comunidad", "ambito": "galicia",
+                            "ambito_texto": "de Galicia", "locales": 9, "comparables": 26, "parte_pct": 34.6,
+                            "esperados_por_azar": 1.3, "probabilidad_azar": 2.1e-05, "eur_conjunto": -4120.5,
+                            "pct_medio": -31.8, "dias": 2, "locales_hoy": 9, "crece": True, "puntos": 54.3,
+                            "cuadrante": "pequeno_muchos", "restaurantes": ["R904"],
+                            "por_local": [{"restaurante_id": "R904", "eur": -4120.5, "dias": 2}],
+                            "alertas": ["R904-domicilio-20260930"],
+                            "texto": "Domicilio cae en 9 locales de Galicia (35 % de los comparables), con menos clientes, "
+                                     "en los últimos 2 días. Patrón parecido, posible origen común.",
+                            "recomendacion": "Conviene revisar si la plataforma de reparto, la zona de entrega o los tiempos "
+                                             "funcionaron con normalidad. Es una hipótesis: puede haber causas distintas en cada local."}]},
         "historico": {"dia_simulado": hoy, "total": len(al), "pagina": 1, "por_pagina": 10, "alertas": al[:10]},
         "serie": {"dia_simulado": hoy, "restaurante_id": "R901", "canal": "domicilio", "puntos": puntos},
         "red": {"dia_simulado": hoy, **resumen_red(

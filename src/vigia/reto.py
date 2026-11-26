@@ -439,6 +439,22 @@ def _avisos_red(res: Resultado, cand: np.ndarray, neutro: np.ndarray, neutro_com
         .sort_values(["fecha", "ambito"]).reset_index(drop=True)
 
 
+def grupos_ultimo_dia(res: Resultado, a: pd.DataFrame, cfg=None) -> dict:
+    """Patrones en varios locales del último día para el HTML que se abre sin servidor. No toca la entrega."""
+    from . import contrato, grupos
+
+    D = res.D
+    dia = D.fechas[-1].strftime("%Y-%m-%d")
+    p = (cfg if cfg is not None else cargar_config()).get("grupos", {})
+    al = a.rename(columns={"impacto_estimado_eur": "impacto_eur"})
+    al = al.assign(alerta_id=[contrato.alerta_id(r, c, f) for r, c, f in zip(al.restaurante_id, al.canal, al.fecha)])
+    rest = D.restaurantes.rename(columns={"comunidad_autonoma": "comunidad"})
+    vivos = ~np.isnan(D.V[-1])
+    activos = pd.DataFrame({"restaurante_id": D.series.restaurante_id.values[vivos], "canal": D.series.canal.values[vivos]})
+    return {"grupos": grupos.agrupar(al, rest, activos, dia, cfg),
+            "grupos_umbral": {"grande_eur_local": float(p.get("grande_eur_local", 1000))}}
+
+
 def contexto_previo(res: Resultado, df: pd.DataFrame, dias: int = 14, umbral: float = 0.10,
                     minimo: int = 5) -> pd.DataFrame:
     """Añade a cada alerta si la serie «ya venía bajando o subiendo» en los `dias` anteriores: la mediana de su
@@ -677,6 +693,7 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
     ep = reto_web.episodios(res, a, cfg)
     mapa = json.loads((web.WEB / "mapa.json").read_text(encoding="utf-8"))
     front = reto_web.datos_front(res, ep, importancia, mapa)
+    front.update(grupos_ultimo_dia(res, a, cfg))
     reto_web.guardar(out, ep, front)
     html = out / "vigia_app.html"
     html.write_text(web.construir_html(datos_autonomos(front)), encoding="utf-8")
