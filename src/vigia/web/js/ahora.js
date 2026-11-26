@@ -58,6 +58,18 @@ function pintarAhora() {
   $$('[data-tipo-id]', h).forEach(b => b.onclick = () => abrirTipo(b.dataset.tipoId));
 }
 
+/* Frente a una revisión semanal con los mismos avisos que Vigía (ventaja.py): cuándo lo habría visto */
+function semanaTxt(x) {
+  const s = x.sem; if (!s) return '';
+  const regla = `una revisión semanal que avisa cuando la semana cerrada se sale más de un ${dec(s.umbral, 1)} % ${s.semanas} semanas seguidas, con los mismos avisos al año que Vigía`;
+  let txt;
+  if (s.t == null) txt = x.abierta ? `Con ${regla}, aún no se habría visto.` : `Con ${regla}, no se habría visto.`;
+  else if (s.dias > 0) txt = `Con ${regla}, se habría visto el ${fecha(s.t)}: Vigía avisó <b>${s.dias} ${s.dias === 1 ? 'día' : 'días'} antes</b>${s.eur ? `, con ${eur(s.eur)} en juego en ese tiempo` : ''}.`;
+  else if (s.dias === 0) txt = `Con ${regla}, se habría visto el mismo día que avisó Vigía.`;
+  else txt = `Con ${regla}, se habría visto el ${fecha(s.t)}, ${-s.dias} ${s.dias === -1 ? 'día' : 'días'} antes que Vigía.`;
+  return `<p class="ah-f-sem">${ic('reloj', 16, 2.2)}<span><b>¿Y sin Vigía?</b>${txt}</span></p>`;
+}
+
 /* Ficha de un cambio o una zona: qué pasa, el gráfico grande, qué conviene revisar y qué significa el tipo */
 function abrirTipo(id) {
   const x = TIPO_ID.get(id); if (!x) return;
@@ -74,6 +86,7 @@ function abrirTipo(id) {
     <div class="ah-f-g">${sparkTipo(x, 640, 190)}</div>
     <p class="ah-f-ley">${x.ambito === 'local' ? '<span><i class="l-r"></i>Ventas (media de 7 días)</span><span><i class="l-e"></i>Lo habitual</span><span><i class="l-t"></i>Tramo del cambio</span>' : '<span>Cada barra es una semana de toda la comunidad frente a lo habitual; las marcadas, las del movimiento</span>'}</p>
     <p class="ah-f-x">${esc(x.texto)}</p>
+    ${semanaTxt(x)}
     <p class="p-rec">${ic('lupa', 16, 2.4)}<span><b>Qué conviene revisar</b>${esc(x.revisar)}</span></p>
     <p class="ah-f-def"><b>${T.n}.</b> ${T.def}</p></div>`;
   $('[data-cerrar]', d).onclick = () => d.close();
