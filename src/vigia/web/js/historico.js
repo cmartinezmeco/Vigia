@@ -77,7 +77,7 @@ const H_LOCAL = () => TOP.map(a => {
   const sc = scoreDe(a), f = String(a.fecha_fin || '').slice(0, 10);
   return { alerta_id: a.alerta_id, restaurante_id: a.restaurante_id, fecha: f, canal: sinTilde(a.canal), tipo: a.direccion === 'subida' ? 'subida' : 'caida', score: a.score,
     impacto_eur: a.impacto_eur, prioridad: nivelTxt(sc), prioridad_puntos: sc, explicacion_corta: fraseIA(a), explicacion: a.explicacion, recomendacion: a.recomendacion,
-    ventas: a.real_eur, ventas_esperadas: a.esperado_eur, desviacion_pct: a.desviacion_pct, local: a };
+    ventas: a.real_eur, ventas_esperadas: a.esperado_eur, desviacion_pct: a.desviacion_pct, metrica: a.metrica, local: a };
 });
 function paramsHist(pagina, por) {
   const p = { fecha: H.dia, orden: H.orden, pagina, por_pagina: por };
@@ -149,14 +149,15 @@ async function pintarHist() {
   if (H.pagina > paginas) { H.pagina = paginas; return pintarHist(); }
   const o = H.origen;
   $('#hi-n').textContent = `${res.total === 1 ? '1 alerta' : sep(res.total) + ' alertas'} hasta el ${isoTxt(H.dia)}${H.importantes ? ', solo las de prioridad alta' : ''}. Pulsa una fila para abrirla.${o.api ? '' : ' Abierta sin servidor: solo están las alertas que lleva la app.'}${D.sinteticos || o.sinteticos ? '' : ' Los importes están escalados por restaurante.'}`;
-  host.innerHTML = res.alertas.length ? `<table><thead><tr><th scope="col">Prioridad</th><th scope="col">Restaurante</th><th scope="col">Fecha</th><th scope="col">Canal</th><th scope="col">Tipo</th><th scope="col" class="n">Score</th><th scope="col" class="n">Impacto</th><th scope="col">Explicación</th><th scope="col">Recomendación</th></tr></thead>
+  host.innerHTML = res.alertas.length ? `<table><thead><tr><th scope="col">Prioridad</th><th scope="col">Restaurante</th><th scope="col">Fecha</th><th scope="col">Canal</th><th scope="col">Tipo</th><th scope="col" class="n">Desviación</th><th scope="col" class="n">Impacto en ventas</th><th scope="col">Explicación</th></tr></thead>
     <tbody>${res.alertas.map((x, i) => `<tr tabindex="0" data-h="${i}" aria-label="Abrir la alerta de ${esc(x.restaurante_id)} del ${isoTxt(x.fecha)}">
       <td><span class="hi-prio ${esc(x.prioridad)}">${Math.round(x.prioridad_puntos ?? 0)}<small>${esc(x.prioridad)}</small></span></td>
       <td><b>${esc(x.restaurante_id)}</b><small>${esc((REST.get(x.restaurante_id) || {}).prov || SIN_UBI)}</small></td>
       <td class="nw">${isoTxt(x.fecha)}</td><td>${esc(canalTxt(x.canal))}</td>
       <td class="${x.tipo === 'caida' ? 'baja-tx' : 'sube-tx'}">${x.tipo === 'caida' ? 'Caída' : 'Subida'}</td>
-      <td class="n num">${coma(+x.score || 0, 1)}</td><td class="n num nw" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</td>
-      <td class="hi-tx">${esc(numEs(x.explicacion_corta || x.explicacion))}</td><td class="hi-tx">${esc(x.recomendacion)}</td></tr>`).join('')}</tbody></table>`
+      <td class="n nw"><b class="num">${pct(x.desviacion_pct)}</b><small>${metricaDesviacion(x)}</small></td>
+      <td class="n nw"><b class="num" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</b><small>${x.local?.dias > 1 ? 'Acumulado' : 'Del día'}</small></td>
+      <td class="hi-tx">${esc(numEs(x.explicacion_corta || x.explicacion))}</td></tr>`).join('')}</tbody></table>`
     : '<div class="ventana vacio"><b>Ninguna alerta con esos filtros.</b><br>Prueba a ampliar las fechas o a quitar algún filtro.</div>';
   $$('tr[data-h]', host).forEach(tr => {
     const abrir = () => abrirHist(H.filas[+tr.dataset.h], tr);
@@ -170,13 +171,13 @@ async function pintarHist() {
 /* Pulsar una fila: el detalle completo si la alerta va en la app; si no, su ficha con la serie del servidor */
 function abrirHist(x, origen) {
   if (!x) return;
+  if (H.origen?.api && x.alerta_id) return abrirAlertaAPI(x, origen);
   const canal = canalTxt(x.canal);
   const a = x.local || TOP.find(t => t.restaurante_id === x.restaurante_id && t.canal === canal && String(t.fecha_inicio).slice(0, 10) <= x.fecha && x.fecha <= String(t.fecha_fin).slice(0, 10));
   if (a) return abrirAlerta(a.alerta_id, origen);
-  if (H.origen?.api && x.alerta_id) return abrirAlertaAPI(x, origen);   /* el detalle completo, con su serie */
   const lat = $('#lateral');
   lat.innerHTML = `<div class="panel hi-ficha"><header><div><p class="sub">${esc(etiquetaR(x.restaurante_id))}</p><h2>${esc(canal)} · ${isoTxt(x.fecha)}</h2></div><button type="button" class="ib" id="hi-cerrar" aria-label="Cerrar">${ic('cerrar', 16, 2.6)}</button></header>
-    <div class="hi-cifras"><div><span>Ventas</span><b class="num">${eur(x.ventas)}</b></div><div><span>Lo habitual</span><b class="num">${eur(x.ventas_esperadas)}</b></div><div><span>Desviación</span><b class="num">${pct(x.desviacion_pct)}</b></div><div><span>Impacto</span><b class="num" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</b></div></div>
+    <div class="hi-cifras"><div><span>Ventas</span><b class="num">${eur(x.ventas)}</b></div><div><span>Lo habitual</span><b class="num">${eur(x.ventas_esperadas)}</b></div><div><span>Desviación · ${metricaDesviacion(x)}</span><b class="num">${pct(x.desviacion_pct)}</b></div><div><span>Impacto en ventas del día</span><b class="num" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</b></div></div>
     <p class="hi-chips"><span class="chip">${x.tipo === 'caida' ? 'Caída' : 'Subida'}</span><span class="chip">Prioridad ${esc(x.prioridad)} · ${Math.round(x.prioridad_puntos ?? 0)}</span><span class="chip">Score ${coma(+x.score || 0, 1)}</span></p>
     <div class="hi-graf" id="hi-graf"><p class="sub">Cargando las ventas de los días anteriores…</p></div>
     <h3>Qué ha pasado</h3><p>${esc(numEs(x.explicacion))}</p><h3>Qué conviene revisar</h3><p>${esc(x.recomendacion)}</p></div>`;
