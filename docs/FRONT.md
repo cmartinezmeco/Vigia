@@ -48,7 +48,13 @@ temporal en tres bandas.
   nada?», la bandeja de tareas y el pulso por comunidad.
 - **Alertas.** Todas las alertas en tarjetas con su anillo de prioridad, abiertas primero. Filtros por estado,
   comunidad, provincia, canal, prioridad, caída o subida, tamaño, tipo de local y ubicación, o escribiendo al asistente
-  como se habla («Madrid que caen»). Las opciones salen de los datos.
+  como se habla («Madrid que caen»). Las opciones salen de los datos. La pestaña **Histórico** muestra las alertas en
+  una tabla paginada con las columnas de la entrega (restaurante, fecha, canal, tipo, score, impacto, explicación y
+  recomendación): filtros por fechas, comunidad, provincia y canal, búsqueda por identificador, interruptor «Solo las
+  más importantes» (prioridad alta), orden por prioridad, impacto, score o fecha y descarga de lo filtrado en CSV, que
+  se genera en el navegador. Con `vigia servir` consulta `/api/historico` y llega a todas las alertas hasta el día
+  simulado; abierta como fichero, usa las que lleva la app. Nunca enseña fechas posteriores al día simulado. Una
+  fila abre el detalle completo si la alerta va en la app y, si no, su ficha con la serie de `/api/serie`.
 - **La red.** Mapa con rebobinar (reproduce día a día qué alertas habría tenido abiertas Vigía), cada tipo de local frente
   a lo habitual y la matriz semana a semana por niveles: comunidad → provincia → local.
 - **Tareas.** Los pasos de los planes aceptados, de «Pendiente» a «En curso» y «Hecho».
