@@ -3,7 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
-- 2026-11-26: Hoy enseña los patrones en varios locales (`grupos.py`): alertas parecidas en varios locales que destacan frente al azar (binomial), con euros en conjunto, locales y cuadrantes. No cambian la entrega (#73).
+- 2026-11-26: Hoy enseña los patrones en varios locales (`grupos.py`): alertas parecidas en varios locales que destacan frente al azar (binomial), con locales y euros en conjunto, y al lado el ranking de lo que más dinero mueve hoy. No cambian la entrega (#73).
 - 2026-11-26: el copiloto funciona con Claude de IndesIA. Hemos comprobado el chat por HTTP con una alerta inventada y el control de cifras (#19).
 - 2026-11-26: la pestaña Histórico de Alertas enseña todas las alertas hasta el día simulado en una tabla paginada, con filtros, «solo las más importantes» y descarga en CSV; con `vigia servir` usa `/api/historico` (#45).
 - 2026-11-26: la web servida carga datos por HTTP; la API consulta el histórico local de la simulación o los ejemplos del contrato (#40).
