@@ -348,13 +348,13 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
             it["r"] = [None if not np.isfinite(v) else round(float(v)) for v in panel.V[i0:, j]]
             it["e"] = [None if not np.isfinite(v) else round(float(v)) for v in esp[i0:, j]]
             ts = ventaja.primer_aviso(av_s, fin_s, j, 1 if a.direccion == "subida" else -1, t0, min(T - 1, t1 + 28))
-            it["sem"] = {"umbral": round(float(c.ventaja.app_umbral_pct) * 100, 1), "semanas": int(c.ventaja.app_semanas),
+            it["semanal"] = {"umbral": round(float(c.ventaja.app_umbral_pct) * 100, 1), "semanas": int(c.ventaja.app_semanas),
                          "t": ts, "dias": None if ts is None else int(ts - td), "eur": None}
             if ts is not None and ts != td:
                 a0, a1 = sorted((td, ts))
                 v, e = panel.V[a0 + 1:a1 + 1, j], esp[a0 + 1:a1 + 1, j]
                 m = np.isfinite(v) & np.isfinite(e)
-                it["sem"]["eur"] = round(abs(float((v[m] - e[m]).sum())))
+                it["semanal"]["eur"] = round(abs(float((v[m] - e[m]).sum())))
             prov = a.provincia if isinstance(a.provincia, str) and a.provincia not in ("N/D", "-") else None
             it["titulo"], it["texto"] = _textos(a, f"{a.restaurante_id} · {_nombre_prov(prov)}" if prov else a.restaurante_id)
         else:
