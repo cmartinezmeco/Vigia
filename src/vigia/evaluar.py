@@ -172,10 +172,19 @@ def evaluar(directorio: str | Path, salida: str | Path = "outputs", arboles: int
     log(f"Entrenando XGBoost: {int(tr.sum()):,} días ({int(y[tr].sum()):,} anomalías según la definición)…")
     m = C._modelo(0, arboles)
     m.fit(X[tr], y[tr].astype(int))
-    p = m.predict_proba(X[te])[:, 1]
-    yt, pred = y[te], p >= umbral
+    p0 = m.predict_proba(X[te])[:, 1]
+    yt = y[te]
+    # Paso 4 del sistema: los días de evento general pasan a aviso de red, también a la salida del modelo
+    red = ref.compartido[t[te], j[te]] if ref.compartido is not None else np.zeros(int(te.sum()), bool)
+    p = np.where(red, 0.0, p0)
+    pred = p >= umbral
+    solo = p0 >= umbral
+    fp_solo = solo & ~yt
     inf = {"corte": CORTE_TEST, "umbral": umbral, "dias_test": int(te.sum()),
-           "modelo": _prf(pred, yt)}
+           "modelo": _prf(pred, yt), "modelo_sin_filtro": _prf(solo, yt),
+           "errores_sin_filtro": {"falsos_positivos": int(fp_solo.sum()),
+                                  "en_eventos_generales": int((fp_solo & red).sum()),
+                                  "falsos_negativos": int((~solo & yt).sum())}}
     orden = np.argsort(-p, kind="stable")
     inf["modelo"]["precision@100"] = round(float(yt[orden[:100]].mean()), 3)
     canal = D.series.canal.values[j[te]]
@@ -192,14 +201,67 @@ def evaluar(directorio: str | Path, salida: str | Path = "outputs", arboles: int
     R[[fid[f] for f in rs.fecha], [sid[f"{r}|{c}"] for r, c in zip(rs.restaurante_id, rs.canal)]] = True
     inf["regla_readme"] = _prf(R[t[te], j[te]], yt)
     inf["importancia"] = C.importancia({"modelos": [m]}).head(15).to_dict("records")
+    log("Búsqueda de hiperparámetros (entreno hasta 09/2024, elección con 10/2024–09/2025, test el último año)…")
+    inf["hiperparametros"] = busqueda_hiperparametros(D, X, t, y, red_todo=ref.compartido[t, j], umbral=umbral)
     inf["sensibilidad"] = sensibilidad(D, ref)
     out = Path(salida)
     out.mkdir(parents=True, exist_ok=True)
     (out / "evaluacion.json").write_text(json.dumps(inf, ensure_ascii=False, indent=2), encoding="utf-8")
-    texto = resumen(inf) + "\n\n" + resumen_sensibilidad(inf["sensibilidad"])
+    texto = (resumen(inf) + "\n\n" + resumen_hiperparametros(inf["hiperparametros"]) + "\n\n"
+             + resumen_sensibilidad(inf["sensibilidad"]))
     (out / "evaluacion.txt").write_text(texto, encoding="utf-8")
     log(texto)
     return inf
+
+
+CONFIGURACIONES = {
+    "actual (prof. 6, 300 árboles, lr 0,08, hoja 10)": dict(max_depth=6, n_estimators=300, learning_rate=0.08, min_child_weight=10),
+    "simple (prof. 4, 200, lr 0,1, hoja 50)": dict(max_depth=4, n_estimators=200, learning_rate=0.1, min_child_weight=50),
+    "prof. 4, 500, lr 0,05, hoja 10": dict(max_depth=4, n_estimators=500, learning_rate=0.05, min_child_weight=10),
+    "prof. 6, 200, lr 0,1, hoja 10": dict(max_depth=6, n_estimators=200, learning_rate=0.1, min_child_weight=10),
+    "prof. 6, 500, lr 0,05, hoja 50": dict(max_depth=6, n_estimators=500, learning_rate=0.05, min_child_weight=50),
+    "prof. 8, 300, lr 0,08, hoja 10": dict(max_depth=8, n_estimators=300, learning_rate=0.08, min_child_weight=10),
+    "prof. 8, 500, lr 0,05, hoja 50": dict(max_depth=8, n_estimators=500, learning_rate=0.05, min_child_weight=50),
+    "prof. 10, 300, lr 0,05, hoja 20": dict(max_depth=10, n_estimators=300, learning_rate=0.05, min_child_weight=20),
+}
+FIN_ENTRENO_HP, FIN_VALIDACION_HP = "2024-10-01", CORTE_TEST
+
+
+def busqueda_hiperparametros(D: reto.Datos, X: pd.DataFrame, t: np.ndarray, y: np.ndarray, red_todo: np.ndarray,
+                             umbral: float = 0.5) -> dict:
+    """Tres tramos temporales: entrena hasta 09/2024, elige la configuración con 10/2024–09/2025 y mide solo la
+    elegida (y la actual) en el último año. El test no se usa para elegir."""
+    from xgboost import XGBClassifier
+    f = D.fechas[t]
+    tr = f < pd.Timestamp(FIN_ENTRENO_HP)
+    va = (f >= pd.Timestamp(FIN_ENTRENO_HP)) & (f < pd.Timestamp(FIN_VALIDACION_HP))
+    te = f >= pd.Timestamp(FIN_VALIDACION_HP)
+    out, modelos = {}, {}
+    for nombre, hp in CONFIGURACIONES.items():
+        m = XGBClassifier(subsample=0.8, colsample_bytree=0.8, tree_method="hist", enable_categorical=True,
+                          max_cat_to_onehot=1, n_jobs=-1, random_state=0, eval_metric="logloss", **hp)
+        m.fit(X[tr], y[tr].astype(int))
+        pv = np.where(red_todo[va], 0.0, m.predict_proba(X[va])[:, 1])
+        out[nombre] = {"validacion": _prf(pv >= umbral, y[va])}
+        modelos[nombre] = m
+    mejor = max(out, key=lambda k: out[k]["validacion"]["f1"])
+    actual = next(iter(CONFIGURACIONES))
+    for nombre in dict.fromkeys([mejor, actual]):
+        pt = np.where(red_todo[te], 0.0, modelos[nombre].predict_proba(X[te])[:, 1])
+        out[nombre]["test"] = _prf(pt >= umbral, y[te])
+    return {"elegida": mejor, "actual": actual, "configuraciones": out}
+
+
+def resumen_hiperparametros(h: dict) -> str:
+    L = ["BÚSQUEDA DE HIPERPARÁMETROS (entreno hasta 09/2024 · elección con 10/2024–09/2025 · test el último año)", ""]
+    for n, v in h["configuraciones"].items():
+        L.append(f"   {n:48s} validación F1 {v['validacion']['f1']:.4f} (P {v['validacion']['precision']:.3f}, "
+                 f"R {v['validacion']['recall']:.3f})")
+    L.append(f"\nElegida en validación: {h['elegida']}")
+    for n in dict.fromkeys([h["elegida"], h["actual"]]):
+        v = h["configuraciones"][n]["test"]
+        L.append(f"   test · {n}: F1 {v['f1']:.4f} (P {v['precision']:.3f}, R {v['recall']:.3f})")
+    return "\n".join(L)
 
 
 def resumen(inf: dict) -> str:
@@ -211,6 +273,10 @@ def resumen(inf: dict) -> str:
          f"recall {m['recall']:.3f} · precision@100 {m['precision@100']:.2f} · {m['alertas']:,} alertas",
          "   por canal: " + " · ".join(f"{c} F1 {v['f1']:.3f}" for c, v in inf["por_canal"].items()),
          "   por tipo:  " + " · ".join(f"{c} F1 {v['f1']:.3f}" for c, v in inf["por_tipo"].items()),
+         f"   sin el filtro de eventos generales: F1 {inf['modelo_sin_filtro']['f1']:.3f} "
+         f"(precisión {inf['modelo_sin_filtro']['precision']:.3f}); de sus {inf['errores_sin_filtro']['falsos_positivos']:,} "
+         f"falsas alarmas, {inf['errores_sin_filtro']['en_eventos_generales']:,} son días de evento general · "
+         f"falsos negativos: {inf['errores_sin_filtro']['falsos_negativos']:,}",
          "   según lo exigentes que seamos: " + " · ".join(f"≥{u}: P {v['precision']:.2f} R {v['recall']:.2f}"
                                                          for u, v in inf["curva"].items()),
          "", f"Regla sencilla del README frente a la misma definición: F1 {inf['regla_readme']['f1']:.3f} "
