@@ -54,7 +54,9 @@ Todos los umbrales están en `config/default.yaml`, sección `tipos`.
 Hoy enseña el estado de la red en el último día con datos: los cambios y zonas abiertos, en «Lo que se está moviendo
 ahora», con su gráfico, desde cuándo, cuántos días y los euros acumulados, y una ficha con qué conviene revisar.
 Los cambios de un local dentro de un movimiento de su comunidad no se cuentan aparte. Alertas los lista igual
-encima de los días atípicos. Detalle en [`FRONT.md`](FRONT.md).
+encima de los días atípicos. La ficha de cada cambio dice además cuándo lo habría visto una revisión semanal con
+los mismos avisos que Vigía («¿Y sin Vigía?», apartado siguiente): la fecha, cuántos días antes avisó Vigía y los
+euros en juego en ese tiempo. Detalle en [`FRONT.md`](FRONT.md).
 
 ## Cómo se midió
 

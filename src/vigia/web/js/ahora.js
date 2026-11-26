@@ -61,7 +61,7 @@ function pintarAhora() {
 /* Frente a una revisión semanal con los mismos avisos que Vigía (ventaja.py): cuándo lo habría visto */
 function semanaTxt(x) {
   const s = x.sem; if (!s) return '';
-  const regla = `una revisión semanal que avisa cuando la semana cerrada se sale más de un ${dec(s.umbral, 1)} % ${s.semanas} semanas seguidas, con los mismos avisos al año que Vigía`;
+  const regla = `una revisión semanal que avisa cuando la semana cerrada se sale más de un ${dec(s.umbral, 1)} % ${['', 'una', 'dos', 'tres', 'cuatro'][s.semanas] || s.semanas} ${s.semanas === 1 ? 'semana' : 'semanas seguidas'}, con los mismos avisos al año que Vigía`;
   let txt;
   if (s.t == null) txt = x.abierta ? `Con ${regla}, aún no se habría visto.` : `Con ${regla}, no se habría visto.`;
   else if (s.dias > 0) txt = `Con ${regla}, se habría visto el ${fecha(s.t)}: Vigía avisó <b>${s.dias} ${s.dias === 1 ? 'día' : 'días'} antes</b>${s.eur ? `, con ${eur(s.eur)} en juego en ese tiempo` : ''}.`;
