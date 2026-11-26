@@ -496,6 +496,8 @@ def _banco_zonas(cfg: Cfg, panel: Panel, aj: baseline.Ajuste, rng, n: int) -> di
 # ------------------------------------------------------------------ línea de comandos
 def argumentos(parser) -> None:
     parser.add_argument("--banco", action="store_true", help="mide los cambios con anomalías inyectadas")
+    parser.add_argument("--ventaja", action="store_true",
+                        help="cuántos días antes avisa Vigía que una revisión semanal (necesita vigia detectar)")
     parser.add_argument("--semilla", type=int, default=7, help="semilla del banco")
     parser.add_argument("--salida", default="outputs", help="carpeta de salida")
 
@@ -508,6 +510,19 @@ def comando(cfg: Cfg, args) -> int:
     if args.banco:
         r = banco(cfg, semilla=args.semilla)
         destino = salida / "rbe" / "banco_tipos.json"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        print(f"→ {destino}")
+        return 0
+    if args.ventaja:
+        from . import ventaja
+        ruta_t = salida / "tipos_alerta.csv"
+        if not ruta_t.is_file():
+            print(f"Falta {ruta_t}: ejecuta antes vigia detectar.")
+            return 1
+        r = ventaja.medir(cfg, pd.read_csv(ruta_t), semilla=args.semilla)
+        destino = salida / "rbe" / "ventaja.json"
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(r, ensure_ascii=False, indent=2))

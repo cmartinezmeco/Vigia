@@ -99,6 +99,13 @@ tipos:
   app_dias_recientes: 28          # la app enseña los cambios y zonas abiertos o cerrados en las últimas 4 semanas
   app_ventana_dias: 112           # días de serie que lleva cada cambio (al menos 6 semanas antes de empezar)
   app_semanas_zona: 16            # semanas de evolución que lleva cada movimiento de zona
+  ventaja:                        # vigia tipos --ventaja: cuánto antes avisa Vigía que una revisión semanal
+    umbral_pct: 0.10              # la revisión semanal avisa si la semana cerrada se sale más de un 10 %…
+    semanas: 2                    # …dos semanas seguidas en el mismo sentido
+    banco_n: 240                  # cambios inyectados (los mismos que vigia tipos --banco con la misma semilla)
+    rejilla_desde: 0.10           # umbrales probados para igualar el número de avisos de Vigía
+    rejilla_hasta: 0.50
+    rejilla_paso: 0.025
   banco:                          # vigia tipos --banco
     dias: 56                      # cuánto dura cada cambio inyectado
     rampa_dias: 42                # una rampa llega a su tamaño final en 6 semanas
