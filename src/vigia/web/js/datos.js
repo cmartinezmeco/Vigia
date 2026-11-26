@@ -122,7 +122,7 @@ const pendientes = () => ABIERTAS.filter(a => !E.hechas.has(a.alerta_id));
 const altas = () => ABIERTAS.filter(a => nivelTxt(scoreDe(a)) === 'alta').length;
 const partes = a => { const i = a.titulo.indexOf(': '); return i < 0 ? [a.restaurante, a.titulo] : [a.titulo.slice(0, i), a.titulo.slice(i + 2)]; };
 const resumenCorto = a => { const p = a.desviacion_actual_pct ?? a.desviacion_pct; return p == null ? pct(a.desviacion_pct) : `${a.direccion === 'caída' ? 'cae' : 'sube'} ${pct(Math.abs(p))}`; };
-const fraseIA = a => (a.explicacion || '').split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.');
+const fraseIA = a => a.explicacion_breve || (a.explicacion || '').split('. ').slice(0, 2).join('. ').replace(/\.?$/, '.');
 const KPIS = () => [
   { k: 'alertas', n: ABIERTAS.length, fmt: '', txt: 'alertas abiertas', sub: `${altas()} de prioridad alta`, ic: 'alertas' },
   { k: 'caidas', n: sumCaidas, fmt: 'eurk', txt: 'acumulados en caídas', sub: 'frente a lo habitual', ic: 'baja', cls: 'baja-tx' },

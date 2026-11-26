@@ -81,6 +81,13 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
         ultimo = g.iloc[-1]
         dias = int(t1 - t0 + 1)
         merc = float(np.expm1(np.nanmean(res.mercado_v[t0:t1 + 1, j])) * 100)
+        # Contexto de las alertas diarias (reto.contexto_dia y explain.anotar_diarias), si viene calculado
+        comp = g.comparables_pct.median() if "comparables_pct" in g else np.nan
+        cal = sorted({x for v in g.get("calendario", pd.Series(dtype=str)).fillna("") for x in v.split(", ") if x})
+        un_dia = {}
+        if dias == 1 and "detalle" in g:
+            un_dia = {"detalle": g.detalle.iloc[0], "explicacion_breve": g.explicacion.iloc[0],
+                      "recomendacion_dia": g.recomendacion.iloc[0]}
         filas.append({
             "j": j, "t_ini": t0, "t_fin": t1, "restaurante_id": s.restaurante_id, "canal_reto": s.canal,
             "restaurante": f"{s.restaurante_id} · {_nombre_prov(s.provincia)}", "marca": "Burger King", "pais": "ES",
@@ -94,8 +101,10 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
             "desviacion_pct": round((real / esp - 1) * 100, 1) if esp > 0 else 0.0,
             "impacto_eur": round(imp, 2), "desviacion_actual_pct": round((real / esp - 1) * 100, 1) if esp > 0 else 0.0,
             "impacto_proyectado_4s_eur": None, "palanca": palanca, "tickets_pct": round(tickets_pct, 1),
-            "ticket_medio_pct": round(tm_pct, 1), "comparables_pct": round(merc, 1), "calendario": "",
-            "calendario_cerca": False, "confianza": "Alta" if zmax >= 10 else "Media" if zmax >= 6.5 else "Baja",
+            "ticket_medio_pct": round(tm_pct, 1), "comparables_pct": round(merc, 1),
+            "comunidad_pct": round(float(comp), 1) if np.isfinite(comp) else None,
+            "calendario": ", ".join(cal), "calendario_cerca": bool(cal),
+            "confianza": "Alta" if zmax >= 10 else "Media" if zmax >= 6.5 else "Baja",
             "confianza_motivo": f"se aleja {zmax:.1f} veces de su variabilidad habitual",
             "severidad": round(zmax, 2), "persistencia": dias, "rareza": round(zmax, 2),
             "impacto_diario_eur": round(ultimo.impacto_eur, 2),
@@ -103,6 +112,7 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
             "urgencia": ultimo.urgencia, "racha_dias": int(ultimo.racha_dias), "canales_dia": int(ultimo.canales_dia),
             "repeticiones_recientes": int(ultimo.repeticiones_recientes),
             "score": ultimo.prioridad_puntos, "prioridad": ultimo.prioridad, "agrupada_en": "", "n_restaurantes": 1,
+            **un_dia,
         })
     ep = pd.DataFrame(filas)
     ep = ep.sort_values("score", ascending=False).reset_index(drop=True)
@@ -116,7 +126,14 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
         previas.append(int(((ep.j == a.j) & (ep.t_fin < a.t_ini) & (ep.t_fin >= a.t_ini - 365)).sum()))
     ep["canales_afectados"] = afect
     ep["alertas_previas_12m"] = previas
-    return explain.anotar(ep)
+    ep = explain.anotar(ep)
+    # Episodios de un día: el detalle ampliado y la recomendación de la alerta diaria (mismas cifras que el CSV)
+    if "detalle" in ep:
+        uno = ep.detalle.notna() & (ep.detalle != "")
+        ep.loc[uno, "explicacion"] = ep.loc[uno, "detalle"]
+        ep.loc[uno, "recomendacion"] = ep.loc[uno, "recomendacion_dia"]
+        ep = ep.drop(columns=["detalle", "recomendacion_dia"])
+    return ep
 
 
 def _ints(x) -> list:

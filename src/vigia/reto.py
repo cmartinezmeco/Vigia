@@ -462,28 +462,113 @@ def contexto_previo(res: Resultado, df: pd.DataFrame, dias: int = 14, umbral: fl
     return df.assign(tendencia_previa_pct=pct, contexto=ctx)
 
 
+# Días del calendario que no se excluyen pero conviene mencionar (los festivos, vísperas y fechas especiales
+# ya son días explicados y nunca llegan a alerta)
+CALENDARIO_AVISO = {"puente": "puente", "post_festivo": "día después de festivo", "finde_largo": "fin de semana largo",
+                    "navidad": "periodo de Navidad", "semana_santa": "Semana Santa",
+                    "periodo_especial": "periodo especial"}
+
+
+def contexto_dia(res: Resultado, df: pd.DataFrame, minimo: int = 3) -> pd.DataFrame:
+    """Lo que necesita la explicación de cada alerta diaria, calculado una vez y guardado en columnas:
+
+    - tickets_pct, ticket_medio_pct y palanca: si cambia el número de tickets, el ticket medio o ambos.
+    - cadena_pct: cuánto se movió ese día toda la cadena en ese canal (ya está descontado en lo esperado).
+    - comparables_pct y comparables_n: mediana de la desviación de los demás restaurantes de la misma
+      comunidad con ese canal, ese día (solo si hay al menos `minimo` con un día normal).
+    - red_misma_direccion y red_comunidad: cuántos restaurantes de la comunidad tienen alerta ese día en el
+      mismo sentido y cuántos hay.
+    - calendario: puente, fin de semana largo, Navidad… si coincide con alguno.
+    - otros_canales: los demás canales del mismo local con alerta ese día, con su desviación.
+    """
+    vacio = {"tickets_pct": float, "ticket_medio_pct": float, "palanca": str, "cadena_pct": float,
+             "comparables_pct": float, "comparables_n": int, "red_misma_direccion": int, "red_comunidad": int,
+             "calendario": str, "otros_canales": str, "provincia": str, "comunidad": str}
+    if df.empty:
+        return df.assign(**{k: pd.Series(dtype=v) for k, v in vacio.items()})
+    D = res.D
+    out = df.copy()
+    pos_t = {f: i for i, f in enumerate(D.fechas.strftime("%Y-%m-%d"))}
+    pos_j = {(r, c): j for j, (r, c) in enumerate(zip(D.series.restaurante_id, D.series.canal))}
+    t = out.fecha.map(pos_t).to_numpy()
+    j = np.array([pos_j[(r, c)] for r, c in zip(out.restaurante_id, out.canal)])
+
+    # Palanca con las mismas cifras de la alerta: ventas = tickets × ticket medio
+    with np.errstate(all="ignore"):
+        tk = out.tickets.astype(float) / out.tickets_esperados.astype(float) - 1
+        vt = out.ventas.astype(float) / out.ventas_esperadas.astype(float) - 1
+        tm = (1 + vt) / (1 + tk) - 1
+    out["tickets_pct"] = np.round(tk * 100, 1)
+    out["ticket_medio_pct"] = np.round(tm * 100, 1)
+    # Se comparan en proporción (logaritmo): pasar de 170 tickets a 1 pesa más que un ticket medio que se triplica
+    with np.errstate(all="ignore"):
+        a_tk = np.abs(np.log1p(tk).replace([np.inf, -np.inf], np.nan).fillna(0))
+        a_tm = np.abs(np.log1p(tm).replace([np.inf, -np.inf], np.nan).fillna(0))
+    out["palanca"] = np.select([a_tk >= 2 * a_tm, a_tm >= 2 * a_tk], ["tickets", "ticket_medio"], default="ambos")
+
+    # Movimiento de toda la cadena en ese canal ese día (factor común de la referencia)
+    out["cadena_pct"] = np.round(np.expm1(res.mercado_v[t, j]) * 100, 1)
+
+    # Restaurantes comparables: misma comunidad y canal, sin contar el propio local, en días normales
+    s = D.series
+    com = s.comunidad_autonoma.fillna("").to_numpy()
+    canal = s.canal.to_numpy()
+    rest = s.restaurante_id.to_numpy()
+    normal = ~np.isnan(D.V) & ~res.explicado
+    with np.errstate(all="ignore"):
+        L = np.where(normal, np.log(D.V / res.esperado_v), np.nan)
+    grupos = {}
+    for k, (c, ch) in enumerate(zip(com, canal)):
+        if c:
+            grupos.setdefault((c, ch), []).append(k)
+    comp_pct, comp_n = [], []
+    for tt, jj in zip(t, j):
+        cols = [k for k in grupos.get((com[jj], canal[jj]), []) if rest[k] != rest[jj]]
+        x = L[tt, cols] if cols else np.array([])
+        x = x[np.isfinite(x)]
+        comp_n.append(int(len(x)))
+        comp_pct.append(round(float(np.expm1(np.median(x)) * 100), 1) if len(x) >= minimo else np.nan)
+    out["comparables_pct"] = comp_pct
+    out["comparables_n"] = comp_n
+
+    # Movimiento de la red: cuántos locales de la comunidad tienen alerta ese día en el mismo sentido
+    loc_com = pd.Series(com, index=rest).groupby(level=0).first()
+    out["comunidad"] = out.restaurante_id.map(loc_com).fillna("")
+    out["provincia"] = out.restaurante_id.map(pd.Series(s.provincia.to_numpy(), index=rest).groupby(level=0).first()) \
+        .fillna("")
+    tam = loc_com[loc_com != ""].groupby(loc_com[loc_com != ""]).size()
+    misma = out.groupby(["comunidad", "fecha", "tipo"]).restaurante_id.transform("nunique")
+    out["red_misma_direccion"] = np.where(out.comunidad != "", misma, 0).astype(int)
+    out["red_comunidad"] = out.comunidad.map(tam).fillna(0).astype(int)
+
+    # Calendario que no excluye el día pero conviene tener presente
+    out["calendario"] = [", ".join(n for k, n in CALENDARIO_AVISO.items() if k in D.cal and D.cal[k][tt, jj] > 0)
+                         for tt, jj in zip(t, j)]
+
+    # Otros canales del mismo local con alerta ese día
+    clave = out.restaurante_id + "|" + out.fecha
+    por_dia = {k: list(zip(g.canal, g.desviacion_pct)) for k, g in out.groupby(clave)}
+    out["otros_canales"] = [", ".join(f"{c} ({p:+.0f} %)".replace("-", "−") for c, p in por_dia[k] if c != ch)
+                            for k, ch in zip(clave, out.canal)]
+    return out
+
+
 def explicar(df: pd.DataFrame) -> pd.Series:
-    nombres = {"sala": "La sala", "domicilio": "El reparto a domicilio", "autoking": "El autoking"}
-    dias = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-    out = []
-    for f in df.itertuples():
-        d = dias[pd.Timestamp(f.fecha).dayofweek]
-        que = "registra" if f.metrica == "tickets" else "vende"
-        cuanto = f"un {abs(f.desviacion_pct):.0f} % {'menos' if f.tipo == 'caida' else 'más'}"
-        obj = "de tickets de lo esperado" if f.metrica == "tickets" else "de lo esperado"
-        esp = f"{f.ventas_esperadas:,.0f}".replace(",", ".")
-        imp = f"{f.impacto_estimado_eur:+,.0f}".replace(",", ".")
-        out.append(f"{nombres[f.canal]} {que} {cuanto} {obj} un {d} sin festivo ni evento "
-                   f"(esperado ≈ {esp} €; impacto {imp} €)")
-    return pd.Series(out, index=df.index)
+    """Explicación breve de cada alerta (canal, día, desviación, lo esperado e impacto): ver explain.breve_diaria."""
+    from . import explain
+    return pd.Series([explain.breve_diaria(r) for r in df.to_dict("records")], index=df.index, dtype=object)
 
 
 def escribir_entrega(df: pd.DataFrame, ruta: str | Path) -> Path:
+    """anomalias.csv: las columnas del reto, las cifras de negocio, la explicación breve, la recomendación y el
+    detalle ampliado (si no vienen ya, se redactan aquí)."""
+    from . import explain
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     out = df.copy()
     out["score"] = out["score"].round(4)
-    out["explicacion"] = explicar(out)
+    if not {"explicacion", "recomendacion", "detalle"} <= set(out.columns):
+        out = explain.anotar_diarias(out, SEMANAS)
     out.to_csv(ruta, index=False, encoding="utf-8")
     return ruta
 
@@ -577,7 +662,8 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
         if p_exp.get("periodo_fin"):
             a = a[f <= pd.Timestamp(p_exp["periodo_fin"])]
         a = a.reset_index(drop=True)
-    a = contexto_previo(res, a)
+    from . import explain
+    a = explain.anotar_diarias(contexto_dia(res, contexto_previo(res, a)), SEMANAS)
     out = Path(salida)
     ruta = escribir_entrega(a, out / "anomalias.csv")
     res.avisos_red.to_csv(out / "avisos_red.csv", index=False, encoding="utf-8")
