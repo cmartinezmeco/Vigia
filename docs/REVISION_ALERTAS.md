@@ -21,7 +21,7 @@ python scripts/revisar_alertas.py -c config/rbe.yaml
 
 ## Resultado: las 100 primeras
 
-Ejecución de `vigia -c config/rbe.yaml detectar` con XGBoost sobre `main` en `de99c3e`: 6.244 alertas. Dos ejecuciones seguidas dan las mismas 100 primeras en el mismo orden.
+Ejecución de `vigia -c config/rbe.yaml detectar` con XGBoost sobre `main` en `28be6e4`: 6.244 alertas. Dos ejecuciones seguidas dan las mismas 100 primeras en el mismo orden.
 
 | Clasificación | Alertas |
 |---|---:|
