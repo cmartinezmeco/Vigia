@@ -41,16 +41,18 @@ def evaluar(caso, herramientas, llm, registro):
 def main():
     genai.cargar_entorno_local(RAIZ / ".env.local")
     cfg = cargar_config()
+    proveedor, modelo = genai.proveedor_y_modelo(cfg)
     llm = genai.crear_llm(cfg)
     if llm is None:
         raise SystemExit("Configura un proveedor en .env.local siguiendo el README.")
     casos = yaml.safe_load((RAIZ / "tests/preguntas_chat.yaml").read_text(encoding="utf-8"))
     h = H.Herramientas(H.Fuente.desde_ejemplos(RAIZ / "tests/fixtures"), "2026-09-30")
-    salida = RAIZ / "outputs/evaluacion_chat.csv"
+    identificador = re.sub(r"[^a-zA-Z0-9_-]+", "-", f"{proveedor}-{modelo}")
+    salida = RAIZ / "outputs" / f"evaluacion_chat_{identificador}.csv"
     salida.parent.mkdir(exist_ok=True)
     with TemporaryDirectory() as tmp, salida.open("w", newline="", encoding="utf-8") as f:
         for i, caso in enumerate(casos, 1):
-            fila = evaluar(caso, h, llm, Path(tmp) / f"{i}.jsonl")
+            fila = {"proveedor": proveedor, "modelo": modelo, **evaluar(caso, h, llm, Path(tmp) / f"{i}.jsonl")}
             if i == 1:
                 tabla = csv.DictWriter(f, fieldnames=fila)
                 tabla.writeheader()
