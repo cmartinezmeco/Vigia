@@ -57,42 +57,7 @@ async function cargarDia(f) {
   catch (e) { DIA.cache.delete(k); aviso('No se pudo leer ese día de la simulación.', null, 'cerrar'); throw e; }
 }
 
-/* ---------- una alerta de la API, lista para el detalle y el briefing: su serie (/api/serie) y la forma del panel */
-function episodioDeAPI(a) {
-  const r = REST.get(a.restaurante_id) || {}, sube = a.tipo === 'subida', canal = canalTxt(a.canal), t1 = idxF(a.fecha), dias = a.dias_seguidos || 1;
-  const W = E.w, tot = W.wi + W.ws + W.wp || 1, dg = a.desglose_prioridad || {}, comp = (k, w) => w ? Math.min(1, (dg[k] || 0) * tot / (100 * w)) : 0;
-  const tk = a.tickets_esperados ? (a.tickets / a.tickets_esperados - 1) * 100 : 0;
-  const tm = a.tickets && a.tickets_esperados && a.ventas_esperadas ? ((a.ventas / a.tickets) / (a.ventas_esperadas / a.tickets_esperados) - 1) * 100 : 0;
-  const lgTk = Math.abs(Math.log1p(tk / 100) || 0), lgTm = Math.abs(Math.log1p(tm / 100) || 0);
-  return { alerta_id: a.alerta_id, restaurante_id: a.restaurante_id, restaurante: r.n || a.restaurante_id, marca: 'Burger King', pais: 'ES',
-    provincia: r.prov || SIN_UBI, zona: r.com || SIN_UBI, tipologia: r.tip || '', canal, metrica: a.metrica,
-    titulo: `${canal} de ${r.n || a.restaurante_id}: ${sube ? 'sube' : 'cae'} ${pctSin(a.desviacion_pct)} el ${fecha(t1, true)}`,
-    tipo_alerta: 'puntual', direccion: sube ? 'subida' : 'caída', estado: 'abierta', dias, t0: t1 - dias + 1, t1, td: t1,
-    real_eur: a.ventas, esperado_eur: a.ventas_esperadas, desviacion_pct: a.desviacion_pct, desviacion_actual_pct: a.desviacion_pct,
-    impacto_eur: a.impacto_eur, impacto_diario_eur: a.impacto_eur, impacto_proyectado_4s_eur: null,
-    palanca: lgTk >= 2 * lgTm ? 'tickets' : lgTm >= 2 * lgTk ? 'ticket_medio' : 'ambos', tickets_pct: tk, ticket_medio_pct: tm,
-    comparables_pct: null, calendario: '', canales_afectados: (a.canales_afectados || []).map(canalTxt).join(', '),
-    confianza: cap(a.confianza), confianza_motivo: ((a.motivos || []).find(m => m.regla === 'variabilidad') || {}).texto || '',
-    motivos: a.motivos || [], explicacion: numEs(a.explicacion), explicacion_breve: numEs(a.explicacion_corta), recomendacion: a.recomendacion,
-    score: a.prioridad_puntos, prioridad: cap(a.prioridad), urgencia: cap(a.urgencia),
-    comp_impacto: comp('impacto', W.wi), comp_rareza: comp('rareza', W.ws), comp_urgencia: comp('urgencia', W.wp),
-    racha_dias: dias, canales_dia: 1 + (a.canales_afectados || []).length, repeticiones_recientes: null, severidad: 0, persistencia: dias, alertas_previas_12m: 0, n_restaurantes: 1, agrupada_en: '' };
-}
-async function prepararAPI(a) {
-  if (POR_ID.has(a.alerta_id) && D.win[a.alerta_id]) return POR_ID.get(a.alerta_id);
-  const desde = [DIA.min, D.f0, masDias(a.fecha, -56)].filter(Boolean).sort().pop();
-  const s = await leerJSON(`/api/serie?fecha=${DIA.fecha}&restaurante=${a.restaurante_id}&canal=${a.canal}&desde=${desde}`);
-  const p = s.puntos, r = p.map(x => x.ventas == null ? null : Math.round(x.ventas)), e = p.map(x => x.ventas_esperadas == null ? null : Math.round(x.ventas_esperadas));
-  const obj = episodioDeAPI(a), i0 = idxF(p[0].fecha), pre = r.map((v, i) => v != null && e[i] != null && i0 + i < obj.t0 ? v - e[i] : null).filter(v => v != null);
-  const med = pre.reduce((x, y) => x + y, 0) / Math.max(1, pre.length);
-  D.win[a.alerta_id] = { i0, r, e, sd: pre.length >= 6 ? Math.round(Math.sqrt(pre.reduce((x, y) => x + (y - med) ** 2, 0) / pre.length)) : 0 };
-  SERIES.delete(a.alerta_id); POR_ID.set(a.alerta_id, obj);
-  return obj;
-}
-async function abrirFila(f, origen) {
-  if (f.ep) return abrirAlerta(f.id, origen);
-  try { await prepararAPI(f.api); abrirAlerta(f.id, origen); } catch (e) { aviso('No se pudo abrir el detalle de esta alerta.', null, 'cerrar'); }
-}
+const abrirFila = (f, origen) => f.ep ? abrirAlerta(f.id, origen) : abrirAlertaAPI(f.api, origen);
 
 /* ---------- Hoy: cabecera del día, cifras, aviso de día compartido, lista de prioridad, la red y el briefing */
 let BARAJA = ABIERTAS, LOC = new Map();

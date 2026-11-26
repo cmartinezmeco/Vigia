@@ -169,6 +169,7 @@ function abrirHist(x, origen) {
   const canal = canalTxt(x.canal);
   const a = x.local || TOP.find(t => t.restaurante_id === x.restaurante_id && t.canal === canal && String(t.fecha_inicio).slice(0, 10) <= x.fecha && x.fecha <= String(t.fecha_fin).slice(0, 10));
   if (a) return abrirAlerta(a.alerta_id, origen);
+  if (H.origen?.api && x.alerta_id) return abrirAlertaAPI(x, origen);   /* el detalle completo, con su serie */
   const lat = $('#lateral');
   lat.innerHTML = `<div class="panel hi-ficha"><header><div><p class="sub">${esc(etiquetaR(x.restaurante_id))}</p><h2>${esc(canal)} · ${isoTxt(x.fecha)}</h2></div><button type="button" class="ib" id="hi-cerrar" aria-label="Cerrar">${ic('cerrar', 16, 2.6)}</button></header>
     <div class="hi-cifras"><div><span>Ventas</span><b class="num">${eur(x.ventas)}</b></div><div><span>Lo habitual</span><b class="num">${eur(x.ventas_esperadas)}</b></div><div><span>Desviación</span><b class="num">${pct(x.desviacion_pct)}</b></div><div><span>Impacto</span><b class="num" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</b></div></div>
