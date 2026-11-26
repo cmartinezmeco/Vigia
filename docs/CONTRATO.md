@@ -129,15 +129,15 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
 
 `/api/explicar`, que hoy usa el detalle, queda fuera: la explicación ya viene en cada alerta.
 
-`vigia servir` ofrece estos endpoints en `127.0.0.1`. Si el histórico de `vigia hoy` existe,
-la API consulta sus Parquet en `outputs/rbe/`. En un entorno sin ese histórico usa los ejemplos
+`vigia servir` ofrece estos endpoints en `127.0.0.1`. La API consulta los Parquet que `vigia detectar` genera en
+`outputs/rbe/`. `vigia hoy` mantiene por separado el backtesting en `outputs/simulacion/`. Si faltan todas las tablas
+del histórico servido, la API usa los ejemplos
 del contrato y lo indica en `/api/estado` con `sinteticos: true`. Un histórico incompleto devuelve
 503 con el comando para regenerarlo. Las series sin rango explícito devuelven los últimos 28 días
 disponibles hasta el día elegido y la ficha devuelve las 10 últimas alertas.
 
 La interfaz actual pide su JSON a `/api/interfaz` después de cargar el HTML. Las nuevas vistas
-pueden consultar directamente los endpoints de la tabla. El HTML autónomo del detector conserva
-las alertas del último día y su contexto para abrirlo sin servidor. Si faltan las salidas de
+pueden consultar directamente los endpoints de la tabla. El HTML autónomo del detector conserva una selección de alertas y su contexto para abrirlo sin servidor. Si faltan las salidas de
 `vigia detectar`, la API sigue disponible y la página indica cómo preparar la interfaz.
 
 ### Piezas
@@ -158,31 +158,19 @@ las alertas del último día y su contexto para abrirlo sin servidor. Si faltan 
 con registros. La primera ejecución precalcula el histórico y `--recalcular` lo vuelve a calcular.
 `--json` escribe la respuesta del contrato de `/api/dia`.
 
-La simulación lee los CSV locales y guarda `alertas.parquet`, `series.parquet`, `restaurantes.parquet`,
-`dias.parquet` y `avisos_red.parquet` en `outputs/rbe/`. La API debe filtrar las tablas fechadas hasta
-el día solicitado y obtener los canales disponibles a partir de `series.parquet`. Las fechas usan
-AAAA-MM-DD. Las series almacenan las filas observadas y la escala de cada patrón; la API puede
-completar los huecos con nulos al responder. Ninguno de esos ficheros se versiona.
+La detección genera `alertas.parquet`, `series.parquet`, `restaurantes.parquet`, `dias.parquet` y
+`avisos_red.parquet` en `outputs/rbe/`. También guarda `cambios.parquet` para las consultas del chat sobre
+cambios sostenidos y zonas. `vigia hoy` genera sus propias tablas de backtesting en `outputs/simulacion/`.
+La API filtra las tablas fechadas hasta el día solicitado, obtiene los canales de `series.parquet`
+y completa los huecos con nulos al responder. Las fechas usan AAAA-MM-DD. Estos ficheros se guardan en local.
 
 El patrón y su variabilidad se ajustan con los días anteriores. La comparación de la red usa la foto
 observada al cierre de ese día. La simulación aplica la exclusión por reforma a partir de la
 reapertura observada, ya que la fecha de cierre en el maestro se deduce retrospectivamente.
 
-`vigia hoy`, `vigia entrega` y `vigia banco` ya están dados de alta. Cada uno lo completa su módulo, **sin tocar `cli.py`**:
-
-| Comando | Módulo | Opciones que ya tiene | Issue |
-|---|---|---|---|
-| `vigia hoy` | `src/vigia/simulacion.py` | `--fecha` | 39 |
-| `vigia entrega` | `src/vigia/entrega.py` | `--salida` | 34 |
-| `vigia banco` | `src/vigia/banco.py` | `--semilla` | 32 |
-
-```python
-def argumentos(parser):                # opcional: opciones propias
-    parser.add_argument("--rapido", action="store_true")
-
-def comando(cfg, args) -> int:         # 0 si va bien
-    ...
-```
+Para generar y validar la entrega oficial, ejecuta `vigia detectar` y
+`python data/rbe/validar_entrega.py outputs/anomalias.csv`. El [flujo reproducible](../README.md#reproducir-desde-cero)
+comprueba los tres CSV de entrada y el validador antes de arrancar la detección.
 
 ## Herramientas del chat
 
@@ -200,6 +188,11 @@ cifras las calcula el módulo.
 | `ranking` | Dónde se concentran las alertas |
 | `estado_calendario` | Si el calendario explica un día en una provincia |
 | `definir_termino` | Vocabulario de Vigía |
+| `buscar_cambios` | Cambios de nivel, tendencia y movimientos de zona con filtros |
+| `estado_red` | Evolución semanal de la red frente a lo habitual |
+| `patrones_dia` | Patrones en varios locales para el día consultado |
+| `dias_compartidos` | Avisos de eventos generales dentro del periodo |
+| `mis_tareas` | Tareas que envía la app y su estado |
 
 ```python
 from vigia.herramientas import Fuente, Herramientas, esquemas, respaldo
@@ -207,8 +200,8 @@ h = Herramientas(Fuente.desde_ejemplos("tests/fixtures"), dia="2026-09-30")
 r = h.ejecutar("buscar_alertas", {"canal": "domicilio"})   # datos, texto, fuentes, tarjetas, grafico y aviso
 ```
 
-- `esquemas()` se pasa al modelo; `respaldo(r)`, al control de cifras (`genai.cifras_no_respaldadas`).
-- `Fuente` recibe alertas, restaurantes y series con la forma de este contrato. Con datos reales la rellena quien las
-  guarde (#39 y #40).
+- `chat.py` presenta las herramientas al modelo y comprueba las cifras y los identificadores con `respaldo(r)`.
+- Con datos reales, `api.py` construye la fuente a partir de las tablas que escribe `salida_app.py`. El navegador
+  aporta las tareas que se pueden consultar en esa petición.
 - El corte del día simulado se hace al crear `Herramientas`: lo posterior no entra.
 - Una petición imposible vuelve con `aviso`, nunca con un error. Máximo 20 filas y 180 días.

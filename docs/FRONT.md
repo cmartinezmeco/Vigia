@@ -2,19 +2,15 @@
 
 ## Qué es
 
-Una aplicación web sin dependencias ni paso de compilación: HTML, CSS y JavaScript propios, con los datos y la
-tipografía dentro del mismo fichero. Se usa de dos maneras con la misma interfaz:
+La interfaz usa HTML, CSS y JavaScript propios. Puede abrirse como fichero autónomo o desde el servidor local de Vigía.
 
-| | `vigia ejecutar` | `vigia servir` |
+| | Abrir `outputs/vigia_app.html` | `vigia servir` |
 |---|---|---|
-| Qué produce | `outputs/vigia_app.html` | http://localhost:8000 |
-| Necesita | Nada. Doble clic, sin internet | Python (librería estándar) |
-| Asistente | Respuestas preparadas en el navegador con los datos de Vigía | Con IA configurada, las redacta la IA (`/api/copilot`) y el motor comprueba las cifras |
-| Explicación de cada alerta | La del motor, en lenguaje de negocio | Con IA, la redacta la IA (`/api/explicar`) con el mismo control de cifras |
-| Valoraciones | Se quedan en la sesión del navegador | Además se guardan en `outputs/feedback.csv` (`/api/feedback`) |
-
-Se eligió así por el contexto: una demo en una sala donde la red puede fallar, y alguien a quien se le puede
-enviar un solo fichero. Si el servidor o la IA fallan, la app sigue funcionando con las respuestas del navegador.
+| Qué necesita | Un navegador | Python con las dependencias de Vigía y las salidas de `vigia detectar` |
+| Datos | Los que incluye el fichero generado | `/api/interfaz` para cargar la app y la API para consultar las salidas locales |
+| Asistente | Respuestas preparadas en el navegador | Herramientas del servidor. El modelo configurado redacta y el chat comprueba las cifras. También puede responder con plantillas |
+| Explicación de cada alerta | La que genera el detector | Las alertas del contrato traen su explicación. El detalle de una alerta de la interfaz puede pedir una reformulación con `/api/explicar` |
+| Valoraciones | Se quedan en el navegador | Se guardan también en CSV locales mediante `/api/feedback` o `/api/interfaz/feedback` |
 
 ## El estilo: Retrofuturo
 
@@ -132,10 +128,11 @@ src/vigia/geo.py                 coordenadas aproximadas de provincias; si el ma
 - El orden del CSS decide qué regla manda. `retro.css` y `chat.css` van después de las vistas y pueden ganarles.
 - Cada vista toca solo sus ficheros. Lo de `movil.css`, `extras.css` y `retro.css` es común: se avisa antes de cambiarlo.
 
-API del servidor: `GET /api/estado`, `POST /api/copilot`, `POST /api/explicar`, `POST /api/feedback`. Al abrirse
-por http, la app consulta `/api/estado`; si hay IA, el asistente, las preguntas del detalle y la explicación pasan
-por el servidor. Las valoraciones de la app («Sí, era real», «Tenía explicación», «Falsa alarma») se guardan como
-`util`, `conocida` y `ruido`.
+La app servida se carga desde `GET /api/interfaz` y lee su estado en `GET /api/interfaz/estado`. El contrato de datos
+expone `GET /api/estado`, las consultas del histórico y `POST /api/copilot` y `POST /api/feedback`.
+Con el histórico disponible, el chat usa `/api/copilot`. La interfaz también tiene `/api/interfaz/copilot` y
+`/api/explicar` para redactar a partir de las alertas que lleva la app.
+Las valoraciones se guardan como `util`, `conocida` y `ruido`. [Contrato y rutas de la API](CONTRATO.md#api)
 
 Los códigos de los datos se traducen en `js/datos.js` (lugares, canales, tipo de local, tamaño y ubicación); sin dato,
 «Sin ubicación». La interfaz está solo en español: el selector de idioma aparece si `IDIOMAS` (`i18n.js`) tiene más de uno.
@@ -158,9 +155,10 @@ servidor y la valoración acaba en `feedback.csv`.
 
 `scripts/capturas.py` genera capturas fijas y `scripts/gifs_readme.py` los GIF del README, en `docs/media/`.
 
+El [informe de evaluación](USO_RESPONSABLE_IA.md) recoge el banco de 25 preguntas ejecutado con ambos proveedores reales.
+
 ## Sin probar
 
-- El asistente con una API real de IA. La ruta está probada con un modelo simulado.
 - Navegadores distintos de Chrome. Usa `color-mix()` y `:has()`, disponibles en las versiones actuales de Chrome,
   Edge, Firefox y Safari.
 - Volúmenes mucho mayores que el de prueba.

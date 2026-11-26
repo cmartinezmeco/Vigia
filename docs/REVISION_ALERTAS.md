@@ -57,7 +57,7 @@ Ninguna propuesta se ha aplicado. Si alguna entra en el detector o en el orden d
 
 Antes del contraste anterior hicimos una revisión a mano de una muestra de 20 alertas, una cada cinco puestos, sobre la ejecución de `f764214`. Cada persona revisaba 12, con 4 en común. Se completaron 12: 8 claras y 4 dudosas. Tres de las dudosas se repetían en fechas comparables de años anteriores (el patrón 4). En la cuarta, varios locales de la misma comunidad se desviaban a la vez, con pocos comparables para confirmar un día compartido.
 
-Queda pendiente la segunda revisión a mano de esa muestra y contar acuerdos y desacuerdos en las 4 alertas en común.
+El [PR #86](https://github.com/cmartinezmeco/Restaurant-Brands-Europe/pull/86) cerró la #35 tras incorporar la clasificación por script de las 100 primeras. El PR dejó pendiente la segunda revisión manual de la muestra de 20 y el recuento de acuerdos en las cuatro alertas compartidas.
 
 ## Límites
 
