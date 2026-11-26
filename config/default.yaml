@@ -89,6 +89,7 @@ tipos:
     cusum_h_lento: 15.0
     cusum_k: 0.6
     forma_tendencia: 0.25         # >25 % de la desviación ganada tras el inicio = tendencia; si no, nivel
+    dias_sin_datos: 7             # sin datos en la última semana, un cambio deja de estar abierto
     dias_vuelta: 42               # un cambio del signo contrario que empieza hasta 6 semanas después es la vuelta
   zona:                           # movimiento de zona: una comunidad entera desviada varias semanas
     min_pct: 0.05                 # desviación semanal mínima de la comunidad

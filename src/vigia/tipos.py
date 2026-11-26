@@ -86,6 +86,11 @@ def episodios_cambio(aj: baseline.Ajuste, d: Cfg, series: list[int] | None = Non
         if np.all(np.isnan(aj.z_rapido[:, j])):
             continue
         eps = detect._fusionar_continuaciones(detect._cambios_serie(aj, j, d), int(d.dias_continuacion))
+        # El acumulador se salta los días sin datos: si la serie deja de tener datos (cierre, baja del canal), el
+        # cambio se cerraría nunca. Se cierra en el último día con datos y solo sigue abierto si hay datos recientes
+        con_datos = np.where(np.isfinite(aj.z_lento[:, j]))[0]
+        ultimo = int(con_datos[-1]) if len(con_datos) else -1
+        T = aj.y.shape[0]
         previos: list[dict] = []
         for ep in eps:
             # Tras un cambio temporal, lo esperado queda contaminado: la vuelta a lo normal parece un cambio del
@@ -96,9 +101,10 @@ def episodios_cambio(aj: baseline.Ajuste, d: Cfg, series: list[int] | None = Non
             if vuelta:
                 continue
             tipo = detect._clasificar_cambio(ep, aj.e_lento[:, j], float(d.forma_tendencia))
+            t_fin = min(int(ep["t_fin"]), ultimo)
+            abierta = ep["motivo_cierre"] == "abierta" and ultimo >= T - 1 - int(d.dias_sin_datos)
             filas.append({"j": j, "tipo": tipo, "signo": int(ep["signo"]), "t_ini": int(ep["t_ini"]),
-                          "t_det": int(ep["t_det"]), "t_fin": int(ep["t_fin"]),
-                          "abierta": ep["motivo_cierre"] == "abierta"})
+                          "t_det": int(ep["t_det"]), "t_fin": max(t_fin, int(ep["t_det"])), "abierta": abierta})
     return pd.DataFrame(filas, columns=["j", "tipo", "signo", "t_ini", "t_det", "t_fin", "abierta"])
 
 
@@ -235,6 +241,7 @@ def calcular(cfg: Cfg, panel: Panel | None = None, episodios_dia: pd.DataFrame |
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
          "noviembre", "diciembre")
 CANAL_TXT = {"sala": "Sala", "domicilio": "Domicilio", "autoking": "Autoking"}
+CANAL_ART = {"sala": "la sala", "domicilio": "el domicilio", "autoking": "el autoking"}
 REVISAR = {
     ("cambio_nivel", "caida"): "Qué cambió ese día y sigue así: obras o cierres cerca, horario, plantilla, carta o "
                                "precios, o un competidor nuevo en la zona.",
@@ -276,15 +283,15 @@ def _textos(a, nombre: str, semanas: int | None = None) -> tuple[str, str]:
                  "No es de un local concreto: es de toda la zona. Los cambios de sus locales en el mismo sentido "
                  "forman parte de este movimiento.")
         return titulo, texto
-    canal = CANAL_TXT.get(a.canal, a.canal)
+    canal, el_canal = CANAL_TXT.get(a.canal, a.canal), CANAL_ART.get(a.canal, a.canal)
     if a.tipo_alerta == "cambio_nivel":
         titulo = f"{canal} de {nombre}: vende un {pct} {'menos' if cae else 'más'} desde el {desde}"
-        texto = (f"Desde el {desde} el {canal.lower()} vende a otro nivel, un {pct} por "
+        texto = (f"Desde el {desde} {el_canal} vende a otro nivel, un {pct} por "
                  f"{'debajo' if cae else 'encima'} de lo habitual, {sigue}. Lleva {a.dias} días y suma "
                  f"{'−' if cae else '+'}{eur} frente a lo habitual.")
     else:
         titulo = f"{canal} de {nombre}: {'cae' if cae else 'sube'} poco a poco desde el {desde}"
-        texto = (f"Desde el {desde} el {canal.lower()} se va {'alejando por debajo' if cae else 'alejando por encima'} "
+        texto = (f"Desde el {desde} {el_canal} se va {'alejando por debajo' if cae else 'alejando por encima'} "
                  f"de lo habitual semana a semana, {sigue}: ya está un {pct} {'por debajo' if cae else 'por encima'}. "
                  f"Lleva {a.dias} días y suma {'−' if cae else '+'}{eur}.")
     texto += " Lo habitual ya descuenta cómo se movía este local estas mismas semanas del año pasado."
@@ -323,7 +330,8 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
             it["i0"] = int(i0)
             it["r"] = [None if not np.isfinite(v) else round(float(v)) for v in panel.V[i0:, j]]
             it["e"] = [None if not np.isfinite(v) else round(float(v)) for v in esp[i0:, j]]
-            it["titulo"], it["texto"] = _textos(a, f"{a.restaurante_id} · {_nombre_prov(a.provincia)}")
+            prov = a.provincia if isinstance(a.provincia, str) and a.provincia not in ("N/D", "-") else None
+            it["titulo"], it["texto"] = _textos(a, f"{a.restaurante_id} · {_nombre_prov(prov)}" if prov else a.restaurante_id)
         else:
             idx = np.where(panel.series.zona.to_numpy() == a.comunidad)[0]
             n_sem = T // 7
