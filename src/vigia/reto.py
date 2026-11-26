@@ -191,6 +191,7 @@ class Resultado:
     mercado_v: np.ndarray         # desviación común del día (mismo canal) ya descontada
     mercado_k: np.ndarray
     avisos_red: pd.DataFrame = field(default_factory=pd.DataFrame)   # días compartidos: aviso de red
+    compartido: np.ndarray | None = None   # (T, S) bool: el local está en una zona con evento general ese día
 
 
 def referencia(D: Datos, semanas: int = 6, escala_min: float = 0.06, esperado_log: dict | None = None,
@@ -381,9 +382,12 @@ def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,
     for (t, c) in pc.index[pc.values >= lim]:
         neutro_com.setdefault(c, []).append(t)
     res.avisos_red = _avisos_red(res, cand, neutro, neutro_com, rest, com, cv, ck)
-    cand[neutro] = False
+    compartido = np.zeros((D.T, D.S), bool)
+    compartido[neutro] = True
     for c, ts in neutro_com.items():
-        cand[np.ix_(np.array(ts), com == c)] = False
+        compartido[np.ix_(np.array(ts), com == c)] = True
+    res.compartido = compartido
+    cand &= ~compartido
     usa_k = ck & (~cv | (np.abs(np.nan_to_num(res.zk)) > np.abs(np.nan_to_num(res.zv))))
     z = np.where(usa_k, res.zk, res.zv)
     t, j = np.nonzero(cand)
@@ -665,9 +669,19 @@ def ejecutar(directorio: str | Path, salida: str | Path = "outputs", usar_modelo
         k = ["restaurante_id", "canal", "fecha"]
         regla = set(map(tuple, a[k].values))
         a = clasificador.alertas(D, det, umbral_prob)
+        # Paso 4: un evento general (se mueve a la vez buena parte de la comunidad o de España) no es una alerta
+        # de cada local, sino un aviso de red (avisos_red.csv). El modelo no extrapola a eventos mayores que los
+        # que vio al entrenar (p. ej. el apagón del 28/04/2025), así que el filtro se aplica también a su salida.
+        sid = {s_: i for i, s_ in enumerate(D.series.serie_id)}
+        fid = {f_.strftime("%Y-%m-%d"): i for i, f_ in enumerate(D.fechas)}
+        tt = np.array([fid[f_] for f_ in a.fecha], dtype=int)
+        jj = np.array([sid[f"{r_}|{c_}"] for r_, c_ in zip(a.restaurante_id, a.canal)], dtype=int)
+        en_red = res.compartido[tt, jj] if len(a) else np.zeros(0, bool)
+        a = a[~en_red].reset_index(drop=True)
         a["cumple_definicion"] = [tuple(x) in regla for x in a[k].values]
         importancia = clasificador.importancia(det)
-        log(f"XGBoost: {len(a):,} alertas ({int(a.cumple_definicion.sum()):,} coinciden con la definición)")
+        log(f"XGBoost: {len(a):,} alertas ({int(a.cumple_definicion.sum()):,} coinciden con la definición); "
+            f"{int(en_red.sum()):,} pasan a avisos de red por ser días de evento general")
     # Solo el periodo evaluado según el enunciado (julio de 2023 sirve de histórico) y el contexto de cada alerta
     p_exp = dict(D.cfg.get("explicados") or {}) if D.cfg is not None else {}
     if len(a):
