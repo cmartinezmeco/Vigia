@@ -94,3 +94,22 @@ def test_azure_modelo_de_razonamiento_reintenta_sin_max_tokens(resultado, monkey
     llm = genai.crear_llm(resultado.cfg)
     assert llm("sistema", "usuario") == "respuesta de prueba"
     assert "max_completion_tokens" in llamadas["chat"][-1] and "temperature" not in llamadas["chat"][-1]
+
+
+def test_azure_responses_desde_env_local(resultado, monkeypatch, tmp_path):
+    monkeypatch.setattr(genai.os, "environ", genai.os.environ.copy())
+    _sin_variables_ia(monkeypatch)
+    ruta = tmp_path / ".env.local"
+    ruta.write_text("VIGIA_LLM_PROVIDER=azure\nAZURE_OPENAI_DEPLOYMENT=demo\nAZURE_OPENAI_API_KEY=ejemplo\n"
+                    "AZURE_OPENAI_ENDPOINT=https://demo.openai.azure.com/openai/responses?api-version=prueba\n")
+    genai.cargar_entorno_local(ruta)
+
+    def post(url, ruta, cuerpo, cabeceras):
+        assert ruta == "/openai/responses?api-version=prueba"
+        assert cuerpo == {"model": "demo", "instructions": "sistema", "input": "pregunta", "store": False}
+        assert cabeceras == {"api-key": "ejemplo"}
+        return {"status": "completed", "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": "respuesta"}]}]}
+
+    monkeypatch.setattr(genai, "_post_azure", post)
+    assert genai.crear_llm(resultado.cfg)("sistema", "pregunta") == "respuesta"

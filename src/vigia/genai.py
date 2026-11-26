@@ -7,7 +7,8 @@ Diseño (lo que el reto llama "explicación generada con controles"):
      la respuesta y se devuelve la versión determinista (plantillas de explain.py).
   4. Sin clave o sin red, todo funciona igual en modo plantilla: la IA es una mejora, no una dependencia.
 
-Proveedor configurable (genai.proveedor o VIGIA_LLM_PROVIDER): none | anthropic | openai | azure.
+Proveedor configurable (genai.proveedor o VIGIA_LLM_PROVIDER): none | claude-indesia | anthropic | openai | azure.
+  - claude-indesia: ANTHROPIC_ENDPOINT, AZURE_OPENAI_API_KEY y VIGIA_LLM_MODEL.
   - anthropic: ANTHROPIC_API_KEY y VIGIA_LLM_MODEL.
   - openai:    OPENAI_API_KEY, VIGIA_LLM_MODEL y, opcionalmente, OPENAI_BASE_URL (servidores compatibles).
   - azure:     Azure OpenAI de la plataforma de IndesIA. AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY y
@@ -22,6 +23,9 @@ import os
 import re
 import sys
 import unicodedata
+from http.client import HTTPSConnection
+from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Callable
 
 import pandas as pd
@@ -37,7 +41,8 @@ Reglas que no puedes romper:
 3. Lenguaje de negocio, en español, frases cortas. Prohibido: z-score, CUSUM, outlier, baseline, residuo, desviación típica, modelo. Di "lo habitual", "nivel anterior", "restaurantes comparables".
 4. Si la pregunta no se puede responder con las fichas, dilo y sugiere qué filtro usar.
 5. Copia las cifras tal cual aparecen (mismo redondeo). No hagas cálculos nuevos.
-6. Sé breve: máximo 120 palabras salvo que te pidan detalle."""
+6. Sé breve: máximo 120 palabras salvo que te pidan detalle. Escribe en texto plano, con párrafos cortos.
+Si enumeras puntos, escribe cada uno en su propia línea. Termina siempre la última frase."""
 
 IDIOMA_NOMBRE = {"es": "español", "pt": "portugués de Portugal", "it": "italiano", "en": "inglés"}
 REVISAR = {"es": "Qué revisar", "pt": "O que rever", "it": "Cosa controllare", "en": "What to check"}
@@ -57,6 +62,47 @@ def _campo(r: dict, campo: str, idioma: str) -> str:
 
 
 LLM = Callable[[str, str], str]   # (sistema, usuario) -> texto
+
+
+def cargar_entorno_local(ruta: Path) -> None:
+    """Configuración opcional del copiloto. El entorno del proceso tiene prioridad."""
+    if ruta.is_file():
+        campos = {"VIGIA_LLM_PROVIDER", "VIGIA_LLM_MODEL", "ANTHROPIC_ENDPOINT", "AZURE_OPENAI_API_KEY",
+                  "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT", "AZURE_OPENAI_API_VERSION"}
+        for linea in ruta.read_text(encoding="utf-8-sig").splitlines():
+            nombre, sep, valor = linea.partition("=")
+            if sep and nombre.strip() in campos:
+                os.environ.setdefault(nombre.strip(), valor.strip().strip("\"'"))
+
+
+def _post_azure(url, ruta: str, cuerpo: dict, cabeceras: dict) -> dict:
+    conexion = HTTPSConnection(url.hostname, timeout=30)
+    try:
+        conexion.request("POST", ruta, json.dumps(cuerpo), {"Content-Type": "application/json", **cabeceras})
+        respuesta = conexion.getresponse()
+        if respuesta.status != 200:
+            raise RuntimeError(f"Azure HTTP {respuesta.status}")
+        return json.load(respuesta)
+    finally:
+        conexion.close()
+
+
+def _claude_indesia(modelo: str) -> LLM | None:
+    url = urlsplit(os.environ.get("ANTHROPIC_ENDPOINT", "").strip())
+    clave = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
+    if (not clave or not modelo or url.scheme != "https" or not url.hostname
+            or not url.hostname.endswith((".services.ai.azure.com", ".cognitiveservices.azure.com"))
+            or url.path != "/anthropic/v1/messages"):
+        return None
+
+    def llamar(sistema: str, usuario: str) -> str:
+        cuerpo = {"model": modelo, "max_tokens": 700, "system": sistema,
+                  "messages": [{"role": "user", "content": usuario}]}
+        mensaje = _post_azure(url, url.path, cuerpo, {"anthropic-version": "2023-06-01", "x-api-key": clave})
+        if mensaje.get("stop_reason") == "max_tokens":
+            raise ValueError("Respuesta incompleta de Claude")
+        return "".join(b["text"] for b in mensaje["content"] if b["type"] == "text")
+    return llamar
 
 
 def proveedor_y_modelo(cfg: Cfg) -> tuple[str, str]:
@@ -99,6 +145,8 @@ def crear_llm(cfg: Cfg) -> LLM | None:
     temperatura = float(cfg.genai.temperatura)
     if proveedor == "none":
         return None
+    if proveedor == "claude-indesia":
+        return _claude_indesia(modelo)
     if proveedor == "azure":
         endpoint = os.environ.get("AZURE_OPENAI_ENDPOINT", "").strip()
         clave = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
@@ -110,6 +158,21 @@ def crear_llm(cfg: Cfg) -> LLM | None:
             print(f"[vigia] Azure OpenAI sin configurar (faltan {', '.join(faltan)}): se usan las plantillas.",
                   file=sys.stderr)
             return None
+        url = urlsplit(endpoint)
+        if url.path.rstrip("/") == "/openai/responses":
+            if url.scheme != "https" or not (url.hostname or "").endswith(
+                    (".cognitiveservices.azure.com", ".openai.azure.com", ".services.ai.azure.com")):
+                return None
+            ruta = url.path + "?" + (url.query or f"api-version={version}")
+
+            def responder_azure(sistema: str, usuario: str) -> str:
+                mensaje = _post_azure(url, ruta, {"model": modelo, "instructions": sistema, "input": usuario,
+                                                  "store": False}, {"api-key": clave})
+                if mensaje.get("status") != "completed":
+                    raise ValueError("Respuesta incompleta de Azure OpenAI")
+                return "".join(b["text"] for item in mensaje["output"] if item["type"] == "message"
+                               for b in item["content"] if b["type"] == "output_text")
+            return responder_azure
         from openai import AzureOpenAI
         cliente = AzureOpenAI(azure_endpoint=endpoint, api_key=clave, api_version=version)
         return _chat_openai(cliente, modelo, temperatura)
@@ -178,6 +241,11 @@ def _fuentes(regs: list[dict]) -> list[str]:
 
 
 # ---------------------------------------------------------------- redacción de una alerta
+def _texto_para_interfaz(texto: str) -> str:
+    texto = re.sub(r"\*\*(.+?)\*\*", r"\1", texto.strip())
+    return re.sub(r"(?m)^[ \t]*[-*] +", "• ", texto)
+
+
 def redactar_alerta(alerta: dict, llm: LLM | None, idioma: str = "es") -> dict:
     """Explicación de una alerta. Con IA si está disponible y pasa el control; si no, plantilla."""
     idioma = idioma if idioma in IDIOMA_NOMBRE else "es"
@@ -189,7 +257,7 @@ def redactar_alerta(alerta: dict, llm: LLM | None, idioma: str = "es") -> dict:
                f"'{REVISAR[idioma]}:' y una o dos acciones.\n\nFICHA:\n" + json.dumps(explain.ficha(alerta), ensure_ascii=False, indent=1)
                + "\n\nTEXTO BASE (puedes reformularlo, no ampliarlo):\n" + base["texto"])
     try:
-        texto = llm(sistema(idioma), usuario).strip()
+        texto = _texto_para_interfaz(llm(sistema(idioma), usuario))
     except Exception as e:  # red, cuota, clave...
         return {**base, "aviso": f"IA no disponible ({type(e).__name__}); se muestra la explicación estándar."}
     malas = cifras_no_respaldadas(texto, _fuentes([alerta]))
@@ -282,7 +350,7 @@ def responder(pregunta: str, alertas: pd.DataFrame, llm: LLM | None, n: int = 12
                + json.dumps(fichas, ensure_ascii=False, indent=1)
                + "\n\nResponde a la pregunta citando el identificador de cada alerta que menciones.")
     try:
-        texto = llm(sistema(idioma), usuario).strip()
+        texto = _texto_para_interfaz(llm(sistema(idioma), usuario))
     except Exception as e:
         return {**base, "aviso": f"IA no disponible ({type(e).__name__}); respuesta estándar."}
     malas = cifras_no_respaldadas(texto, _fuentes(regs) + [pregunta, base["texto"]])

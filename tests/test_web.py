@@ -1,4 +1,5 @@
 import json
+import os
 import gzip
 import threading
 import urllib.error
@@ -20,6 +21,28 @@ def _post(base, ruta, datos):
 def _get(base, ruta):
     with urllib.request.urlopen(base + ruta, timeout=20) as r:
         return json.loads(r.read())
+
+
+@pytest.mark.skipif(os.environ.get("VIGIA_PROBAR_CLAUDE") != "1", reason="Prueba opcional con Claude de IndesIA")
+def test_chat_con_claude_real(resultado, tmp_path, monkeypatch):
+    from vigia import genai
+    from vigia.config import RAIZ
+
+    monkeypatch.setattr(os, "environ", os.environ.copy())
+    genai.cargar_entorno_local(RAIZ / ".env.local")
+    srv = web.crear_servidor(resultado, puerto=0, directorio_api=tmp_path)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_port}"
+    try:
+        assert _get(base, "/api/interfaz/estado")["proveedor"] == "claude-indesia"
+        aid = resultado.alertas.alerta_id.iloc[0]
+        r = _post(base, "/api/interfaz/copilot", {"alerta_id": aid, "pregunta":
+            "¿Qué conviene revisar? Resume la recomendación en una frase sin importes ni porcentajes."})
+        assert r["origen"] == "ia", r.get("aviso")
+        assert r["texto"] and aid in r["alertas"]
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_servidor_responde(resultado, tmp_path):
