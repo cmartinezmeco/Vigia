@@ -99,6 +99,7 @@ opcional. Las fechas van en AAAA-MM-DD y los números, sin redondear para pantal
 | `GET /api/dia` | `fecha`? | `dia_simulado`, `resumen`, `alertas`, `avisos_red` |
 | `GET /api/historico` | `fecha`?, `desde`?, `hasta`?, `comunidad`?, `provincia`?, `canal`?, `tipo`?, `prioridad`?, `buscar`?, `orden`?, `pagina`?, `por_pagina`? | `dia_simulado`, `total`, `pagina`, `por_pagina`, `alertas` |
 | `GET /api/serie` | `fecha`?, `restaurante`, `canal`, `desde`?, `hasta`? | `dia_simulado`, `restaurante_id`, `canal`, `puntos` |
+| `GET /api/red` | `fecha`?, `desde`?, `hasta`? | `dia_simulado`, `puntos`, `locales` |
 | `GET /api/restaurante` | `fecha`?, `id` | `dia_simulado`, `restaurante`, `ultimas_alertas` |
 | `POST /api/copilot` | `fecha`?, `pregunta`, `alerta_id`?, `idioma`?, `historial`? | `dia_simulado`, `texto`, `origen`, `aviso`, `herramientas`, `tarjetas`, `grafico` |
 | `POST /api/feedback` | `fecha`?, `alerta_id`, `valor` | `guardado` |
@@ -110,6 +111,10 @@ Si algo falla, código 400 (petición), 404 (no existe) o 503 (faltan datos) y `
 - **historico**: por páginas. `orden`: `prioridad`, `impacto`, `score`, `fecha`; siempre de mayor a menor.
 - **serie**: un punto por día, sin saltos. Sin ventas ese día, `ventas` y `tickets` son null. Las bandas son
   `[inferior, superior]`. Si un día no se evalúa, `motivo_exclusion` lo dice en lenguaje de negocio.
+- **red**: toda la red día a día, sin saltos; sin rango, los últimos 90 días hasta el día simulado. Las ventas y lo
+  habitual se suman solo en los días que se pueden comparar (evaluables, con ventas y con referencia). `locales` dice
+  cómo va cada restaurante en los 7 días hasta el día simulado y cuántas alertas tiene ese día: es lo que pinta el
+  mapa de la vista Hoy.
 - **restaurante**: `provincia` y `comunidad` son null en los locales sin datos de maestro. Los códigos (`fs`, `il`…)
   viajan tal cual; la web los traduce.
 - **copilot**: `historial` lleva los turnos anteriores (`rol`: `persona` o `vigia`). La respuesta dice qué consultó
@@ -135,6 +140,8 @@ las alertas del último día y su contexto para abrirlo sin servidor. Si faltan 
 - **avisos_red**: `ambito`, `canal`, `tipo`, `restaurantes`, `texto`
 - **restaurante**: `restaurante_id`, `marca`, `comunidad`, `provincia`, `tipologia`, `tamano`, `ubicacion`, `canales`
 - **puntos**: `fecha`, `ventas`, `ventas_esperadas`, `ventas_banda`, `tickets`, `tickets_esperados`, `tickets_banda`, `evaluable`, `motivo_exclusion`, `alerta_id`
+- **puntos de red**: `fecha`, `ventas`, `ventas_esperadas`, `desviacion_pct`, `restaurantes`, `alertas`, `caidas`, `subidas`
+- **locales**: `restaurante_id`, `desviacion_pct`, `alertas`
 - **herramientas**: `nombre`, `argumentos`
 - **grafico**: `tipo`, `titulo`, `unidad`, `etiquetas`, `series`
 

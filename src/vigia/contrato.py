@@ -160,6 +160,23 @@ PUNTO = {
     "alerta_id": T(nulo=True, patron=PATRON_ALERTA),
 }
 
+PUNTO_RED = {
+    "fecha": F(),
+    "ventas": N("Suma de la red en los días que se pueden comparar", minimo=0),
+    "ventas_esperadas": N("Lo habitual de esos mismos restaurantes y canales", minimo=0),
+    "desviacion_pct": N("ventas frente a lo habitual, en %; null si no hay nada que comparar", nulo=True),
+    "restaurantes": Z("Restaurantes con ventas ese día", minimo=0),
+    "alertas": Z(minimo=0),
+    "caidas": Z(minimo=0),
+    "subidas": Z(minimo=0),
+}
+
+LOCAL_RED = {
+    "restaurante_id": T(patron=PATRON_RESTAURANTE),
+    "desviacion_pct": N("Últimos 7 días hasta el día simulado, frente a lo habitual", nulo=True),
+    "alertas": Z("Alertas del día simulado", minimo=0),
+}
+
 HERRAMIENTA = {"nombre": T(), "argumentos": O(None)}
 
 GRAFICO = {
@@ -202,6 +219,11 @@ RESPUESTAS: dict[str, dict[str, Campo]] = {
         "canal": T(valores=CANALES),
         "puntos": L("Un elemento por día del rango, sin saltos", forma=PUNTO),
     },
+    "red": {
+        "dia_simulado": F(),
+        "puntos": L("Un elemento por día del rango, sin saltos", forma=PUNTO_RED),
+        "locales": L("Cada restaurante con datos en los 7 días hasta el día simulado", forma=LOCAL_RED),
+    },
     "restaurante": {
         "dia_simulado": F(),
         "restaurante": O(RESTAURANTE),
@@ -236,6 +258,7 @@ PETICIONES: dict[str, dict[str, Campo]] = {
     },
     "serie": {"fecha": _FECHA, "restaurante": T(patron=PATRON_RESTAURANTE), "canal": T(valores=CANALES),
               "desde": F(opcional=True), "hasta": F(opcional=True)},
+    "red": {"fecha": _FECHA, "desde": F(opcional=True), "hasta": F(opcional=True)},
     "restaurante": {"fecha": _FECHA, "id": T(patron=PATRON_RESTAURANTE)},
     "copilot": {
         "fecha": _FECHA, "pregunta": T(),
@@ -248,7 +271,7 @@ PETICIONES: dict[str, dict[str, Campo]] = {
                  "valor": T("Vacío: se retira la valoración", valores=VALORACIONES)},
 }
 
-METODOS = {"estado": "GET", "dia": "GET", "historico": "GET", "serie": "GET", "restaurante": "GET",
+METODOS = {"estado": "GET", "dia": "GET", "historico": "GET", "serie": "GET", "red": "GET", "restaurante": "GET",
            "copilot": "POST", "feedback": "POST"}
 
 
@@ -391,7 +414,7 @@ def validar_respuesta(nombre: str, obj: Any, dia_simulado: str | None = None) ->
             out.append("alertas: no van de más a menos prioridad")
     if nombre == "historico" and len(obj["alertas"]) > obj["por_pagina"]:
         out.append("alertas: hay más que por_pagina")
-    if nombre == "serie":
+    if nombre in ("serie", "red"):
         dias = [datetime.fromisoformat(p["fecha"]).toordinal() for p in obj["puntos"]]
         if dias != list(range(dias[0], dias[0] + len(dias))) if dias else False:
             out.append("puntos: faltan días o están desordenados")
