@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: el asistente responde sobre todo lo que enseña la app, con y sin IA: cambios de nivel, de tendencia y zonas, la red semana a semana (por comunidad, provincia, tipo de local o local), patrones y lo que más dinero mueve, días compartidos y tareas (el navegador las manda con la pregunta). Falta «cuánto antes avisa», cuando esté la #114 (#115, #116).
 - 2026-11-26: Hoy deja de navegar por días: enseña el estado en el último día con datos y «Lo que se está moviendo ahora» (cambios de nivel, de tendencia y zonas abiertos, con su gráfico y su ficha); Alertas los lista igual. Los cambios de series sin datos recientes se cierran (#105).
 - 2026-11-26: cuatro tipos de alerta para negocio en `tipos.py`: día atípico, cambio de nivel, cambio de tendencia y movimiento de zona, descontando la estacionalidad propia de cada local. Salen en `outputs/tipos_alerta.csv` con `vigia detectar`; `anomalias.csv` no cambia. Banco: 59 % de escalones y 37,5 % de rampas detectados; las rampas pequeñas se escapan (`docs/TIPOS_ALERTA.md`). Falta llevarlos a la app (#105) (#103).
 - 2026-11-26: la app usa un solo motor (#104): `vigia detectar` deja en `outputs/rbe/` las mismas alertas de `anomalias.csv` y la API las lee; Hoy, Alertas y La red cuentan lo mismo y con el mismo porcentaje. Es análisis retrospectivo. «Abierta» es la que sigue el último día. `vigia hoy` queda para backtesting en `outputs/simulacion/`.
@@ -34,7 +35,7 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 | Qué | Quién | Issue / rama |
 |---|---|---|
 | Presentación de 4–5 minutos | djfuga | #56 · `docs/presentacion` |
-| La app usa un solo motor: `vigia detectar` | djfuga | #104 · `fix/un-solo-motor` |
+| El asistente responde sobre todo lo que enseña la app | djfuga | #115 y #116 · `feat/asistente-tipos` |
 
 ## Decisiones
 - 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
