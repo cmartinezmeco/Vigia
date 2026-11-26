@@ -237,7 +237,8 @@ def test_logo_y_arranque(navegador, url):
 def test_servidor_con_ia(navegador, resultado, tmp_path, monkeypatch):
     """Con `vigia servir` y la IA configurada, el asistente y la explicación los da el servidor y la valoración se guarda."""
     aid = resultado.alertas.sort_values("score", ascending=False).alerta_id.iloc[0]
-    monkeypatch.setattr(web.genai, "crear_llm", lambda cfg: object())
+    # el chat (/api/copilot) llama al modelo: este contesta siempre lo mismo, en su formato JSON
+    monkeypatch.setattr(web.genai, "crear_llm", lambda cfg: lambda sistema, usuario: '{"respuesta": "Respuesta del servidor con IA."}')
     monkeypatch.setattr(web.genai, "responder", lambda pregunta, alertas, llm, n=12, idioma="es": {
         "texto": "Respuesta del servidor con IA.", "origen": "ia", "alertas": [aid]})
     monkeypatch.setattr(web.genai, "redactar_alerta", lambda alerta, llm, idioma="es": {"texto": "Explicación redactada en el servidor.", "origen": "ia"})
