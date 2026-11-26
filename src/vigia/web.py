@@ -391,6 +391,11 @@ def crear_servidor(res: Resultado | None, puerto: int = 8000, host: str = "127.0
                 tipo, cuerpo = recursos[ruta]
                 self._enviar(cuerpo, tipo, gzip_bytes=comprimidos[ruta],
                              cache="no-cache" if ruta.startswith("/assets/") else "no-store")
+            elif ruta == "/favicon.ico":
+                # El icono lo pone logo.js al arrancar; el navegador lo pide antes: sin contenido, sin error en consola
+                self.send_response(204)
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
             elif ruta == "/api/interfaz":
                 self._error(api.ErrorAPI("Todavía no hay datos para la interfaz.", 503,
                                          "Ejecuta vigia detectar y reinicia vigia servir."))

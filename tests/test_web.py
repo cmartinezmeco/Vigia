@@ -61,6 +61,8 @@ def test_servidor_responde(resultado, tmp_path):
             assert json.loads(gzip.decompress(r.read()))["hoy"] >= 0
         with urllib.request.urlopen(base + "/assets/app.css", timeout=20) as r:
             assert b"/assets/robot-batido.webp" in r.read()
+        with urllib.request.urlopen(base + "/favicon.ico", timeout=20) as r:   # el navegador lo pide solo (#109)
+            assert r.status == 204 and r.read() == b""
         with urllib.request.urlopen(base + "/api/estado", timeout=20) as r:
             estado = json.loads(r.read())
         assert estado["servidor"] is True and estado["ia"] is False
