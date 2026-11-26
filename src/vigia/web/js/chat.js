@@ -38,7 +38,7 @@ function responder(q, actual) {
 async function responderIA(q, actual) {
   if (!SRV.ia) return responder(q, actual);
   try {
-    const r = await api('/api/copilot', { pregunta: q, alerta_id: actual ? actual.alerta_id : '' });
+    const r = await api('/api/interfaz/copilot', { pregunta: q, alerta_id: actual ? actual.alerta_id : '' });
     return { txt: r.texto + (r.aviso ? '\n\n' + r.aviso : ''), cards: (r.alertas || []).map(id => POR_ID.get(id)).filter(Boolean).slice(0, 6), ia: r.origen === 'ia' };
   } catch (e) { return responder(q, actual); }
 }

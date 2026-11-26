@@ -11,20 +11,22 @@ Sin dependencias extra: el servidor es `http.server` de la librería estándar.
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import math
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import numpy as np
 import pandas as pd
 
-from . import explain, genai, geo
-from .config import RAIZ
+from . import api, contrato, explain, genai, geo
+from .config import RAIZ, Cfg, cargar_config
 from .io import FLAGS, TOTAL
-from .montaje import WEB, construir_html
+from .montaje import RECURSOS, WEB, construir_html, estilos, html_servidor, logica
 from .pipeline import Resultado, serie_alerta
 
 CAMBIOS = ("cambio_nivel", "cambio_tendencia", "recuperacion")
@@ -281,73 +283,163 @@ def generar_app(res: Resultado, ruta: str | Path | None = None) -> Path:
 
 
 # ------------------------------------------------------------------ servidor
-def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") -> ThreadingHTTPServer:
-    html = construir_html(res.front if hasattr(res, "front") else datos_front(res)).encode("utf-8")
-    llm = genai.crear_llm(res.cfg)
-    proveedor, modelo = genai.proveedor_y_modelo(res.cfg)
-    salida = Path(res.cfg.salida.dir)
+def _acepta_gzip(encabezado: str) -> bool:
+    for codificacion in encabezado.lower().split(","):
+        nombre, _, parametros = codificacion.strip().partition(";")
+        if nombre == "gzip":
+            calidad = next((p.strip()[2:] for p in parametros.split(";") if p.strip().startswith("q=")), "1")
+            try:
+                return float(calidad) > 0
+            except ValueError:
+                return False
+    return False
+
+
+def crear_servidor(res: Resultado | None, puerto: int = 8000, host: str = "127.0.0.1", *,
+                   directorio_api: Path = RAIZ / "outputs" / "rbe", cfg: Cfg | None = None) -> ThreadingHTTPServer:
+    if host != "127.0.0.1":
+        raise ValueError("Vigía solo escucha en 127.0.0.1.")
+    cfg = res.cfg if res is not None else cfg or cargar_config()
+    alertas_interfaz = res.alertas if res is not None else pd.DataFrame(columns=["alerta_id"])
+    html = html_servidor().encode("utf-8")
+    texto_json = "application/json; charset=utf-8"
+    recursos = {"/assets/app.css": ("text/css; charset=utf-8", estilos(incrustar=False).encode("utf-8")),
+                "/assets/app.js": ("text/javascript; charset=utf-8", logica().encode("utf-8"))}
+    if res is not None:
+        front = res.front if hasattr(res, "front") else datos_front(res)
+        recursos["/api/interfaz"] = (texto_json, json.dumps(front, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    comprimidos = {ruta: gzip.compress(cuerpo, compresslevel=5) for ruta, (_, cuerpo) in recursos.items()}
+    datos_api, fallo_api = None, None
+    try:
+        datos_api = api.DatosAPI(directorio_api)
+    except api.ErrorAPI as exc:
+        fallo_api = exc
+    except (OSError, ImportError, ValueError):
+        fallo_api = api.ErrorAPI("No se pudo leer el histórico precalculado.", 503,
+                                "Instala las dependencias y ejecuta vigia hoy --recalcular.")
+    llm = genai.crear_llm(cfg)
+    proveedor, modelo = genai.proveedor_y_modelo(cfg)
+    salida = Path(cfg.salida.dir)
     salida = salida if salida.is_absolute() else RAIZ / salida
     cerrojo = threading.Lock()
-    indice = res.alertas.set_index("alerta_id", drop=False)
+    indice = alertas_interfaz.set_index("alerta_id", drop=False)
 
     class Manejador(BaseHTTPRequestHandler):
-        def _json(self, obj, codigo: int = 200) -> None:
-            cuerpo = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+        def _enviar(self, cuerpo: bytes, tipo: str, codigo: int = 200, *,
+                    gzip_bytes: bytes | None = None, cache: str = "no-store") -> None:
+            admite_gzip = gzip_bytes is not None and _acepta_gzip(self.headers.get("Accept-Encoding", ""))
+            if admite_gzip:
+                cuerpo = gzip_bytes
             self.send_response(codigo)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", tipo)
+            self.send_header("Cache-Control", cache)
+            if gzip_bytes is not None:
+                self.send_header("Vary", "Accept-Encoding")
+            if admite_gzip:
+                self.send_header("Content-Encoding", "gzip")
             self.send_header("Content-Length", str(len(cuerpo)))
             self.end_headers()
             self.wfile.write(cuerpo)
 
+        def _json(self, obj, codigo: int = 200) -> None:
+            cuerpo = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+            self._enviar(cuerpo, texto_json, codigo)
+
+        def _error(self, exc: api.ErrorAPI) -> None:
+            self._json({"error": str(exc), "que_hacer": exc.que_hacer}, exc.estado)
+
+        def _contrato(self, nombre: str, consulta: str | dict) -> None:
+            try:
+                if fallo_api:
+                    raise fallo_api
+                campos = api.parametros(nombre, consulta)
+                if nombre == "feedback":
+                    a = datos_api.alerta(campos["alerta_id"], campos.get("fecha"))
+                    self._guardar(campos["alerta_id"], campos["valor"], a["tipo"], a["score"], "feedback-api.csv")
+                    self._json({"guardado": True})
+                else:
+                    self._json(getattr(datos_api, nombre)(**campos))
+            except api.ErrorAPI as exc:
+                self._error(exc)
+            except ValueError:
+                self._error(api.ErrorAPI("Petición no válida."))
+            except OSError:
+                self._error(api.ErrorAPI("No se pudo acceder a las salidas locales.", 503,
+                                         "Ejecuta vigia hoy --recalcular y reinicia vigia servir."))
+
+        def _guardar(self, aid, valor, tipo, score, fichero="feedback.csv") -> None:
+            with cerrojo:
+                salida.mkdir(parents=True, exist_ok=True)
+                ruta = salida / fichero
+                nuevo = not ruta.exists()
+                with ruta.open("a", newline="", encoding="utf-8") as f:
+                    w = csv.writer(f)
+                    if nuevo:
+                        w.writerow(["momento", "alerta_id", "valoracion", "tipo_alerta", "score"])
+                    w.writerow([pd.Timestamp.now().isoformat(timespec="seconds"), aid, valor, tipo, score])
+
         def do_GET(self) -> None:  # noqa: N802
-            if self.path.split("?")[0] in ("/", "/index.html"):
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(html)))
-                self.end_headers()
-                self.wfile.write(html)
-            elif self.path == "/api/estado":
+            url = urlsplit(self.path)
+            ruta = url.path
+            nombre = ruta.removeprefix("/api/")
+            if ruta in ("/", "/index.html"):
+                self._enviar(html, "text/html; charset=utf-8")
+            elif ruta in recursos:
+                tipo, cuerpo = recursos[ruta]
+                self._enviar(cuerpo, tipo, gzip_bytes=comprimidos[ruta],
+                             cache="no-cache" if ruta.startswith("/assets/") else "no-store")
+            elif ruta == "/api/interfaz":
+                self._error(api.ErrorAPI("Todavía no hay datos para la interfaz.", 503,
+                                         "Ejecuta vigia detectar y reinicia vigia servir."))
+            elif ruta.startswith("/assets/") and ruta.removeprefix("/assets/") in RECURSOS:
+                fichero = ruta.removeprefix("/assets/")
+                self._enviar((WEB / fichero).read_bytes(), RECURSOS[fichero], cache="public, max-age=3600")
+            elif ruta == "/api/interfaz/estado":
                 self._json({"servidor": True, "ia": llm is not None, "proveedor": proveedor if llm else None,
                             "modelo": modelo if llm else None})
+            elif ruta.startswith("/api/") and contrato.METODOS.get(nombre) == "GET":
+                self._contrato(nombre, url.query)
             else:
-                self._json({"error": "no encontrado"}, 404)
+                self._error(api.ErrorAPI("Ruta no encontrada.", 404))
 
         def do_POST(self) -> None:  # noqa: N802
             try:
                 n = int(self.headers.get("Content-Length") or 0)
-                datos = json.loads(self.rfile.read(min(n, 20_000)) or b"{}")
-            except (ValueError, json.JSONDecodeError):
-                return self._json({"error": "petición no válida"}, 400)
+                if not 0 <= n <= 20_000:
+                    raise ValueError
+                datos = json.loads(self.rfile.read(n) or b"{}")
+                if not isinstance(datos, dict):
+                    raise ValueError
+            except (ValueError, UnicodeError):
+                return self._error(api.ErrorAPI("Petición no válida."))
+            nombre = self.path.removeprefix("/api/")
+            if self.path.startswith("/api/") and contrato.METODOS.get(nombre) == "POST":
+                return self._contrato(nombre, datos)
             aid = str(datos.get("alerta_id") or "")
             idioma = str(datos.get("idioma") or "es")
-            if self.path == "/api/copilot":
+            if self.path == "/api/interfaz/copilot":
+                if res is None:
+                    return self._error(api.ErrorAPI("Todavía no hay alertas para la interfaz.", 503, "Ejecuta vigia detectar."))
                 pregunta = str(datos.get("pregunta") or "")[:600].strip()
                 if not pregunta:
                     return self._json({"error": "falta la pregunta"}, 400)
-                alertas = res.alertas
+                alertas = alertas_interfaz
                 if aid in indice.index:                      # pregunta sobre una alerta concreta y sus canales
-                    alertas = res.alertas[(res.alertas.alerta_id == aid) | (res.alertas.agrupada_en == aid)]
+                    alertas = alertas_interfaz[(alertas_interfaz.alerta_id == aid) | (alertas_interfaz.agrupada_en == aid)]
                     pregunta = f"{pregunta} ({aid})" if aid.lower() not in pregunta.lower() else pregunta
-                return self._json(genai.responder(pregunta, alertas, llm, int(res.cfg.genai.max_alertas_contexto), idioma))
+                return self._json(genai.responder(pregunta, alertas, llm, int(cfg.genai.max_alertas_contexto), idioma))
             if self.path == "/api/explicar":
                 if aid not in indice.index:
                     return self._json({"error": "alerta desconocida"}, 404)
                 return self._json(genai.redactar_alerta(indice.loc[aid].to_dict(), llm, idioma))
-            if self.path == "/api/feedback":
+            if self.path == "/api/interfaz/feedback":
                 valor = str(datos.get("valor") or "")
                 if aid not in indice.index or valor not in ("util", "ruido", "conocida", ""):
                     return self._json({"error": "valoración no válida"}, 400)
-                with cerrojo:
-                    salida.mkdir(parents=True, exist_ok=True)
-                    nuevo = not (salida / "feedback.csv").exists()
-                    with open(salida / "feedback.csv", "a", newline="", encoding="utf-8") as f:
-                        w = csv.writer(f)
-                        if nuevo:
-                            w.writerow(["momento", "alerta_id", "valoracion", "tipo_alerta", "score"])
-                        a = indice.loc[aid]
-                        w.writerow([pd.Timestamp.now().isoformat(timespec="seconds"), aid, valor, a.tipo_alerta, a.score])
+                a = indice.loc[aid]
+                self._guardar(aid, valor, a.tipo_alerta, a.score)
                 return self._json({"guardado": True})
-            return self._json({"error": "no encontrado"}, 404)
+            return self._error(api.ErrorAPI("Ruta no encontrada.", 404))
 
         def log_message(self, formato, *args) -> None:        # silencio: es una demo, no un servidor de producción
             pass
@@ -355,9 +447,10 @@ def crear_servidor(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") 
     return ThreadingHTTPServer((host, puerto), Manejador)
 
 
-def servir(res: Resultado, puerto: int = 8000, host: str = "127.0.0.1") -> None:
-    srv = crear_servidor(res, puerto, host)
-    ia = genai.crear_llm(res.cfg) is not None
+def servir(res: Resultado | None, puerto: int = 8000, host: str = "127.0.0.1", *, cfg: Cfg | None = None) -> None:
+    cfg = res.cfg if res is not None else cfg or cargar_config()
+    srv = crear_servidor(res, puerto, host, cfg=cfg)
+    ia = genai.crear_llm(cfg) is not None
     print(f"Vigía en http://{host}:{puerto}  ·  copilot: {'IA generativa con control de cifras' if ia else 'respuestas estándar (IA no configurada)'}")
     print("Ctrl+C para parar.")
     try:
