@@ -89,6 +89,10 @@ datos:
 
 La guía completa, con las preguntas que hay que hacer al mentor el primer día, está en [`docs/DATOS_REALES.md`](docs/DATOS_REALES.md).
 
+### En Databricks
+
+[`notebooks/vigia_databricks.py`](notebooks/vigia_databricks.py) reproduce la entrega en la plataforma: instala el paquete desde el repositorio, lee los datos del volumen, genera `anomalias.csv` con `vigia detectar`, lo valida con el validador del reto y enseña las primeras alertas. Las rutas van en los widgets y no necesita claves. Imprime la huella sha256 del fichero para compararla con la ejecución local. La web no se monta en Databricks.
+
 ## La aplicación
 
 Pensada para la primera hora de la mañana de alguien de Operaciones o BI. Estilo «Retrofuturo»: consolas crema con
@@ -243,4 +247,5 @@ scripts/medios_readme.py   ilustraciones animadas del README (SVG)           -> 
 scripts/gifs_readme.py     GIF de la aplicación grabados con Playwright        -> docs/media/
 scripts/capturas.py        capturas fijas de la aplicación con Playwright      -> docs/media/
 scripts/revisar_alertas.py contraste de las 100 primeras alertas (solo recuentos) -> docs/REVISION_ALERTAS.md
+notebooks/vigia_databricks.py la entrega en Databricks: instala, detecta, valida y enseña las primeras alertas
 ```
