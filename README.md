@@ -248,8 +248,8 @@ preguntas sobre una alerta, y rehace el plan con la indicación que se le escrib
 
 ## Resultados verificados
 
-Todo sobre los datos del reto, en local, sin las anomalías de referencia del jurado: **el F1 real de la entrega no se
-conoce hasta la evaluación.** Las cifras son de una sola ejecución del código actual (`e3cf5ca`, 26/11/2026); el
+Las pruebas se hicieron en local con los datos del reto. **El F1 real de la entrega sigue sin determinarse.**
+Las cifras son de una sola ejecución del código actual (`e3cf5ca`, 26/11/2026); el
 método, todas las cifras y de qué ejecución sale cada una están en el [informe técnico](docs/INFORME_TECNICO.md).
 
 - **La entrega es válida.** `anomalias.csv` pasa el validador oficial: 6.010 alertas, 3.370 caídas y 2.640 subidas, en
@@ -257,7 +257,7 @@ método, todas las cifras y de qué ejecución sale cada una están en el [infor
 - **El detector reproduce la definición fuera de muestra.** En la validación temporal (`vigia evaluar`: entrena hasta
   el 30/09/2025 y mide el último año), el sistema da F1 1,000; sin el filtro final de eventos generales, 0,964. La regla
   sencilla del enunciado (±50 % frente al mismo día de las 4 semanas anteriores) se queda en 0,149 en ese mismo año.
-  Mide cuánto se parece a nuestra definición, no al criterio del jurado.
+  Este F1 mide cuánto reproduce el sistema nuestra definición de anomalía.
 - **Las trampas no saltan.** Con 600 anomalías inyectadas, la definición da alerta en 13 de 1.284 días trampa
   (festivos, canales pequeños, días compartidos y derivas lentas); la regla sencilla, en 383.
 - **Las 100 primeras, contrastadas con referencias que el detector no usa:** 67 claras, 11 dudosas, 21 con posible
@@ -268,8 +268,8 @@ método, todas las cifras y de qué ejecución sale cada una están en el [infor
 
 ## Limitaciones
 
-- **Sin etiquetas reales.** La definición de anomalía es nuestra: el F1 frente al jurado es desconocido y los umbrales
-  se han elegido con validación temporal y anomalías inyectadas, no con la clave.
+- **Sin etiquetas reales.** La definición de anomalía es nuestra y desconocemos el F1 con etiquetas reales.
+  Los umbrales se han elegido con validación temporal y anomalías inyectadas.
 - **Registro incompleto en la cabeza del ranking.** Días con 1 o 2 tickets suben a lo alto: 21 de las 100 primeras
   son posibles problemas de registro, y 550 alertas tienen la puntuación del puesto 100 o más.
 - **Lo habitual mira 4 semanas atrás.** Un cambio de nivel sostenido acaba pareciendo normal pasadas unas semanas; el
