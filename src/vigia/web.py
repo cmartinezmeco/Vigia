@@ -311,7 +311,7 @@ def crear_servidor(res: Resultado | None, puerto: int = 8000, host: str = "127.0
     comprimidos = {ruta: gzip.compress(cuerpo, compresslevel=5) for ruta, (_, cuerpo) in recursos.items()}
     datos_api, fallo_api = None, None
     try:
-        datos_api = api.DatosAPI(directorio_api)
+        datos_api = api.DatosAPI(directorio_api, cfg=cfg)
     except api.ErrorAPI as exc:
         fallo_api = exc
     except (OSError, ImportError, ValueError):

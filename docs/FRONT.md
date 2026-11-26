@@ -46,6 +46,10 @@ temporal en tres bandas.
   una se acerca a sus locales), las cifras del día en arcos, el briefing en baraja (una carta por alerta abierta,
   con su gráfico y el plan de la IA para aceptarlo), la red semana a semana, el simulador «¿y si no hacemos
   nada?», la bandeja de tareas y el pulso por comunidad.
+  Encima de «Qué mirar hoy», los **patrones en varios locales** (`grupos.py`), caídas o subidas: una tarjeta corta por
+  patrón con en cuántos locales y cuánto dinero en conjunto, el % medio y los días. Al desplegarla, sus locales con lo
+  de cada uno en el patrón (cada uno abre su detalle) y qué conviene revisar, como hipótesis. A la derecha, en una
+  pantalla de fósforo, «Lo que más dinero mueve hoy»: patrones y alertas sueltas en barras del mismo eje.
 - **Alertas.** Todas las alertas en tarjetas con su anillo de prioridad, abiertas primero. Filtros por estado,
   comunidad, provincia, canal, prioridad, caída o subida, tamaño, tipo de local y ubicación, o escribiendo al asistente
   como se habla («Madrid que caen»). Las opciones salen de los datos. La pestaña **Histórico** muestra las alertas en
@@ -102,6 +106,7 @@ src/vigia/geo.py                 coordenadas aproximadas de provincias; si el ma
 | Filtros y barra de búsqueda | `filtros.js` | `filtros.css` |
 | Mapa | `mapa.js` | `mapa.css` |
 | Hoy | `hoy.js` | `hoy.css` |
+| Patrones en varios locales (en Hoy) | `grupos.js` | `grupos.css` |
 | Alertas | `historico.js` | `historico.css` |
 | La red | `red.js` | `red.css`, `matriz.css` |
 | Detalle de una alerta | `detalle.js` | `detalle-base.css`, `detalle.css` |
