@@ -177,8 +177,14 @@ comunidad entera desviada 3 semanas seguidas). `anomalias.csv` sale idéntico by
 
 Con cambios inyectados en series reales [Z]: se detecta el 59,2 % de los escalones (aviso a los 15 días, mediana) y
 el 37,5 % de las rampas (38 días), y 5 de 6 movimientos de zona (20 días). En los datos sin tocar da 0,68 cambios por
-serie y año. En los datos del reto [Y]: 1.109 cambios de nivel, 431 de tendencia y 23 movimientos de zona; el último
-día siguen abiertos 15, 15 y 1.
+serie y año. En los datos del reto [Y]: 1.109 cambios de nivel, 431 de tendencia y 18 movimientos de zona; el último
+día siguen abiertos 15, 15 y 0.
+
+**Cuánto antes avisa** [W]. Frente a una revisión semanal con el mismo número de avisos (±27,5 % dos semanas seguidas,
+con el mismo «lo habitual»), Vigía avisa antes en el 63,7 % de los cambios de nivel y el 70,5 % de los de tendencia,
+una mediana de 3 y 5 días; si la revisión exige tres semanas (±20 %), de 6 y 9 días. Una revisión semanal laxa
+(±10 %, dos semanas) avisa antes que Vigía, pero con 6,5 veces más avisos. Detalle en
+[`TIPOS_ALERTA.md`](TIPOS_ALERTA.md).
 
 ---
 
@@ -466,5 +472,6 @@ pytest -q                                  # tests/test_datos_rbe.py comprueba l
 | [B] | `vigia -c config/rbe.yaml banco --semilla 7` | `5ca05f2` | 26/11/2026 |
 | [C] | `vigia calibrar` | ver [`CALIBRACION.md`](CALIBRACION.md) | 25/11/2026 |
 | [T] | `python scripts/revisar_alertas.py -c config/rbe.yaml` sobre [E] | `5ca05f2` | 26/11/2026 |
-| [Y] | `vigia detectar` (tipos en `outputs/tipos_alerta.csv`) | rama `feat/tipos-alerta` | 26/11/2026 |
-| [Z] | `vigia tipos --banco --semilla 7` | rama `feat/tipos-alerta` | 26/11/2026 |
+| [Y] | `vigia detectar` (tipos en `outputs/tipos_alerta.csv`) | rama `feat/ventaja-aviso` | 26/11/2026 |
+| [Z] | `vigia tipos --banco --semilla 7` | rama `feat/ventaja-aviso` | 26/11/2026 |
+| [W] | `vigia tipos --ventaja --semilla 7` sobre [Y] | rama `feat/ventaja-aviso` | 26/11/2026 |

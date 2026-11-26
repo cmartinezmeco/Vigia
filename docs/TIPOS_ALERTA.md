@@ -40,9 +40,11 @@ en las zonas) no se avisa.
 **Series que dejan de tener datos.** Si un local cierra o se da de baja un canal, el cambio se cierra en el último
 día con datos. Solo sigue abierto si la serie tiene datos en la última semana.
 
-**Movimiento de zona.** Por semanas, se suman las ventas y lo habitual de todos los locales de la comunidad en los
-días comparables. Hay movimiento si la desviación pasa del 5 % con el mismo signo 3 semanas seguidas, en
-comunidades con al menos 5 locales. Los cambios de sus locales del mismo signo y a la vez se marcan `en_zona`: no
+**Movimiento de zona.** Por semanas, la desviación de cada local y canal de la comunidad frente a lo habitual en
+los días comparables, y la de la comunidad es la mediana: tiene que moverse la mayoría de sus locales, no basta con
+que uno caiga mucho (con la suma, un local que perdía un 35 % movía él solo una comunidad de 6). Hay movimiento si
+esa mediana pasa del 5 % con el mismo signo 3 semanas seguidas, en comunidades con al menos 5 locales. Los euros son
+la suma de todos. Los cambios de sus locales del mismo signo y a la vez se marcan `en_zona`: no
 se avisan uno a uno por lo mismo.
 
 Todos los umbrales están en `config/default.yaml`, sección `tipos`.
@@ -103,9 +105,41 @@ falta un año previo). Sin contar los cambios dentro de un movimiento de zona:
 | Tipo | Episodios | Avisos por semana | Abiertos el último día | Duración mediana |
 |---|---:|---:|---:|---:|
 | Día atípico | 5.223 | 31,7 | 10 | 1 día |
-| Cambio de nivel | 1.109 (52 en zona) | 9,9 | 15 | 44 días |
-| Cambio de tendencia | 431 (25 en zona) | 3,8 | 15 | 57 días |
-| Movimiento de zona | 23 | 0,2 | 1 | 21 días |
+| Cambio de nivel | 1.109 (54 en zona) | 9,9 | 15 | 44 días |
+| Cambio de tendencia | 431 (30 en zona) | 3,8 | 15 | 57 días |
+| Movimiento de zona | 18 | 0,2 | 0 | 28 días |
+
+## Cuánto antes avisa Vigía
+
+`vigia tipos --ventaja` (después de `vigia detectar`; salida en `outputs/rbe/ventaja.json`, `ventaja.py`). Se compara
+con una **revisión semanal** como la que haría un responsable sin Vigía: cada domingo mira la semana cerrada de cada
+local y canal frente a lo habitual, y le salta el aviso cuando lleva varias semanas seguidas fuera de un umbral, en
+el mismo sentido. Para no favorecer a Vigía, esa revisión usa el mismo «lo habitual» (con calendario, red y
+estacionalidad propia ya descontados); sin Vigía compararía con el año pasado o con semanas previas.
+
+Se mide en los cambios de nivel y de tendencia de los datos (sin etiquetas: es lo que se ganaría si son reales) y en
+el banco, donde el inicio de cada cambio se conoce. «Días de ventaja» es el aviso de la revisión semanal menos el de
+Vigía (positivo: Vigía antes), en los cambios que ven las dos.
+
+| Revisión semanal | Avisos por serie y año | Vigía antes (datos: nivel · tendencia) | Ventaja mediana (datos) | Vigía antes (banco: escalón · rampa) | Ventaja mediana (banco) |
+|---|---:|---:|---:|---:|---:|
+| Típica: ±10 %, 2 semanas | 4,41 | 26,8 % · 31,9 % | −6 · −4 días | 25,5 % · 10,3 % | −5 · −8 días |
+| Mismos avisos que Vigía: ±27,5 %, 2 semanas | 0,72 | 63,7 % · 70,5 % | +3 · +5 días | 66,7 % · 82,6 % | +3 · +7 días |
+| Mismos avisos que Vigía: ±20 %, 3 semanas | 0,72 | 70,8 % · 80,5 % | +6 · +9 días | 79,4 % · 81,8 % | +9 · +9 días |
+
+Vigía da 0,68 cambios por serie y año.
+
+**Lectura.** Una revisión semanal laxa avisa antes que Vigía, unos 4 a 8 días, pero con 6,5 veces más avisos: en la
+práctica nadie los mira todos. Con el mismo número de avisos, Vigía avisa antes en dos de cada tres cambios o más, una
+mediana de 3 a 9 días según lo exigente que sea la revisión. A igualdad de avisos, la revisión semanal también se
+pierde más cambios de los datos: no ve 606 de los 1.055 cambios de nivel (±27,5 %, 2 semanas) frente a 67 con la
+revisión laxa. En el banco, la de 2 semanas detecta el 64,2 % de los escalones (Vigía, 59,2 %) y el 30,8 % de las
+rampas (Vigía, 37,5 %).
+
+**Euros.** Los importes están escalados por restaurante: sirven para un local, no para sumar entre locales. Por eso
+solo se da la mediana por cambio: con la revisión de 2 semanas y el mismo número de avisos, entre el aviso de Vigía y
+el de la revisión semanal se acumulan 1.252 € (nivel) y 2.643 € (tendencia) frente a lo habitual, en euros escalados
+del propio local.
 
 ## Limitaciones
 
