@@ -1,7 +1,7 @@
 /* Tareas: estado, planes aceptados y tablero. */
 const ESTADOS_T = [['pend', 'Pendiente'], ['curso', 'En curso'], ['hecho', 'Hecho']];
 function nuevaTarea(a, txt, estado = 'pend') {
-  const t = { id: 't' + Date.now() + Math.random().toString(36).slice(2, 5), alerta: a.alerta_id, txt, estado, quien: 'Zona ' + a.zona, cuando: fecha(D.hoy) };
+  const t = { id: 't' + Date.now() + Math.random().toString(36).slice(2, 5), alerta: a.alerta_id, txt, estado, quien: 'Zona ' + a.zona, cuando: fecha(DIA.fecha ? idxF(DIA.fecha) : D.hoy) };
   E.tareas.push(t); return t;
 }
 function progresoTareas() { const n = E.tareas.length, h = E.tareas.filter(t => t.estado === 'hecho').length; return { n, h }; }
