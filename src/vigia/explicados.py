@@ -63,6 +63,7 @@ class Explicados:
     compartido: np.ndarray                # bool: día neutro (muchos restaurantes a la vez)
     reglas: dict = field(default_factory=dict)    # nombre de la regla -> máscara (sin prioridad, para recuentos)
     cierres_largos: pd.DataFrame = field(default_factory=pd.DataFrame)
+    avisos_red: list[dict] = field(default_factory=list)
 
 
 def _params(cfg: Cfg | None) -> dict:
@@ -144,7 +145,7 @@ def mascara_calendario(panel: Panel, cfg: Cfg) -> np.ndarray:
     return _calendario(panel, _params(cfg))[0]
 
 
-def _compartidos(panel: Panel, dev: np.ndarray, p: dict) -> tuple[np.ndarray, np.ndarray]:
+def _compartidos(panel: Panel, dev: np.ndarray, p: dict, avisos: list[dict]) -> tuple[np.ndarray, np.ndarray]:
     """Días en que una parte grande de los restaurantes de la comunidad o de España se desvía en el mismo sentido."""
     T, S = dev.shape
     marca = np.zeros((T, S), dtype=bool)
@@ -169,20 +170,26 @@ def _compartidos(panel: Panel, dev: np.ndarray, p: dict) -> tuple[np.ndarray, np
                 dias = np.flatnonzero(frac >= prop)
                 donde = "España" if nombre == "España" else nombre.replace("-", " ").title()
                 for t in dias:
+                    mensaje = (f"Día compartido: el {frac[t]:.0%} de los restaurantes de {donde} "
+                               f"{verbo} a la vez").replace("%", " %")
                     nuevo = ~marca[t, cols]
                     marca[t, cols] = True
-                    texto[t, cols[nuevo]] = (f"Día compartido: el {frac[t]:.0%} de los restaurantes de {donde} "
-                                             f"{verbo} a la vez").replace("%", " %")
+                    texto[t, cols[nuevo]] = mensaje
+                    avisos.append({"fecha": panel.fechas[t].date().isoformat(), "ambito": donde, "canal": canal,
+                                   "tipo": "caida" if verbo == "caen" else "subida",
+                                   "restaurantes": int(cuenta[t]), "texto": mensaje})
     return marca, texto
 
 
 def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | None = None,
            esperado_tickets: np.ndarray | None = None, *,
-           esperado_ventas_compartido: np.ndarray | None = None, con_esperado: bool = True) -> Explicados:
+           esperado_ventas_compartido: np.ndarray | None = None, con_esperado: bool = True,
+           solo_observado: bool = False) -> Explicados:
     """Aplica las reglas del enunciado sobre qué no es una anomalía a todas las series del panel.
 
     Con `con_esperado=False` solo aplica las reglas que no dependen de lo esperado (sin fila, periodo, calendario,
-    apertura, cierre y reforma): el canal pequeño y los días compartidos quedan a cargo de quien llama."""
+    apertura, cierre y reforma): el canal pequeño y los días compartidos quedan a cargo de quien llama.
+    Con `solo_observado` se excluyen reformas a partir de la reapertura y no se anticipan cierres."""
     p = _params(cfg)
     T, S = panel.V.shape
     fechas, series = panel.fechas, panel.series
@@ -212,9 +219,13 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
         return np.where((v > np.datetime64(borde)) if antes else (v < np.datetime64(borde)), v, np.datetime64("NaT"))
 
     ap_r, alta = real("fecha_apertura", primero, True), real("alta_canal", primero, True)
-    ci_r, baja = real("fecha_cierre", ultimo, False), real("baja_canal", ultimo, False)
     m_ap_r, m_alta = _ventana(fechas, ap_r, 0, d_ap), _ventana(fechas, alta, 0, d_ap)
-    m_ci_r, m_baja = _ventana(fechas, ci_r, d_ci, 0), _ventana(fechas, baja, d_ci, 0)
+    if solo_observado:
+        # El maestro describe la última venta observada retrospectivamente, no un cierre anunciado.
+        m_ci_r = m_baja = np.zeros((T, S), dtype=bool)
+    else:
+        ci_r, baja = real("fecha_cierre", ultimo, False), real("baja_canal", ultimo, False)
+        m_ci_r, m_baja = _ventana(fechas, ci_r, d_ci, 0), _ventana(fechas, baja, d_ci, 0)
     reglas["apertura"], reglas["cierre"] = m_ap_r | m_alta, m_ci_r | m_baja
 
     # Cierres de 7 días o más: 7 días antes y después
@@ -225,12 +236,14 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
     f = fechas.values
     for c in cierres.itertuples(index=False):
         cols = np.flatnonzero((series.restaurante_id == c.restaurante_id).to_numpy())
-        filas = ((f >= np.datetime64(c.desde) - margen) & (f < np.datetime64(c.desde))) | \
-                ((f > np.datetime64(c.hasta)) & (f <= np.datetime64(c.hasta) + margen))
+        filas = (f > np.datetime64(c.hasta)) & (f <= np.datetime64(c.hasta) + margen)
+        if not solo_observado:
+            filas |= (f >= np.datetime64(c.desde) - margen) & (f < np.datetime64(c.desde))
         reforma[np.ix_(filas, cols)] = True
         txt_ref[np.ix_(filas, cols)] = f"Junto a un cierre del restaurante de {c.dias} días (posible reforma)"
     reglas["reforma"] = reforma
 
+    avisos = []
     if con_esperado:
         # Lo esperado: el patrón que se pase o, si no, la referencia sencilla
         ev = esperado_ventas if esperado_ventas is not None else referencia_simple(panel.V)
@@ -238,7 +251,7 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
         ev_compartido = ev if esperado_ventas_compartido is None else esperado_ventas_compartido
         with np.errstate(all="ignore"):
             dev = np.where(ev_compartido > 0, panel.V / ev_compartido - 1, np.nan)
-        reglas["compartido"], txt_comp = _compartidos(panel, dev, p)
+        reglas["compartido"], txt_comp = _compartidos(panel, dev, p, avisos)
         with np.errstate(invalid="ignore"):
             reglas["pequeno"] = (ev < p["min_ventas_esperadas"]) | (ek < p["min_tickets_esperados"])
     else:
@@ -266,14 +279,15 @@ def marcar(panel: Panel, cfg: Cfg | None = None, esperado_ventas: np.ndarray | N
         t = textos[nombre]
         motivo[m] = t[m] if isinstance(t, np.ndarray) else t
     return Explicados(evaluable=codigo == EVALUABLE, codigo=codigo, motivo=motivo,
-                      compartido=reglas["compartido"] & hay_fila, reglas=reglas, cierres_largos=cierres)
+                      compartido=reglas["compartido"] & hay_fila, reglas=reglas, cierres_largos=cierres, avisos_red=avisos)
 
 
-def marcar_con_patron(panel: Panel, cfg: Cfg, ventas: Ajuste, tickets: Ajuste) -> Explicados:
+def marcar_con_patron(panel: Panel, cfg: Cfg, ventas: Ajuste, tickets: Ajuste, *,
+                     solo_observado: bool = False) -> Explicados:
     """Aplica las exclusiones usando ambos ajustes del patrón diario."""
     ventas_sin_comparables = ventas.esp_rapido * np.exp(-ventas.m_rapido)
     return marcar(panel, cfg, ventas.esp_rapido, tickets.esp_rapido,
-                  esperado_ventas_compartido=ventas_sin_comparables)
+                  esperado_ventas_compartido=ventas_sin_comparables, solo_observado=solo_observado)
 
 
 def tabla(panel: Panel, ex: Explicados, solo_entrega: bool = True) -> pd.DataFrame:

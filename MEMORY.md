@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: la simulación diaria usa el histórico disponible al cierre y deja las tablas Parquet locales para la API (#39).
 - 2026-11-26: para RBE, la prioridad del día combina impacto en euros, severidad y urgencia; la web muestra el desglose y conserva el orden del CSV de entrega (#37).
 - 2026-11-26: primera pasada preliminar de la revisión del top 100 (#35) documentada; quedan la validación, la segunda revisión y el acuerdo de los cuatro casos compartidos.
 - 2026-11-25: los umbrales de `reto.py` están en `config/rbe.yaml` y `vigia calibrar` los prueba con validación temporal. Propone ser más estrictos; no lo aplicamos hasta decidirlo, porque el banco premia avisar poco (`docs/CALIBRACION.md`, #33).
