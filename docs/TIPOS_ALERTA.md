@@ -37,12 +37,22 @@ del 25 % se gana después de empezar.
 del signo contrario. Un cambio contrario que empieza menos de 6 semanas después de cerrarse el anterior (12 semanas
 en las zonas) no se avisa.
 
+**Series que dejan de tener datos.** Si un local cierra o se da de baja un canal, el cambio se cierra en el último
+día con datos. Solo sigue abierto si la serie tiene datos en la última semana.
+
 **Movimiento de zona.** Por semanas, se suman las ventas y lo habitual de todos los locales de la comunidad en los
 días comparables. Hay movimiento si la desviación pasa del 5 % con el mismo signo 3 semanas seguidas, en
 comunidades con al menos 5 locales. Los cambios de sus locales del mismo signo y a la vez se marcan `en_zona`: no
 se avisan uno a uno por lo mismo.
 
 Todos los umbrales están en `config/default.yaml`, sección `tipos`.
+
+## En la app
+
+Hoy enseña el estado de la red en el último día con datos: los cambios y zonas abiertos, en «Lo que se está moviendo
+ahora», con su gráfico, desde cuándo, cuántos días y los euros acumulados, y una ficha con qué conviene revisar.
+Los cambios de un local dentro de un movimiento de su comunidad no se cuentan aparte. Alertas los lista igual
+encima de los días atípicos. Detalle en [`FRONT.md`](FRONT.md).
 
 ## Cómo se midió
 
@@ -64,7 +74,7 @@ Sin etiquetas, con un banco propio (`vigia tipos --banco`, semilla 7, salida en 
 | Rampa | 37,5 % | 38 · 51 días | 46,7 % |
 | Movimiento de zona | 5 de 6 | 20 días | — |
 
-Por tamaño del cambio: 33,9 % de los menores del 20 %, 38,2 % entre el 20 y el 30 % y 67,1 % de los mayores del 30 %
+Por tamaño del cambio: 33,9 % de los menores del 20 %, 40,2 % entre el 20 y el 30 % y 69,6 % de los mayores del 30 %
 (con escalones y rampas juntos).
 
 En los datos sin tocar: 0,68 cambios por serie y año.
@@ -92,9 +102,9 @@ falta un año previo). Sin contar los cambios dentro de un movimiento de zona:
 
 | Tipo | Episodios | Avisos por semana | Abiertos el último día | Duración mediana |
 |---|---:|---:|---:|---:|
-| Día atípico | 5.223 | 31,7 | 25 | 1 día |
-| Cambio de nivel | 1.109 (52 en zona) | 9,9 | 17 | 44 días |
-| Cambio de tendencia | 431 (25 en zona) | 3,8 | 17 | 57 días |
+| Día atípico | 5.223 | 31,7 | 10 | 1 día |
+| Cambio de nivel | 1.109 (52 en zona) | 9,9 | 15 | 44 días |
+| Cambio de tendencia | 431 (25 en zona) | 3,8 | 15 | 57 días |
 | Movimiento de zona | 23 | 0,2 | 1 | 21 días |
 
 ## Limitaciones
