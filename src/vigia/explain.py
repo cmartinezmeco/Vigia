@@ -9,6 +9,7 @@ Idiomas: es (base), pt, it y en. Las tres últimas se guardan en columnas con su
 from __future__ import annotations
 
 import math
+import re
 
 import pandas as pd
 
@@ -235,6 +236,7 @@ def eur(x: float, idioma: str = "es") -> str:
 def pct(x: float, signo: bool = True, idioma: str = "es") -> str:
     if _vacio(x):
         return "n/d"
+    x = 0.0 if round(x, 1) == 0 else x                      # sin «−0,0 %»
     s = f"{x:+.1f}" if signo else f"{abs(x):.1f}"
     if idioma == "en":
         return s.replace("-", "−") + "%"
@@ -424,3 +426,182 @@ def anotar(alertas: pd.DataFrame) -> pd.DataFrame:
 
 
 CAMPOS_IDIOMA = [f"{c}_{i}" for i in IDIOMAS[1:] for c in ("titulo", "explicacion", "recomendacion")]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Alertas diarias del reto (una fila por restaurante · canal · día)
+#
+# Cuatro partes en cada alerta: qué pasó (canal, día y sentido), cuánto (desviación en %), frente a qué
+# (lo esperado en €) y cuánto supone (impacto en €). La recomendación siempre es una hipótesis: «Conviene revisar…».
+# Todas las cifras salen de columnas de la alerta: aquí solo se les da formato, no se recalculan.
+# ---------------------------------------------------------------------------------------------------------------
+CANAL_DIARIO = {"sala": "la sala", "domicilio": "el reparto a domicilio", "autoking": "el autoking"}
+CANAL_CORTO = {"sala": "sala", "domicilio": "domicilio", "autoking": "autoking"}
+
+REC_CANAL = {
+    ("caida", "domicilio"): "Conviene revisar si la tienda estuvo pausada o con menos horario en las plataformas de "
+                            "reparto, si se redujo el radio de reparto y cómo fueron los tiempos de preparación y entrega.",
+    ("caida", "autoking"): "Conviene revisar si el carril funcionó con normalidad (interfono, accesos u obras), si hubo "
+                           "incidencias en la caja y cómo fueron los tiempos de servicio.",
+    ("caida", "sala"): "Conviene revisar si la sala abrió en su horario, si hubo menos aforo disponible (zonas cerradas, "
+                       "terraza o averías) y si faltó personal en algún turno.",
+    ("subida", "domicilio"): "Conviene revisar si hubo una promoción en las plataformas de reparto o un competidor cerrado "
+                             "en la zona, y asegurar repartidores y existencias si se repite.",
+    ("subida", "autoking"): "Conviene revisar si hubo un evento o más tráfico en la zona, y asegurar personal en el carril "
+                            "y en la caja si se repite.",
+    ("subida", "sala"): "Conviene revisar si hubo un evento cercano, un grupo grande o una acción comercial, y asegurar "
+                        "aforo, personal y existencias si se repite.",
+}
+REC_MEDIO = {
+    "caida": "Conviene revisar los precios cargados en caja y en las plataformas, las promociones activas y si faltó "
+             "alguno de los productos más caros.",
+    "subida": "Conviene revisar que precios y promociones estén bien cargados y qué productos explican el ticket más alto.",
+}
+REC_CARGA = "Conviene comprobar primero que el local abrió con normalidad y que las ventas se cargaron bien."
+
+
+def _v(f, campo, defecto=None):
+    v = f.get(campo, defecto)
+    return defecto if _vacio(v) or (isinstance(v, str) and not v.strip()) else v
+
+
+def numero(x: float, decimales: int = 0) -> str:
+    """Cifra en formato español: 1.234 o 1.234,5."""
+    if _vacio(x):
+        return "n/d"
+    s = f"{abs(float(x)):,.{decimales}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+    return ("−" if float(x) < 0 else "") + s
+
+
+def numero_es(txt: str) -> str:
+    """Pasa a formato español las cifras con punto decimal de un texto ya escrito («12.5 %» → «12,5 %»)."""
+    return re.sub(r"(\d)\.(\d)", r"\1,\2", txt)
+
+
+def _lugar(nombre: str) -> str:
+    from .reto_web import _nombre_prov          # import diferido: reto_web importa este módulo
+    return _nombre_prov(nombre) if nombre else ""
+
+
+def _cuando(f) -> str:
+    d = pd.Timestamp(f["fecha"])
+    return f"el {DIAS['es'][d.dayofweek]} {fecha(d)}"
+
+
+def _cifra_principal(f) -> str:
+    """«vendió un 45,1 % menos de lo esperado (678 € frente a 1.234 €)», o lo mismo con tickets."""
+    mas = "menos" if f["tipo"] == "caida" else "más"
+    p = pct(abs(f["desviacion_pct"]), False)
+    if f.get("metrica") == "tickets":
+        return (f"registró un {p} {mas} de tickets de lo esperado ({numero(f['tickets'])} frente a "
+                f"{numero(f['tickets_esperados'])}) y vendió {eur(f['ventas'])} frente a {eur(f['ventas_esperadas'])} "
+                "esperados")
+    extra = ""
+    if f.get("metrica") == "ventas_y_tickets" and _v(f, "tickets_pct") is not None:
+        extra = f", con un {pct(abs(f['tickets_pct']), False)} {mas} de tickets"
+    return f"vendió un {p} {mas} de lo esperado ({eur(f['ventas'])} frente a {eur(f['ventas_esperadas'])}{extra})"
+
+
+def breve_diaria(f) -> str:
+    """Una frase para la lista y para anomalias.csv: canal, día, desviación, lo esperado y el impacto."""
+    c = CANAL_DIARIO.get(f["canal"], f["canal"])
+    return f"{c[0].upper() + c[1:]} {_cifra_principal(f)} {_cuando(f)}. Impacto estimado: {eur(f['impacto_estimado_eur'])}."
+
+
+def recomendacion_diaria(f) -> str:
+    """Qué conviene revisar, según el canal, el sentido y lo que cambia (tickets o ticket medio)."""
+    caida = f["tipo"] == "caida"
+    pasos = []
+    if caida and _v(f, "ventas") is not None and f["ventas"] <= 0.15 * max(float(f["ventas_esperadas"]), 1.0):
+        pasos.append(REC_CARGA)
+    if _v(f, "palanca") == "ticket_medio" and f.get("metrica") != "tickets":
+        pasos.append(REC_MEDIO[f["tipo"]])
+    else:
+        pasos.append(REC_CANAL[(f["tipo"], f["canal"])])
+    if _v(f, "otros_canales"):
+        pasos.append("Como ese día también hay alerta en otros canales del local, conviene empezar por lo común a todo "
+                     "el restaurante: apertura, personal y suministro.")
+    comp = _v(f, "comparables_pct")
+    if comp is not None and abs(comp) >= 10 and (comp < 0) == caida:
+        pasos.append("Los restaurantes de su comunidad también se movieron en el mismo sentido: conviene descartar "
+                     "antes una causa de la zona (tiempo, obras o un evento).")
+    if _v(f, "calendario"):
+        pasos.append(f"Conviene comprobar si el {f['calendario'].split(', ')[0]} explica parte del cambio.")
+    ctx = _v(f, "contexto", "")
+    if ctx.startswith("Ya venía bajando"):
+        pasos.append("Como ya venía bajando, conviene seguirlo semana a semana.")
+    elif ctx.startswith("Ya venía subiendo"):
+        pasos.append("Como ya venía subiendo, conviene comprobar si es un nivel nuevo.")
+    return " ".join(pasos)
+
+
+def detalle_diario(f, semanas: int = 8) -> str:
+    """Explicación ampliada para el detalle: qué pasó, tickets o ticket medio, de dónde sale lo esperado, calendario,
+    movimiento de la red, comparables y otros canales. Un apartado por línea."""
+    c, corto = CANAL_DIARIO.get(f["canal"], f["canal"]), CANAL_CORTO.get(f["canal"], f["canal"])
+    dia = DIAS["es"][pd.Timestamp(f["fecha"]).dayofweek]
+    dias = dia + "s" if dia in ("sábado", "domingo") else dia             # «los martes», «los sábados»
+    caida = f["tipo"] == "caida"
+    cuando = _cuando(f)
+    partes = [f"{cuando[0].upper() + cuando[1:]}, {c} de {f['restaurante_id']} {_cifra_principal(f)}. "
+              f"Diferencia: {eur(f['impacto_estimado_eur'])}."]
+
+    tk, tm = _v(f, "tickets_pct"), _v(f, "ticket_medio_pct")
+    if tk is not None and tm is not None:
+        palanca = _v(f, "palanca", "ambos")
+        if palanca == "tickets" and abs(tm) >= 15:          # el otro también se mueve: no decir «se mantiene»
+            partes.append(f"Viene sobre todo del número de tickets ({pct(tk)}); el ticket medio también cambia ({pct(tm)}).")
+        elif palanca == "ticket_medio" and abs(tk) >= 15:
+            partes.append(f"Viene sobre todo del ticket medio ({pct(tm)}); el número de tickets también cambia ({pct(tk)}).")
+        else:
+            partes.append(_frase_palanca({"tickets_pct": tk, "ticket_medio_pct": tm, "palanca": palanca}))
+
+    ref = (f"Lo esperado sale de lo que vendió este local en {corto} los {dias} de las {semanas} semanas anteriores "
+           "(el valor central, para que un día raro no lo mueva)")
+    cad = _v(f, "cadena_pct")
+    if cad is not None:
+        ref += f", ajustado por cómo se movió ese día toda la cadena en {corto} ({pct(cad)})"
+    partes.append(ref + ".")
+
+    prov = _lugar(_v(f, "provincia", ""))
+    cal = f"No era festivo, víspera ni fecha especial{' en ' + prov if prov else ''}."
+    if _v(f, "calendario"):
+        cal += f" Ojo: coincide con {f['calendario']}, que puede explicar parte del cambio."
+    partes.append(cal)
+
+    com = _lugar(_v(f, "comunidad", ""))
+    if com:
+        n, total = int(_v(f, "red_misma_direccion", 1)), int(_v(f, "red_comunidad", 0))
+        sentido = "una caída" if caida else "una subida"
+        red = (f"Ningún otro restaurante de {com} tuvo {sentido} parecida ese día: no es un movimiento de la zona."
+               if n <= 1 else f"Ese día, {n} de los {total} restaurantes de {com} tuvieron {sentido} parecida.")
+        comp = _v(f, "comparables_pct")
+        if comp is not None:
+            red += (f" Los {numero(_v(f, 'comparables_n', 0))} restaurantes comparables de {com} con {corto} se "
+                    f"movieron un {pct(comp)} frente a lo esperado")
+            red += ("; lo de este local es propio." if abs(comp) < 5 or (comp < 0) != caida
+                    else "; parte del cambio puede venir de la zona.")
+        partes.append(red)
+    else:
+        partes.append("No hay restaurantes comparables con los que contrastarlo: falta la comunidad del local.")
+
+    otros = _v(f, "otros_canales", "")
+    partes.append(f"Ese día también hay alerta en otros canales del local: {otros}." if otros
+                  else "Los demás canales del local no tienen alerta ese día.")
+    ctx = _v(f, "contexto", "")
+    if ctx:
+        partes.append(numero_es(ctx) + ".")
+    return "\n".join(partes)
+
+
+def anotar_diarias(df: pd.DataFrame, semanas: int = 8) -> pd.DataFrame:
+    """Añade explicacion (breve), recomendacion y detalle (ampliada) a las alertas diarias."""
+    out = df.copy()
+    if out.empty:
+        return out.assign(explicacion=pd.Series(dtype=str), recomendacion=pd.Series(dtype=str),
+                          detalle=pd.Series(dtype=str))
+    regs = out.to_dict("records")
+    out["explicacion"] = [breve_diaria(r) for r in regs]
+    out["recomendacion"] = [recomendacion_diaria(r) for r in regs]
+    out["detalle"] = [detalle_diario(r, semanas) for r in regs]
+    return out
