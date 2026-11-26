@@ -17,7 +17,7 @@ function gauge(o) {
 const animarGauges = root => requestAnimationFrame(() => setTimeout(() => $$('.gauge .arco', root).forEach(a => a.style.strokeDashoffset = a.dataset.off), 80));
 
 /* ---------- el día simulado: de dónde salen los datos */
-const DIA = { fecha: null, min: null, max: null, api: false, sinteticos: false, datos: null, cache: new Map(), pide: 0, mostrar: 10, baraja: new Map() };
+const DIA = { fecha: null, min: null, max: null, api: false, sinteticos: false, sinHistorico: false, datos: null, cache: new Map(), pide: 0, mostrar: 10, baraja: new Map() };
 const idxF = f => Math.round((Date.parse(f + 'T00:00:00Z') - F0) / 864e5);
 const fDeIdx = i => dt(i).toISOString().slice(0, 10);
 const masDias = (f, n) => fDeIdx(idxF(f) + n);
@@ -28,8 +28,13 @@ const numEs = t => IDI === 'en' ? String(t ?? '') : String(t ?? '').replace(/(\d
 const leerJSON = async ruta => { const r = await fetch(ruta, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 DIA.listo = SRV.listo.then(async () => {
   if (!SRV.on) return;
-  try { const e = await leerJSON('/api/estado'); Object.assign(DIA, { api: true, min: e.primera_fecha, max: e.ultima_fecha, sinteticos: e.sinteticos }); }
-  catch (e) { /* sin histórico de la simulación: se queda en el último día con los datos de la interfaz */ }
+  try {
+    const e = await leerJSON('/api/estado');
+    /* Sin Parquet, la API ofrece ejemplos del contrato: no pertenecen a la red real cargada. */
+    if (e.sinteticos && !D.sinteticos) { DIA.sinHistorico = true; return; }
+    Object.assign(DIA, { api: true, min: e.primera_fecha, max: e.ultima_fecha, sinteticos: e.sinteticos });
+  }
+  catch (e) { DIA.sinHistorico = true; /* conserva el último día calculado si no se puede leer el histórico */ }
 });
 
 /* Cada alerta, en una fila común venga de la API (alerta del contrato) o de los datos incrustados (episodio) */
@@ -114,7 +119,8 @@ function pintarDia(x, anim) {
   /* cabecera */
   $('#hoy-f', m).textContent = `${cap(DSEM[d.getUTCDay()])} ${fecha(i, true)} ${FECHAS_I18N[IDI].de}${d.getUTCFullYear()}`;
   $('[data-hoy-orig]', m).textContent = DIA.api ? ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`
-    : ' · último día con datos · para moverte de día, abre Vigía con vigia servir';
+    : DIA.sinHistorico ? ' · último día calculado · para cambiar de día, ejecuta vigia hoy y reinicia vigia servir'
+      : ' · último día con datos · para moverte de día, abre Vigía con vigia servir';
   $('[data-hoy-titulo]', m).textContent = n ? `${r.alertas_altas ? `${r.alertas_altas} de prioridad alta y ` : ''}${n} ${n === 1 ? 'alerta' : 'alertas'} que mirar.` : 'Ningún restaurante se sale de lo habitual.';
   $$('[data-dia]', m).forEach(b => { b.hidden = !DIA.api; b.disabled = !DIA.api || (+b.dataset.dia < 0 ? x.fecha <= DIA.min : x.fecha >= DIA.max); });
   $('#hoy-f', m).disabled = !DIA.api;
@@ -175,6 +181,13 @@ function evolucionRed(host, puntos, anim) {
   let linea = '', area = '', tramo = [];
   const cierra = () => { if (tramo.length) { const d = tramo.map((i, k) => (k ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(vals[i]).toFixed(1)).join(''); linea += d; area += `${d}L${X(tramo[tramo.length - 1]).toFixed(1)} ${y0}L${X(tramo[0]).toFixed(1)} ${y0}Z`; } tramo = []; };
   vals.forEach((v, i) => v == null ? cierra() : tramo.push(i)); cierra();
+  /* los días sin comparación (ningún local evaluable: festivo, víspera o fecha especial en toda la red) se marcan
+     con una franja en vez de dejar la línea cortada sin explicación */
+  let huecos = '';
+  { let i = 0; while (i < N) { if (vals[i] != null) { i++; continue; } let j = i; while (j + 1 < N && vals[j + 1] == null) j++;
+      const xa = X(i) - bw / 2, ancho = X(j) - X(i) + bw;
+      huecos += `<rect class="ev-hueco" x="${xa.toFixed(1)}" y="8" width="${ancho.toFixed(1)}" height="${H1 - 16}"/>`;
+      i = j + 1; } }
   let barras = '', meses = '';
   puntos.forEach((p, i) => {
     const h = A(p.alertas); if (h) barras += `<rect class="ev-a" x="${(X(i) - bw / 2 + .5).toFixed(1)}" y="${(B - h).toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1"/>`;
@@ -187,7 +200,7 @@ function evolucionRed(host, puntos, anim) {
     <text class="ev-t" x="${IZ}" y="2" dy="-2">Toda la red frente a lo habitual</text>
     <line class="ev-rej" x1="${IZ}" x2="${W - DE}" y1="${Y(lim).toFixed(1)}" y2="${Y(lim).toFixed(1)}"/><line class="ev-rej" x1="${IZ}" x2="${W - DE}" y1="${Y(-lim).toFixed(1)}" y2="${Y(-lim).toFixed(1)}"/>
     <text class="ev-y" x="${IZ - 6}" y="${(Y(lim) + 4).toFixed(1)}">${pct(lim, 0)}</text><text class="ev-y" x="${IZ - 6}" y="${(y0 + 4).toFixed(1)}">0 %</text><text class="ev-y" x="${IZ - 6}" y="${(Y(-lim) + 4).toFixed(1)}">${pct(-lim, 0)}</text>
-    <g class="ev-g"><path class="ev-sube" d="${area}" clip-path="url(#evArr)"/><path class="ev-baja" d="${area}" clip-path="url(#evAba)"/>
+    ${huecos}<g class="ev-g"><path class="ev-sube" d="${area}" clip-path="url(#evArr)"/><path class="ev-baja" d="${area}" clip-path="url(#evAba)"/>
     <line class="ev-0" x1="${IZ}" x2="${W - DE}" y1="${y0}" y2="${y0}"/><path class="ev-l" d="${linea}"/></g>
     <text class="ev-t" x="${IZ}" y="${H1 + GAP - 8}">Alertas de cada día (máximo ${maxA})</text>
     <line class="ev-0" x1="${IZ}" x2="${W - DE}" y1="${B}" y2="${B}"/><g class="ev-g2">${barras}</g>
@@ -199,7 +212,7 @@ function evolucionRed(host, puntos, anim) {
     const i = indice(ev), p = puntos[i];
     guia.setAttribute('visibility', 'visible'); guia.setAttribute('x1', X(i)); guia.setAttribute('x2', X(i));
     if (p.desviacion_pct != null) { bola.setAttribute('visibility', 'visible'); bola.setAttribute('cx', X(i)); bola.setAttribute('cy', Y(p.desviacion_pct)); } else bola.setAttribute('visibility', 'hidden');
-    tip.ver(`<b>${cap(DSEM[dt(idxF(p.fecha)).getUTCDay()])} ${fecha(idxF(p.fecha))}</b><br>Toda la red: ${pct(p.desviacion_pct)} frente a lo habitual<br>${p.alertas} ${p.alertas === 1 ? 'alerta' : 'alertas'}: ${p.caidas} ${p.caidas === 1 ? 'caída' : 'caídas'} y ${p.subidas} ${p.subidas === 1 ? 'subida' : 'subidas'}${DIA.api && i < N - 1 ? '<br><small>Pulsa para ir a ese día</small>' : ''}`, ev.clientX, ev.clientY);
+    tip.ver(`<b>${cap(DSEM[dt(idxF(p.fecha)).getUTCDay()])} ${fecha(idxF(p.fecha))}</b><br>${p.desviacion_pct == null ? 'Sin comparación: el calendario explica el día en toda la red' : `Toda la red: ${pct(p.desviacion_pct)} frente a lo habitual`}<br>${p.alertas} ${p.alertas === 1 ? 'alerta' : 'alertas'}: ${p.caidas} ${p.caidas === 1 ? 'caída' : 'caídas'} y ${p.subidas} ${p.subidas === 1 ? 'subida' : 'subidas'}${DIA.api && i < N - 1 ? '<br><small>Pulsa para ir a ese día</small>' : ''}`, ev.clientX, ev.clientY);
   };
   host.onpointerleave = () => { guia.setAttribute('visibility', 'hidden'); bola.setAttribute('visibility', 'hidden'); tip.fuera(); };
   host.onclick = ev => { if (!DIA.api) return; const i = indice(ev); if (i < N - 1) { tip.fuera(); irDia(puntos[i].fecha); } };
@@ -229,6 +242,7 @@ function cartaHTML(k) {
     const a = L[k], hecho = E.hechas.has(a.alerta_id), sc = scoreDe(a);
     return `<article class="carta-b" data-k="${k}"><span class="ojeada">${k + 1} de ${n} · ${esc(a.titulo)}</span>
       <div class="c-txt"><span class="num-paso">${k + 1} de ${n} · prioridad ${nivelTxt(sc)} · ${sc}</span><h3>${esc(a.titulo)}</h3><p>${esc(fraseIA(a))}</p>
+        <div class="g-ley c-ley"><span><i class="l-real"></i>Ventas de cada día</span><span><i class="l-esp"></i>Lo habitual</span><span><i class="l-banda"></i>Margen normal</span></div>
         <div class="acc">${hecho ? `<span class="chip ok">${ic('ok', 12, 3)} Plan aceptado</span>` : `<button type="button" class="btn pri" data-plan="${a.alerta_id}">${ic('chispa', 15)} Aceptar el plan</button>`}<button type="button" class="btn" data-ver="${a.alerta_id}">Ver todo el detalle</button></div></div>
       <div class="c-graf" data-g="${a.alerta_id}"></div></article>`;
   }

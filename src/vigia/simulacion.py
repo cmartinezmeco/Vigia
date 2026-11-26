@@ -68,7 +68,7 @@ def _alertas(panel: Panel, cfg: Cfg, v: baseline.Ajuste, k: baseline.Ajuste,
     registros = []
     for a in d.itertuples(index=False):
         metrica = {"ventas": "ventas", "tickets": "tickets", "ambas": "ventas y tickets"}[a.metrica]
-        corta = f"{CANALES[a.canal]} registra un {abs(a.desviacion_pct):g} % {'menos' if a.tipo == 'caida' else 'más'} en {metrica}."
+        corta = f"{CANALES[a.canal]} registra un {abs(a.desviacion_pct):.1f} % {'menos' if a.tipo == 'caida' else 'más'} en {metrica}."
         larga = (f"{corta} Se compara con días equivalentes anteriores y con los locales del mismo canal. "
                  "El calendario y los avisos de red no explican esta desviación.")
         cambio_tickets = abs(a.tickets / a.tickets_esperados - 1)
