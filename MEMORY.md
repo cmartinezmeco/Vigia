@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: la app usa un solo motor (#104): `vigia detectar` deja en `outputs/rbe/` las mismas alertas de `anomalias.csv` y la API las lee; Hoy, Alertas y La red cuentan lo mismo y con el mismo porcentaje. Es análisis retrospectivo. «Abierta» es la que sigue el último día. `vigia hoy` queda para backtesting en `outputs/simulacion/`.
 - 2026-11-26: corregimos el mapa de Hoy cuando falta el histórico: conservamos la red cargada en vez de mezclarla con los ejemplos del contrato. Las provincias sin datos comparables mantienen relleno neutro y contorno; para navegar por fechas hay que generar el histórico con `vigia hoy`.
 - 2026-11-26: informe técnico con los datos de RBE en `docs/INFORME_TECNICO_RBE.md`: método y modelo, las tres formas de medir (modelo frente a la definición, banco y revisión del top 100), controles, limitaciones y cómo reproducirlo. Va aparte del README y de `INFORME_TECNICO.md` hasta unificarlos; si cambian los umbrales (#33), hay que repetir sus ejecuciones (#55).
 - 2026-11-26: evaluamos el copiloto con 25 preguntas ficticias (#50). Registramos herramientas, cifras, negativas, tiempo y tokens. Los resultados y límites están en `docs/USO_RESPONSABLE_IA.md`.
@@ -30,7 +31,8 @@ Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fec
 ## En curso
 | Qué | Quién | Issue / rama |
 |---|---|---|
-| Proyecto reproducible desde cero: Makefile, versiones, README | djfuga | #52 · `docs/reproducibilidad` |
+| Presentación de 4–5 minutos | djfuga | #56 · `docs/presentacion` |
+| La app usa un solo motor: `vigia detectar` | djfuga | #104 · `fix/un-solo-motor` |
 
 ## Decisiones
 - 2026-11-25: antes de abrir un PR, revisar `main` y los PR abiertos: `git fetch`, `gh pr list` y `git log HEAD..origin/main`. Si hay algo nuevo, se trae a la rama (`git merge origin/main`), se resuelven los conflictos y se repiten las pruebas antes de subir. Si otro PR abierto toca los mismos ficheros, se avisa a su autor.
