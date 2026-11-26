@@ -107,7 +107,11 @@ function desglose(host, a) {
   const ci = wi * a.comp_impacto / tt, cs = ws * a.severidad / tt, cp = wp * a.persistencia / tt, s = ci + cs + cp || 1;
   const diaria = a.comp_urgencia != null;
   const p = diaria ? componentesPrioridad(a) : [ci / s * sc, cs / s * sc, cp / s * sc];
-  const urgencia = diaria ? `<p class="p-nota">Urgencia ${esc(a.urgencia.toLowerCase())} el ${fecha(a.t1)}. ${a.racha_dias} días seguidos en este canal · ${a.canales_dia} canales con alerta ese día · ${a.repeticiones_recientes} episodios previos del mismo tipo en ${D.prioridad_diaria.ventana} días.</p>` : '';
+  const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  const partesU = diaria ? [a.racha_dias != null && pl(a.racha_dias, 'día seguido en este canal', 'días seguidos en este canal'),
+    a.canales_dia != null && pl(a.canales_dia, 'canal con alerta ese día', 'canales con alerta ese día'),
+    a.repeticiones_recientes != null && D.prioridad_diaria && pl(a.repeticiones_recientes, `episodio previo del mismo tipo en ${D.prioridad_diaria.ventana} días`, `episodios previos del mismo tipo en ${D.prioridad_diaria.ventana} días`)].filter(Boolean) : [];
+  const urgencia = diaria ? `<p class="p-nota">Urgencia ${esc(String(a.urgencia || '').toLowerCase())} el ${fecha(a.t1)}${partesU.length ? '. ' + partesU.join(' · ') : ''}.</p>` : '';
   host.innerHTML = `<div class="dg-barra"><i style="width:${p[0].toFixed(1)}%;background:var(--d1)"></i><i style="width:${p[1].toFixed(1)}%;background:var(--d2)"></i><i style="width:${p[2].toFixed(1)}%;background:var(--d3)"></i></div>
     <ul class="p-lista"><li><span><i class="dg-c" style="background:var(--d1)"></i>Euros en juego${diaria ? ' ese día' : ''} · peso ${wi}</span><b class="num">+${p[0].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d2)"></i>Severidad · peso ${ws}</span><b class="num">+${p[1].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d3)"></i>${diaria ? 'Urgencia' : 'Duración'} · peso ${wp}</span><b class="num">+${p[2].toFixed(1)}</b></li><li><span><b>Total</b></span><b class="num">${sc} de 100 · prioridad ${nivelTxt(sc)}</b></li></ul>${urgencia}`;
 }
@@ -127,7 +131,8 @@ function activarPanel(root, a, cb = {}) {
       const et = $('[data-ia-et]', root); if (et) et.textContent = 'Explicación de la IA · cifras comprobadas';
     }).catch(() => { });
   });
-  let modo = 'semanal';
+  let modo = modoInicial(a);
+  $$('[data-modo]', root).forEach(x => x.classList.toggle('on', x.dataset.modo === modo));
   const pintarG = () => area($('[data-graf]', root), a, { modo, H: 240 });
   requestAnimationFrame(pintarG);
   $$('[data-modo]', root).forEach(b => b.onclick = ev => { ev.stopPropagation(); modo = b.dataset.modo; $$('[data-modo]', root).forEach(x => x.classList.toggle('on', x === b)); pintarG(); });
@@ -182,6 +187,8 @@ function accion(k, a, root, cb = {}) {
   else if (k === 'explicada') { E.valor[a.alerta_id] = 'explicada'; $$('[data-val]', root).forEach(x => x.classList.toggle('on', x.dataset.val === 'explicada')); guardarValor(a, 'explicada'); aviso('Marcada como explicada.'); }
 }
 
+/* Una alerta de uno o pocos días se ve mejor día a día: la media semanal esconde el pico */
+const modoInicial = a => a.dias <= 3 ? 'diario' : 'semanal';
 /* ---------- panel de detalle: cada estilo lo coloca y anima a su manera (o.antes / o.despues) */
 const PANEL = { abrir: null, cerrar: null };
 function abrirAlerta(id, origen) {

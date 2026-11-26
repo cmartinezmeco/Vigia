@@ -152,7 +152,7 @@ async function pintarHist() {
       <td class="nw">${isoTxt(x.fecha)}</td><td>${esc(canalTxt(x.canal))}</td>
       <td class="${x.tipo === 'caida' ? 'baja-tx' : 'sube-tx'}">${x.tipo === 'caida' ? 'Caída' : 'Subida'}</td>
       <td class="n num">${coma(+x.score || 0, 1)}</td><td class="n num nw" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</td>
-      <td class="hi-tx">${esc(x.explicacion_corta || x.explicacion)}</td><td class="hi-tx">${esc(x.recomendacion)}</td></tr>`).join('')}</tbody></table>`
+      <td class="hi-tx">${esc(numEs(x.explicacion_corta || x.explicacion))}</td><td class="hi-tx">${esc(x.recomendacion)}</td></tr>`).join('')}</tbody></table>`
     : '<div class="ventana vacio"><b>Ninguna alerta con esos filtros.</b><br>Prueba a ampliar las fechas o a quitar algún filtro.</div>';
   $$('tr[data-h]', host).forEach(tr => {
     const abrir = () => abrirHist(H.filas[+tr.dataset.h], tr);
@@ -174,7 +174,7 @@ function abrirHist(x, origen) {
     <div class="hi-cifras"><div><span>Ventas</span><b class="num">${eur(x.ventas)}</b></div><div><span>Lo habitual</span><b class="num">${eur(x.ventas_esperadas)}</b></div><div><span>Desviación</span><b class="num">${pct(x.desviacion_pct)}</b></div><div><span>Impacto</span><b class="num" style="color:${colImp(x.impacto_eur)}">${eur(x.impacto_eur, true)}</b></div></div>
     <p class="hi-chips"><span class="chip">${x.tipo === 'caida' ? 'Caída' : 'Subida'}</span><span class="chip">Prioridad ${esc(x.prioridad)} · ${Math.round(x.prioridad_puntos ?? 0)}</span><span class="chip">Score ${coma(+x.score || 0, 1)}</span></p>
     <div class="hi-graf" id="hi-graf"><p class="sub">Cargando las ventas de los días anteriores…</p></div>
-    <h3>Qué ha pasado</h3><p>${esc(x.explicacion)}</p><h3>Qué conviene revisar</h3><p>${esc(x.recomendacion)}</p></div>`;
+    <h3>Qué ha pasado</h3><p>${esc(numEs(x.explicacion))}</p><h3>Qué conviene revisar</h3><p>${esc(x.recomendacion)}</p></div>`;
   lat.classList.add('on'); $('#velo')?.classList.add('on'); document.body.classList.add('con-detalle');
   $('#hi-cerrar', lat).onclick = cerrarAlerta; $('#hi-cerrar', lat).focus({ preventScroll: true });
   if (!H.origen?.api) { $('#hi-graf', lat).innerHTML = ''; return; }
