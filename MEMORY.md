@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: cuatro tipos de alerta para negocio en `tipos.py`: día atípico, cambio de nivel, cambio de tendencia y movimiento de zona, descontando la estacionalidad propia de cada local. Salen en `outputs/tipos_alerta.csv` con `vigia detectar`; `anomalias.csv` no cambia. Banco: 59 % de escalones y 37,5 % de rampas detectados; las rampas pequeñas se escapan (`docs/TIPOS_ALERTA.md`). Falta llevarlos a la app (#105) (#103).
 - 2026-11-26: la app usa un solo motor (#104): `vigia detectar` deja en `outputs/rbe/` las mismas alertas de `anomalias.csv` y la API las lee; Hoy, Alertas y La red cuentan lo mismo y con el mismo porcentaje. Es análisis retrospectivo. «Abierta» es la que sigue el último día. `vigia hoy` queda para backtesting en `outputs/simulacion/`.
 - 2026-11-26: corregimos el mapa de Hoy cuando falta el histórico: conservamos la red cargada en vez de mezclarla con los ejemplos del contrato. Las provincias sin datos comparables mantienen relleno neutro y contorno; para navegar por fechas hay que generar el histórico con `vigia hoy`.
 - 2026-11-26: informe técnico con los datos de RBE en `docs/INFORME_TECNICO_RBE.md`: método y modelo, las tres formas de medir (modelo frente a la definición, banco y revisión del top 100), controles, limitaciones y cómo reproducirlo. Va aparte del README y de `INFORME_TECNICO.md` hasta unificarlos; si cambian los umbrales (#33), hay que repetir sus ejecuciones (#55).

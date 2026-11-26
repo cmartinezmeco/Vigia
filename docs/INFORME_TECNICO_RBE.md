@@ -167,6 +167,19 @@ dice la causa.
 El chat de la web usa IA generativa para entender la pregunta, elegir una herramienta de datos y redactar; las cifras
 las calculan las herramientas y un control contrasta cada número de la respuesta con lo que devolvieron (apartado 8).
 
+### 2.5 Tipos de alerta para negocio
+
+La entrega solo distingue caída y subida de un día. Para negocio, Vigía separa cuatro tipos (`tipos.py`, detalle y
+mediciones en [`TIPOS_ALERTA.md`](TIPOS_ALERTA.md)): **día atípico** (las alertas de la entrega agrupadas en días
+seguidos), **cambio de nivel** y **cambio de tendencia** (acumulador CUSUM sobre el patrón causal de `baseline.py`,
+descontando a cada local su propia desviación del año anterior en esas semanas) y **movimiento de zona** (una
+comunidad entera desviada 3 semanas seguidas). `anomalias.csv` sale idéntico byte a byte con y sin esta capa [Y].
+
+Con cambios inyectados en series reales [Z]: se detecta el 59,2 % de los escalones (aviso a los 15 días, mediana) y
+el 37,5 % de las rampas (38 días), y 5 de 6 movimientos de zona (20 días). En los datos sin tocar da 0,68 cambios por
+serie y año. En los datos del reto [Y]: 1.109 cambios de nivel, 431 de tendencia y 23 movimientos de zona; el último
+día siguen abiertos 17, 17 y 1.
+
 ---
 
 ## 3. Cómo se fijaron los parámetros
@@ -378,8 +391,9 @@ provincial y el volumen del canal. Detalle en [`REVISION_ALERTAS.md`](REVISION_A
    diluida en el día.
 8. **Empates en la cabeza del ranking.** 249 alertas tienen un `score` igual o mayor que el del puesto 100 (el
    modelo satura en 99,99) [R]; quién entra en las 100 primeras lo decide el desempate.
-9. **Cambios de tendencia lentos.** La entrega es diaria: la web agrupa en episodios las alertas seguidas de un
-   local, pero una deriva de semanas entra poco a poco en lo esperado y el detector de la entrega no la busca.
+9. **Cambios de tendencia lentos.** La entrega es diaria y su detector no los busca. Los busca la capa de tipos
+   (apartado 2.5), pero las rampas pequeñas se le escapan: detecta el 37,5 % de las inyectadas y avisa a las 5
+   semanas, mediana [Z]. Sin un año previo no se evalúan.
 10. **Variabilidad medida con todo el periodo.** Es una decisión para un análisis retrospectivo; en producción debe
     medirse solo con el pasado (`reto.ventana_escala`).
 
@@ -452,3 +466,5 @@ pytest -q                                  # tests/test_datos_rbe.py comprueba l
 | [B] | `vigia -c config/rbe.yaml banco --semilla 7` | `5ca05f2` | 26/11/2026 |
 | [C] | `vigia calibrar` | ver [`CALIBRACION.md`](CALIBRACION.md) | 25/11/2026 |
 | [T] | `python scripts/revisar_alertas.py -c config/rbe.yaml` sobre [E] | `5ca05f2` | 26/11/2026 |
+| [Y] | `vigia detectar` (tipos en `outputs/tipos_alerta.csv`) | rama `feat/tipos-alerta` | 26/11/2026 |
+| [Z] | `vigia tipos --banco --semilla 7` | rama `feat/tipos-alerta` | 26/11/2026 |

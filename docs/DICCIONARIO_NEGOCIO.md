@@ -13,6 +13,8 @@ traducción que aplica Vigía. La columna de la izquierda no aparece nunca en pa
 | Change point de nivel | Cambio de nivel sostenido | Las ventas saltan a otro nivel y se quedan ahí |
 | Change point de pendiente | Cambio de tendencia | Las ventas se alejan poco a poco, semana tras semana |
 | Recuperación tras cambio temporal | Vuelta a niveles previos | El episodio anterior se ha cerrado |
+| Desviación agregada de la comunidad por semanas | Movimiento de zona | Toda una comunidad lleva varias semanas por encima o por debajo de lo habitual; sus locales no se avisan uno a uno por lo mismo |
+| Descuento de la estacionalidad anual propia | Ya le pasaba el año pasado | Si un local vende más cada verano, el verano no es un cambio: se compara con cómo se desviaba en esas semanas el año anterior |
 | Factor común del grupo | Restaurantes comparables, mercado | Lo que les pasa a todos los locales del país a la vez |
 | CUSUM | Desviación que se va acumulando | Muchos días un poco por debajo suman una señal clara |
 | Ventana de confirmación | Días que lleva | Cuánto tiempo dura ya |

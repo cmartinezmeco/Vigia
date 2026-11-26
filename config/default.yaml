@@ -78,6 +78,31 @@ deteccion:
   usar_isolation_forest: true
   contaminacion_if: 0.01
 
+tipos:
+  # Tipos de alerta para negocio (src/vigia/tipos.py). No cambian anomalias.csv.
+  estacional_dias: 364            # se descuenta la desviación del mismo local un año antes (mismo día de la semana)
+  estacional_semiventana: 10      # ±10 días alrededor de esa fecha
+  cambios:                        # se superponen a `deteccion` para el CUSUM de cambios de nivel y de tendencia
+    # Elegidos con `vigia tipos --banco` (docs/TIPOS_ALERTA.md): frente a los del prototipo sintético, igual
+    # recall de escalones y la mitad de cambios por serie y año en los datos sin tocar
+    cusum_h_rapido: 14.0
+    cusum_h_lento: 15.0
+    cusum_k: 0.6
+    forma_tendencia: 0.25         # >25 % de la desviación ganada tras el inicio = tendencia; si no, nivel
+    dias_vuelta: 42               # un cambio del signo contrario que empieza hasta 6 semanas después es la vuelta
+  zona:                           # movimiento de zona: una comunidad entera desviada varias semanas
+    min_pct: 0.05                 # desviación semanal mínima de la comunidad
+    semanas: 3                    # semanas seguidas con el mismo signo
+    min_locales: 5                # comunidades con menos locales no se evalúan
+    semanas_vuelta: 12            # un movimiento contrario en las 12 semanas siguientes es la vuelta a lo normal
+  banco:                          # vigia tipos --banco
+    dias: 56                      # cuánto dura cada cambio inyectado
+    rampa_dias: 42                # una rampa llega a su tamaño final en 6 semanas
+    caida: [0.65, 0.85]           # factor final de una caída inyectada
+    subida: [1.15, 1.40]
+    zona_caida: [0.82, 0.92]      # factor de una caída de toda una comunidad (5 semanas)
+    zona_subida: [1.08, 1.18]
+
 explicados:
   # Días que no pueden ser anomalía según el enunciado (src/vigia/explicados.py)
   periodo_inicio: null            # con datos del reto: 2023-08-05 (config/rbe.yaml)
