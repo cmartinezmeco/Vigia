@@ -110,6 +110,7 @@ def _claude_indesia(modelo: str, cfg: Cfg) -> LLM | None:
         cuerpo = {"model": modelo, "max_tokens": int(cfg.genai.get("max_tokens", 4000)), "system": sistema,
                   "messages": [{"role": "user", "content": usuario}], **_sin_razonamiento(modelo, cfg)}
         mensaje = _post_azure(url, url.path, cuerpo, {"anthropic-version": "2023-06-01", "x-api-key": clave})
+        llamar.uso = mensaje.get("usage") or {}             # tokens de entrada y salida, para el registro del chat
         if mensaje.get("stop_reason") in ("max_tokens", "refusal"):
             raise ValueError(f"Respuesta incompleta de Claude ({mensaje.get('stop_reason')})")
         return "".join(b["text"] for b in mensaje["content"] if b["type"] == "text")
@@ -179,6 +180,7 @@ def crear_llm(cfg: Cfg) -> LLM | None:
             def responder_azure(sistema: str, usuario: str) -> str:
                 mensaje = _post_azure(url, ruta, {"model": modelo, "instructions": sistema, "input": usuario,
                                                   "store": False}, {"api-key": clave})
+                responder_azure.uso = mensaje.get("usage") or {}
                 if mensaje.get("status") != "completed":
                     raise ValueError("Respuesta incompleta de Azure OpenAI")
                 return "".join(b["text"] for item in mensaje["output"] if item["type"] == "message"

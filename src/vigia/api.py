@@ -14,6 +14,7 @@ from .config import RAIZ, cargar_config
 from .simulacion import FICHEROS, MANIFIESTO
 
 HISTORICO_PAGINA = 50
+CHAT_DIAS = 90            # días de series que puede consultar el chat
 SERIE_DIAS = 28
 RED_DIAS = 90
 RED_LOCAL_DIAS = 7
@@ -129,6 +130,9 @@ class DatosAPI:
         self.restaurantes = {r["restaurante_id"]: r for r in self.leer("restaurantes")}
         self.cfg = cfg if cfg is not None else cargar_config()
         self._grupos: dict[str, list[dict]] = {}
+        self._fuentes_chat: dict[str, herramientas.Fuente] = {}
+        self.llm = None                 # el servidor pone aquí el modelo si hay IA configurada
+        self.registro_chat: Path | None = None
 
     def leer(self, tabla: str, **filtros) -> list[dict]:
         """Pasa los filtros al lector Parquet para cargar solo filas de interés."""
@@ -286,20 +290,32 @@ class DatosAPI:
                            "alerta_id": ids.get(f)})
         return {"dia_simulado": dia, "restaurante_id": restaurante, "canal": canal, "puntos": puntos}
 
+    def _fuente_chat(self, dia: str) -> herramientas.Fuente:
+        """Lo que pueden consultar las herramientas del chat: las alertas hasta el día simulado y las series de los
+        últimos CHAT_DIAS días. Se guarda por día: la siguiente pregunta del mismo día no vuelve a leer nada."""
+        if dia not in self._fuentes_chat:
+            desde = max(self.primera, (date.fromisoformat(dia) - timedelta(days=CHAT_DIAS - 1)).isoformat())
+            series: dict[tuple[str, str], list[dict]] = {}
+            for p in self.leer("series", fecha=(">=", desde), fecha__fin=("<=", dia)):
+                series.setdefault((p["restaurante_id"], p["canal"]), []).append(p)
+            for ps in series.values():
+                ps.sort(key=lambda p: p["fecha"])
+            self._fuentes_chat = {dia: herramientas.Fuente(self.leer("alertas", fecha=("<=", dia)),
+                                                           list(self.restaurantes.values()), series)}
+        return self._fuentes_chat[dia]
+
     def copilot(self, pregunta: str, fecha=None, alerta_id=None, idioma=None, historial=None) -> dict:
+        """Con modelo (self.llm), el chat con herramientas y memoria de chat.py; sin modelo, la plantilla."""
+        from . import chat
+
         if not pregunta.strip():
             raise ErrorAPI("Falta la pregunta.")
         dia = self._dia(fecha)
-        alertas = self.leer("alertas", alerta_id=("=", alerta_id), fecha=("<=", dia)) if alerta_id else self.leer("alertas", fecha=("=", dia))
-        if alerta_id and not alertas:
+        if alerta_id and not self.leer("alertas", alerta_id=("=", alerta_id), fecha=("<=", dia)):
             raise ErrorAPI("Alerta desconocida para el día simulado.", 404)
-        filas = self.leer("series", fecha=("=", dia))
-        series = {(p["restaurante_id"], p["canal"]): [p] for p in filas}
-        fuente = herramientas.Fuente(alertas, list(self.restaurantes.values()), series)
-        nombre, args = ("detalle_alerta", {"alerta_id": alerta_id}) if alerta_id else ("resumen_dia", {"fecha": dia})
-        res = herramientas.Herramientas(fuente, dia).ejecutar(nombre, args)
-        return {"dia_simulado": dia, "texto": res["texto"], "origen": "plantilla", "aviso": res["aviso"],
-                "herramientas": [{"nombre": nombre, "argumentos": args}], "tarjetas": res["tarjetas"], "grafico": res["grafico"]}
+        h = herramientas.Herramientas(self._fuente_chat(dia), dia)
+        r = chat.conversar(pregunta, h, self.llm, historial, idioma or "es", alerta_id, self.registro_chat)
+        return {"dia_simulado": dia, **r}
 
     def alerta(self, alerta_id: str, fecha: str | None = None) -> dict:
         dia = self._dia(fecha)

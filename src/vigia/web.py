@@ -321,6 +321,9 @@ def crear_servidor(res: Resultado | None, puerto: int = 8000, host: str = "127.0
     proveedor, modelo = genai.proveedor_y_modelo(cfg)
     salida = Path(cfg.salida.dir)
     salida = salida if salida.is_absolute() else RAIZ / salida
+    if datos_api is not None:
+        datos_api.llm = llm
+        datos_api.registro_chat = salida / "chat_registro.jsonl"     # local: outputs/ no se sube
     cerrojo = threading.Lock()
     indice = alertas_interfaz.set_index("alerta_id", drop=False)
 
