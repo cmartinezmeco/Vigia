@@ -118,7 +118,9 @@ function pintarDia(x, anim) {
   const m = $('#vista'), r = x.resumen, i = idxF(x.fecha), d = dt(i), n = x.filas.length;
   /* cabecera */
   $('#hoy-f', m).textContent = `Datos hasta el ${DSEM[d.getUTCDay()]} ${fecha(i, true)} ${FECHAS_I18N[IDI].de}${d.getUTCFullYear()}`;
-  $('[data-hoy-orig]', m).textContent = ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`;
+  /* sin el histórico del servidor, la app usa lo que lleva dentro: se avisa de cómo actualizarlo */
+  $('[data-hoy-orig]', m).textContent = ` · ${r.restaurantes_revisados} restaurantes revisados${DIA.sinteticos ? ' · datos de ejemplo' : ''}`
+    + (DIA.sinHistorico ? ' · para datos nuevos, ejecuta vigia detectar y reinicia vigia servir' : '');
   const act = tiposActivos(), na = act.length + n;
   $('[data-hoy-titulo]', m).textContent = na ? `${na} ${na === 1 ? 'cosa' : 'cosas'} que mirar ahora.` : 'Ningún restaurante se sale de lo habitual.';
   /* cifras */
