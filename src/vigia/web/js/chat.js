@@ -26,7 +26,9 @@ function responder(q, actual) {
     const ab = abiertasEn(D.hoy).filter(a => a.canal === canal && (!pv || (REST.get(a.rid) || {}).prov === pv));
     return { txt: ab.length ? `${donde}: ${ab.length === 1 ? 'hay una alerta abierta' : 'hay ' + ab.length + ' alertas abiertas'}.` : `${donde}: ahora mismo no hay ninguna alerta abierta. El canal está en su nivel.`, cards: TOP.filter(a => a.canal === canal && a.estado === 'abierta' && (!pv || a.provincia === pv)) };
   }
-  if (SIMULA.test(s)) return { txt: `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`, cards: caidasAb };
+  if (SIMULA.test(s)) return { txt: D.sinteticos
+    ? `Si las ${caidasAb.length} caídas abiertas siguen igual, en 4 semanas se dejarían de vender ${eur(ritmoCaidas * 4)} más, sobre los ${eur(sumCaidas)} ya perdidos.`
+    : `Las alertas abiertas con caída de ventas acumulan ${eur(sumCaidas)} frente a lo habitual. Los importes están escalados por restaurante.`, cards: caidasAb };
   if (/mejora|sube|subida|positiv|crece|melhor|miglior|improv|better|rising|grow/.test(s)) { const r = D.rest.slice().sort((a, b) => (b.m4 ?? 0) - (a.m4 ?? 0)).slice(0, 3); return { txt: `Los que más mejoran en 4 semanas: ${r.map(x => `${x.n} (${pct(x.m4)})`).join(', ')}.`, cards: TOP.filter(a => a.impacto_eur > 0 && a.estado === 'abierta') }; }
   if (/semana|resum|jefe|informe|chefe|relatorio|settimana|riassum|capo|rapporto|week|summar|boss|report/.test(s)) return { txt: textoInforme(), cards: [], copiar: textoInforme() };
   return { txt: 'Puedo responder sobre alertas, restaurantes, regiones, canales o la red completa. Prueba con una de estas:', cards: [], sug: true };

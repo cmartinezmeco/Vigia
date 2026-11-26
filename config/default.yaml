@@ -96,6 +96,11 @@ explicados:
   compartido_min_restaurantes: 20
 
 priorizacion:
+  rareza_ref_diaria: 8           # desviación típica relativa a la serie para agotar la componente
+  urgencia_racha_ref: 3
+  urgencia_canales_ref: 3
+  urgencia_repeticiones_ref: 2
+  urgencia_ventana_dias: 28
   impacto_ref_eur: 2500           # impacto con el que la componente económica vale 0,5
   peso_impacto: 0.5
   peso_severidad: 0.3

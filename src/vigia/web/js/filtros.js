@@ -46,7 +46,9 @@ const FILTROS = [
   ['ubi', 'Ubicación', () => opciones('ubi', UBICACION)]];
 const NOMBRE_F = { estado: v => v === 'abierta' ? 'Abiertas' : 'Cerradas', com: v => v, prov: v => v, canal: v => v, dir: v => +v < 0 ? 'Caídas' : 'Subidas', prio: v => 'Prioridad ' + v, tip: v => TIPOLOGIA[v] || v, tam: v => 'Tamaño ' + (TAMANO[v] || v).toLowerCase(), ubi: v => UBICACION[v] || v };
 const filtrosActivos = () => Object.keys(NOMBRE_F).filter(k => E.filtro[k] != null && E.filtro[k] !== '');
-const listaAlertas = () => repuntuar(aplicarFiltro(TOP, E.filtro)).sort((x, y) => (y.a.estado === 'abierta') - (x.a.estado === 'abierta') || y.sc - x.sc);
+const listaAlertas = (orden = 'prioridad') => repuntuar(aplicarFiltro(TOP, E.filtro)).sort((x, y) =>
+  (y.a.estado === 'abierta') - (x.a.estado === 'abierta') ||
+  (orden === 'desviacion' ? Math.abs(y.a.desviacion_pct) - Math.abs(x.a.desviacion_pct) : 0) || y.sc - x.sc);
 const filtroOn = (k, v) => String(E.filtro[k]) === String(v);
 /* boton: (k, v, texto, on) → html de una opción; grupo: (título, html, k) → html. Los de lista larga van en un desplegable */
 function filtrosHTML(boton, grupo) {

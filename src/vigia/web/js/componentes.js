@@ -19,7 +19,8 @@ const ic = (k, s = 18, w = 2) => `<svg width="${s}" height="${s}" viewBox="0 0 2
 /* Anillo de prioridad con el número dentro */
 function anillo(sc, size = 46, grosor = 5, col) {
   const r = (size - grosor) / 2, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, sc / 100));
-  const color = col || (sc >= 60 ? 'var(--anillo-alta, var(--baja))' : sc >= 35 ? 'var(--anillo-media, var(--ac))' : 'var(--anillo-baja, var(--tx3))');
+  const nivel = nivelTxt(sc);
+  const color = col || (nivel === 'alta' ? 'var(--anillo-alta, var(--baja))' : nivel === 'media' ? 'var(--anillo-media, var(--ac))' : 'var(--anillo-baja, var(--tx3))');
   return `<span class="anillo-p" style="width:${size}px;height:${size}px" aria-label="Prioridad ${sc} de 100"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--pista, rgba(127,127,127,.18))" stroke-width="${grosor}"/><circle class="arco" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${grosor}" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}" style="--c:${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg><b>${sc}</b></span>`;
 }
 
@@ -106,9 +107,9 @@ function acumulado(host, a, H = 120) {
   const S = serie(a), off = Math.max(0, a.t0 - S.i0), fin0 = Math.min(S.r.length - 1, a.t1 - S.i0);
   let c = 0; const acc = []; for (let i = off; i <= fin0; i++) { if (S.r[i] != null && S.e[i] != null) c += S.r[i] - S.e[i]; acc.push(c); }
   if (c && a.impacto_eur) { const f = a.impacto_eur / c; for (let i = 0; i < acc.length; i++) acc[i] *= f; c = a.impacto_eur; }
-  const proy = a.estado === 'abierta' ? (a.impacto_proyectado_4s_eur || 0) : 0, tot = acc.length + (proy ? 28 : 0), fin = c + proy;
+  const proy = D.sinteticos && a.estado === 'abierta' ? (a.impacto_proyectado_4s_eur || 0) : 0, tot = acc.length + (proy ? 28 : 0), fin = c + proy;
   const W = Math.max(240, host.clientWidth || 380), lo = Math.min(0, fin, ...acc) * 1.12, hi = Math.max(0, fin, ...acc) * 1.12 || 1;
-  const sx = W / (tot - 1), Y = v => H - (v - lo) / (hi - lo) * H, id = 'ac' + (++_gid), col = colImp(c);
+  const sx = W / Math.max(1, tot - 1), Y = v => H - (v - lo) / (hi - lo) * H, id = 'ac' + (++_gid), col = colImp(c);
   let d = ''; acc.forEach((v, i) => d += (i ? 'L' : 'M') + (i * sx).toFixed(1) + ' ' + Y(v).toFixed(1));
   const xa = (acc.length - 1) * sx;
   host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Diferencia acumulada"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".05"/><stop offset="1" stop-color="${col}" stop-opacity=".35"/></linearGradient></defs><path d="${d}L${xa} ${Y(0)}L0 ${Y(0)}Z" fill="url(#${id})"/><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ln2)"/><path class="g-linea" pathLength="1" d="${d}" fill="none" stroke="${col}" stroke-width="2.4"/>${proy ? `<path d="M${xa} ${Y(c)}L${W} ${Y(fin)}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${xa}" cy="${Y(c)}" r="4.5" fill="${col}"/>` : ''}</svg>`;

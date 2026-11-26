@@ -17,8 +17,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import explain, geo
-from .config import Cfg
+from . import explain, geo, prioritize
+from .config import Cfg, cargar_config
 from .reto import Resultado
 
 CANAL_WEB = {"sala": "Sala", "domicilio": "Domicilio", "autoking": "Autoking"}
@@ -61,14 +61,12 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
         return pd.DataFrame()
     s_idx = {sid: j for j, sid in enumerate(D.series.serie_id)}
     f_idx = {f.strftime("%Y-%m-%d"): t for t, f in enumerate(D.fechas)}
-    d = dia.copy()
+    d = prioritize.priorizar_diarias(dia, cfg)
     d["j"] = [s_idx[f"{r}|{c}"] for r, c in zip(d.restaurante_id, d.canal)]
     d["t"] = [f_idx[f] for f in d.fecha]
     d = d.sort_values(["j", "tipo", "t"])
     d["nuevo"] = (d.j != d.j.shift()) | (d.tipo != d.tipo.shift()) | (d.t - d.t.shift() > 1)
     d["ep"] = d.nuevo.cumsum()
-    p = (cfg.priorizacion if cfg is not None else {"impacto_ref_eur": 2500, "umbral_alta": 60, "umbral_media": 35})
-    ref, alta, media = float(p["impacto_ref_eur"]), float(p["umbral_alta"]), float(p["umbral_media"])
     filas = []
     for _, g in d.groupby("ep"):
         j, t0, t1 = int(g.j.iloc[0]), int(g.t.min()), int(g.t.max())
@@ -79,18 +77,15 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
         tickets_pct = (tk / tke - 1) * 100 if tke > 0 else 0.0
         tm_pct = ((real / max(tk, 1)) / (esp / max(tke, 1e-9)) - 1) * 100 if esp > 0 and tke > 0 else 0.0
         palanca = "tickets" if abs(tickets_pct) >= 2 * abs(tm_pct) else ("ticket_medio" if abs(tm_pct) >= 2 * abs(tickets_pct) else "ambos")
-        zmax = float(g.score.max())
+        zmax = float(g.rareza.max())
+        ultimo = g.iloc[-1]
         dias = int(t1 - t0 + 1)
-        I = abs(imp) / (abs(imp) + ref)
-        S = min(zmax / 12, 1.0)
-        P = min(dias / 3, 1.0)
-        score = 100 * I ** 0.5 * S ** 0.3 * P ** 0.2 * (1 if g.tipo.iloc[0] == "caida" else 0.8)
         merc = float(np.expm1(np.nanmean(res.mercado_v[t0:t1 + 1, j])) * 100)
         filas.append({
             "j": j, "t_ini": t0, "t_fin": t1, "restaurante_id": s.restaurante_id, "canal_reto": s.canal,
             "restaurante": f"{s.restaurante_id} · {_nombre_prov(s.provincia)}", "marca": "Burger King", "pais": "ES",
             "provincia": _nombre_prov(s.provincia), "zona": _nombre_prov(s.comunidad_autonoma), "tipologia": s.tipologia,
-            "canal": CANAL_WEB[s.canal], "metrica": g.metrica.iloc[g.score.values.argmax()],
+            "canal": CANAL_WEB[s.canal], "metrica": ultimo.metrica,
             "tipo_alerta": "puntual", "direccion": "caída" if g.tipo.iloc[0] == "caida" else "subida",
             "fecha_inicio": D.fechas[t0], "fecha_fin": D.fechas[t1], "fecha_deteccion": D.fechas[t1], "dias": dias,
             "dia_semana": DIAS[D.fechas[t0].dayofweek],
@@ -102,11 +97,14 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
             "ticket_medio_pct": round(tm_pct, 1), "comparables_pct": round(merc, 1), "calendario": "",
             "calendario_cerca": False, "confianza": "Alta" if zmax >= 10 else "Media" if zmax >= 6.5 else "Baja",
             "confianza_motivo": f"se aleja {zmax:.1f} veces de su variabilidad habitual",
-            "severidad": round(zmax, 2), "persistencia": dias, "comp_impacto": round(I, 3), "rareza": round(zmax, 2),
-            "score": round(score, 1), "agrupada_en": "", "n_restaurantes": 1,
+            "severidad": round(zmax, 2), "persistencia": dias, "rareza": round(zmax, 2),
+            "impacto_diario_eur": round(ultimo.impacto_eur, 2),
+            "comp_impacto": ultimo.comp_impacto, "comp_rareza": ultimo.comp_rareza, "comp_urgencia": ultimo.comp_urgencia,
+            "urgencia": ultimo.urgencia, "racha_dias": int(ultimo.racha_dias), "canales_dia": int(ultimo.canales_dia),
+            "repeticiones_recientes": int(ultimo.repeticiones_recientes),
+            "score": ultimo.prioridad_puntos, "prioridad": ultimo.prioridad, "agrupada_en": "", "n_restaurantes": 1,
         })
     ep = pd.DataFrame(filas)
-    ep["prioridad"] = np.where(ep.score >= alta, "Alta", np.where(ep.score >= media, "Media", "Baja"))
     ep = ep.sort_values("score", ascending=False).reset_index(drop=True)
     ep.insert(0, "alerta_id", [f"A{i + 1:05d}" for i in range(len(ep))])
     # Otros canales del mismo restaurante con alerta solapada, y alertas previas de la serie en 12 meses
@@ -226,9 +224,13 @@ def datos_front(res: Resultado, ep: pd.DataFrame, importancia: pd.DataFrame | No
         iv = importancia[importancia.modelo == importancia.modelo.iloc[0]].head(10)
         imp = [[r.nombre, round(float(r.importancia) * 100, 1)] for r in iv.itertuples()]
     g = metricas or {}
+    p = (D.cfg if D.cfg is not None else cargar_config()).priorizacion
     return {"hoy": int(HOY), "i0": int(I0), "L": int(L), "f0": D.fechas[0].strftime("%Y-%m-%d"),
             "hasta": D.fechas[-1].strftime("%Y-%m-%d"), "generado": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M"),
             "sinteticos": False, "rest": rest,
+            "prioridad_diaria": {"pesos": {"wi": 100 * p.peso_impacto, "ws": 100 * p.peso_severidad,
+                                          "wp": 100 * p.peso_persistencia},
+                                 "alta": p.umbral_alta, "media": p.umbral_media, "ventana": p.urgencia_ventana_dias},
             "mapa": {"vb": vb, "propios": " ".join(p["d"] for p in M["paises"] if p["iso"] in ("ES",)),
                      "otros": " ".join(p["d"] for p in M["paises"] if p["iso"] not in ("ES",))},
             "top": top_items, "series": {}, "mat": mat, "sem": sem, "semA": sem_a, "semR": sem_r, "todas": todas,

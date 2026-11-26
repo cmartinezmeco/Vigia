@@ -27,7 +27,7 @@ const tipoTxt = a => (a.direccion ? a.direccion === 'subida' : a.dir > 0) ? 'Sub
 const colImp = v => v < 0 ? 'var(--baja)' : 'var(--pos)';
 
 /* ---------------------------------------------------------------- estado común */
-const E = { w: { wi: 50, ws: 30, wp: 20 }, planes: {}, tareas: [], hechas: new Set(), valor: {}, escritas: new Set(), dibujadas: new Set(), sonido: false, sel: null, filtro: {}, cp: [] };
+const E = { w: { ...(D.prioridad_diaria?.pesos || { wi: 50, ws: 30, wp: 20 }) }, planes: {}, tareas: [], hechas: new Set(), valor: {}, escritas: new Set(), dibujadas: new Set(), sonido: false, sel: null, filtro: {}, cp: [] };
 
 /* ---------------------------------------------------------------- tareas, avisos, celebración */
 function aviso(txt, deshacer, icono = 'ok') {

@@ -54,6 +54,7 @@ const SECCIONES = [['resumen', 'Resumen'], ['grafico', 'Ventas'], ['plan', 'Qué
 const pasosPlan = plan => plan.map((p, i) => `<li data-paso="${p.k}"><span class="pp-n">${i + 1}</span><span><b>${esc(p.t)}</b>${p.d ? `<small>${esc(p.d)}</small>` : ''}</span><span class="pp-ok">${ic('ok', 14, 3)}</span></li>`).join('');
 function htmlPanel(a) {
   const sc = scoreDe(a), c = colImp(a.impacto_eur), ab = a.estado === 'abierta', plan = planIA(a);
+  const proyeccion = D.sinteticos && ab;
   const sec = (id, tit, cuerpo, extra = '') => `<section class="p-sec" id="ps-${id}" data-sec="${id}"><button class="p-cab" aria-expanded="true" aria-controls="pc-${id}"><span>${tit}</span><span class="p-chev">${ic('abajo', 16, 2.2)}</span></button><div class="p-cuerpo" id="pc-${id}"><div class="p-in">${extra ? `<div class="p-herr">${extra}</div>` : ''}${cuerpo}</div></div></section>`;
   return `
   <header class="p-head">
@@ -69,7 +70,7 @@ function htmlPanel(a) {
       <div class="p-ia"><span class="ia-et">${ic('chispa', 14)} <span data-ia-et>Explicación · cifras comprobadas</span></span><p class="p-expl"></p></div>
       <div class="p-hechos">
         <div><small>Diferencia</small><b class="num" style="color:${c}" data-cuenta="${a.impacto_eur}" data-fmt="eur">${eur(a.impacto_eur)}</b><small>${pct(a.desviacion_pct)} sobre lo habitual</small></div>
-        <div><small>${ab ? 'Si sigue igual, 4 semanas' : 'Nivel en el episodio'}</small><b class="num">${ab ? eur(a.impacto_proyectado_4s_eur) : pct(a.desviacion_actual_pct)}</b><small>${ab ? 'más a sumar' : 'frente a su nivel anterior'}</small></div>
+        <div><small>${proyeccion ? 'Si sigue igual, 4 semanas' : 'Nivel en el episodio'}</small><b class="num">${proyeccion ? eur(a.impacto_proyectado_4s_eur) : pct(a.desviacion_actual_pct)}</b><small>${proyeccion ? 'más a sumar' : 'frente a lo habitual'}</small></div>
         <div><small>Palanca</small><b class="num">${pct(a.tickets_pct)}</b><small>tickets · ticket medio ${pct(a.ticket_medio_pct)}</small></div>
         <div><small>Vendido</small><b class="num">${eurK(a.real_eur).replace('+', '')}</b><small>habitual ${eurK(a.esperado_eur).replace('+', '')}</small></div>
       </div>`)}
@@ -84,22 +85,25 @@ function htmlPanel(a) {
       <form class="p-pide" data-replan><label class="oculto" for="rp-${a.alerta_id}">Indicación para la IA</label><input id="rp-${a.alerta_id}" autocomplete="off" maxlength="300" placeholder="Pide un cambio: «el gerente está de vacaciones»…"><button class="btn" type="submit">${ic('chispa', 14)} Rehacer el plan</button></form>`)}
     ${sec('ruido', 'Por qué no es ruido', `<ul class="p-lista">${contexto(a).map(([k, v]) => `<li><span>${k}</span><span>${esc(v)}</span></li>`).join('')}</ul><p class="p-nota">${esc(a.confianza_motivo || '')}</p>`)}
     ${sec('prioridad', 'Por qué tiene esta prioridad', `<div data-desglose></div>
-      <details class="p-pesos"><summary>Ajustar los pesos</summary><div class="pesos">${[['wi', 'Euros en juego'], ['ws', 'Severidad'], ['wp', 'Duración']].map(([k, n]) => `<label><span>${n}<b class="num" data-vw="${k}">${E.w[k]}</b></span><input type="range" min="0" max="100" value="${E.w[k]}" data-w="${k}"></label>`).join('')}</div></details>`)}
+      <details class="p-pesos"><summary>Ajustar los pesos</summary><div class="pesos">${[['wi', 'Euros en juego'], ['ws', 'Severidad'], ['wp', a.comp_urgencia == null ? 'Duración' : 'Urgencia']].map(([k, n]) => `<label><span>${n}<b class="num" data-vw="${k}">${E.w[k]}</b></span><input type="range" min="0" max="100" value="${E.w[k]}" data-w="${k}"></label>`).join('')}</div></details>`)}
     ${sec('impacto', 'Impacto', `<div class="p-dos"><div><small class="et">${a.impacto_eur < 0 ? 'Lo que se ha dejado de vender' : 'Lo que se ha vendido de más'}</small><div data-acum></div><div class="p-acum-pie"></div></div>
-      ${ab ? `<div class="p-sim${a.impacto_eur > 0 ? ' pos' : ''}"><small class="et">${a.impacto_eur > 0 ? '¿Cuánto suma si se mantiene?' : '¿Cuánto cuesta esperar?'}</small><p>${a.impacto_eur > 0 ? 'Si sigue así durante' : 'Si se corrige dentro de'} <b class="num" data-sim-n>4 semanas</b></p><input type="range" min="1" max="12" value="4" data-sim aria-label="Semanas"><b class="p-sim-v num" data-sim-v></b><small data-sim-d></small></div>`
-        : `<div class="p-sim"><small class="et">Cómo terminó</small><p>Duró ${a.dias} días y se cerró el ${fecha(a.t1, true)}. Vigía avisó ${a.td - a.t0} días después de empezar.</p></div>`}</div>`)}
+      ${proyeccion ? `<div class="p-sim${a.impacto_eur > 0 ? ' pos' : ''}"><small class="et">${a.impacto_eur > 0 ? '¿Cuánto suma si se mantiene?' : '¿Cuánto cuesta esperar?'}</small><p>${a.impacto_eur > 0 ? 'Si sigue así durante' : 'Si se corrige dentro de'} <b class="num" data-sim-n>4 semanas</b></p><input type="range" min="1" max="12" value="4" data-sim aria-label="Semanas"><b class="p-sim-v num" data-sim-v></b><small data-sim-d></small></div>`
+        : D.sinteticos ? `<div class="p-sim"><small class="et">Cómo terminó</small><p>Duró ${a.dias} días y se cerró el ${fecha(a.t1, true)}. Vigía avisó ${a.td - a.t0} días después de empezar.</p></div>`
+        : '<p class="p-nota">Los importes están escalados por restaurante. Para comparar locales, consulta también la desviación porcentual.</p>'}</div>`)}
     ${sec('pregunta', 'Pregunta sobre esta alerta', `<div class="p-sug">${['¿Por qué puede ser?', '¿Ha pasado antes aquí?', 'Redacta un correo al gerente'].map(x => `<button class="chip-b" data-pq="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <form class="p-pide" data-pqf><label class="oculto" for="pq-${a.alerta_id}">Tu pregunta</label><input id="pq-${a.alerta_id}" autocomplete="off" maxlength="400" placeholder="O escribe tu pregunta sobre esta alerta…"><button class="btn" type="submit">${ic('enviar', 14)} Preguntar</button></form><div class="p-resp"></div>`)}
-    ${sec('fuentes', 'De dónde sale cada cifra', `<div class="p-fuentes"><p><b>Diferencia.</b> Suma de real − esperado del ${fecha(a.t0)} al ${fecha(a.t1)}: ${eur(a.real_eur)} frente a ${eur(a.esperado_eur)}. <code>prioritize.py · impacto_eur</code></p><p><b>Palanca.</b> Ventas = tickets × ticket medio en el mismo periodo. <code>prioritize.py · palanca</code></p><p><b>Proyección.</b> Desviación actual aplicada a lo habitual de las próximas 4 semanas. <code>prioritize.py · impacto_proyectado_4s</code></p><p><b>Detección.</b> Nivel reciente frente al previo, por día de la semana, confirmado por un segundo modelo. <code>detect.py</code></p></div>`)}
+    ${sec('fuentes', 'De dónde sale cada cifra', `<div class="p-fuentes"><p><b>Diferencia.</b> Suma de real − esperado del ${fecha(a.t0)} al ${fecha(a.t1)}: ${eur(a.real_eur)} frente a ${eur(a.esperado_eur)}.</p><p><b>Palanca.</b> Ventas = tickets × ticket medio en el mismo periodo.</p>${D.sinteticos ? '<p><b>Proyección.</b> Desviación actual aplicada a lo habitual de las próximas 4 semanas.</p>' : ''}<p><b>Detección.</b> Comparación con lo habitual para ese restaurante y canal.</p></div>`)}
     <div class="p-valor"><b>¿Te ha servido?</b>${[['real', 'Sí, era real'], ['explicada', 'Tenía explicación'], ['falsa', 'Falsa alarma']].map(([k, n]) => `<button class="chip-b ${E.valor[a.alerta_id] === k ? 'on' : ''}" data-val="${k}">${n}</button>`).join('')}</div>
   </div>`;
 }
 function desglose(host, a) {
   const { wi, ws, wp } = E.w, tt = wi + ws + wp || 1, sc = scoreDe(a);
   const ci = wi * a.comp_impacto / tt, cs = ws * a.severidad / tt, cp = wp * a.persistencia / tt, s = ci + cs + cp || 1;
-  const p = [ci / s * sc, cs / s * sc, cp / s * sc];
+  const diaria = a.comp_urgencia != null;
+  const p = diaria ? componentesPrioridad(a) : [ci / s * sc, cs / s * sc, cp / s * sc];
+  const urgencia = diaria ? `<p class="p-nota">Urgencia ${esc(a.urgencia.toLowerCase())} el ${fecha(a.t1)}. ${a.racha_dias} días seguidos en este canal · ${a.canales_dia} canales con alerta ese día · ${a.repeticiones_recientes} episodios previos del mismo tipo en ${D.prioridad_diaria.ventana} días.</p>` : '';
   host.innerHTML = `<div class="dg-barra"><i style="width:${p[0].toFixed(1)}%;background:var(--d1)"></i><i style="width:${p[1].toFixed(1)}%;background:var(--d2)"></i><i style="width:${p[2].toFixed(1)}%;background:var(--d3)"></i></div>
-    <ul class="p-lista"><li><span><i class="dg-c" style="background:var(--d1)"></i>Euros en juego · peso ${wi}</span><b class="num">+${p[0].toFixed(0)}</b></li><li><span><i class="dg-c" style="background:var(--d2)"></i>Severidad · peso ${ws}</span><b class="num">+${p[1].toFixed(0)}</b></li><li><span><i class="dg-c" style="background:var(--d3)"></i>Duración · peso ${wp}</span><b class="num">+${p[2].toFixed(0)}</b></li><li><span><b>Total</b></span><b class="num">${sc} de 100 · prioridad ${nivelTxt(sc)}</b></li></ul>`;
+    <ul class="p-lista"><li><span><i class="dg-c" style="background:var(--d1)"></i>Euros en juego${diaria ? ' ese día' : ''} · peso ${wi}</span><b class="num">+${p[0].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d2)"></i>Severidad · peso ${ws}</span><b class="num">+${p[1].toFixed(1)}</b></li><li><span><i class="dg-c" style="background:var(--d3)"></i>${diaria ? 'Urgencia' : 'Duración'} · peso ${wp}</span><b class="num">+${p[2].toFixed(1)}</b></li><li><span><b>Total</b></span><b class="num">${sc} de 100 · prioridad ${nivelTxt(sc)}</b></li></ul>${urgencia}`;
 }
 /* Conecta el panel: escritura de la IA, gráfico, índice con scrollspy, plegado, acciones */
 function activarPanel(root, a, cb = {}) {
