@@ -85,10 +85,10 @@ def _claves(a: pd.DataFrame) -> set:
 
 
 def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
-                 umbrales_z=(3.0, 3.5, 4.0, 4.5, 5.0, 5.5), bandas=(0.25, 0.30, 0.35, 0.40, 0.45)) -> dict:
-    """Cómo cambian las alertas al mover los dos umbrales de la definición (sin etiquetas).
+                 umbrales_z=(3.0, 3.5, 4.0, 4.5, 5.0, 5.5)) -> dict:
+    """Cómo cambian las alertas al mover el umbral de variabilidad de la definición (sin etiquetas).
 
-    - error típico de un día normal frente a lo esperado (para situar la banda de materialidad);
+    - error típico de un día normal frente a lo esperado;
     - frecuencia con que un día normal supera cada umbral de variabilidad, frente a lo que daría el azar puro
       (distribución normal), para situar el umbral estadístico;
     - para cada valor: alertas, candidatos que caen en días de evento general y alertas que se mantienen
@@ -114,19 +114,15 @@ def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
                                    "azar_1_de": int(round(1 / (1 - (1 - erfc(z / sqrt(2))) ** 2))),
                                    "dias_reales": int((zn > z).sum())} for z in umbrales_z}
 
-    def barrido(param, valores):
+    def barrido(valores):
         filas, previo = [], None
-        for v in valores:
-            kw = {"umbral_z": v} if param == "z" else {"banda": (1 - v, 1 + v)}
-            a = reto.alertas_historicas(res, **kw)
-            u = kw.get("umbral_z", reto.UMBRAL_Z)
-            b = kw.get("banda", (1 - reto.BANDA_PCT, 1 + reto.BANDA_PCT))
+        for u in valores:
+            a = reto.alertas_historicas(res, umbral_z=u)
             with np.errstate(all="ignore"):
-                cand = normal & ((((D.V / res.esperado_v) < b[0]) | ((D.V / res.esperado_v) > b[1])) & (np.abs(res.zv) > u)
-                                 | (((D.K / res.esperado_k) < b[0]) | ((D.K / res.esperado_k) > b[1])) & (np.abs(res.zk) > u))
+                cand = normal & ((np.abs(res.zv) > u) | (np.abs(res.zk) > u))
             n_cand = int(cand.sum())
             k = _claves(a)
-            fila = {"valor": v, "alertas": len(a), "candidatos": n_cand,
+            fila = {"valor": u, "alertas": len(a), "candidatos": n_cand,
                     "en_eventos_generales_pct": round(100 * (n_cand - len(a)) / max(n_cand, 1), 1)}
             if previo is not None:
                 fila["se_mantienen_pct"] = round(100 * len(k & previo) / max(len(previo), 1), 1)
@@ -135,8 +131,7 @@ def sensibilidad(D: reto.Datos, res: reto.Resultado | None = None,
             previo = k
         return filas
 
-    inf["umbral_variabilidad"] = barrido("z", umbrales_z)
-    inf["banda_pct"] = barrido("banda", bandas)
+    inf["umbral_variabilidad"] = barrido(umbrales_z)
     return inf
 
 
@@ -148,8 +143,7 @@ def resumen_sensibilidad(s: dict) -> str:
          "Con qué frecuencia un día normal supera cada umbral de variabilidad (real frente a azar puro):"]
     for z, v in s["frecuencia_z"].items():
         L.append(f"   > {z}: 1 de cada {v['real_1_de']:,} días ({v['dias_reales']:,} días) · por azar: 1 de cada {v['azar_1_de']:,}")
-    for nombre, clave, fmt in ((f"Umbral de variabilidad (banda fija ±{reto.BANDA_PCT:.0%})", "umbral_variabilidad", "×{}"),
-                               (f"Banda de cambio (umbral de variabilidad fijo ×{reto.UMBRAL_Z:g})", "banda_pct", "±{}")):
+    for nombre, clave, fmt in (("Umbral de variabilidad", "umbral_variabilidad", "×{}"),):
         L += ["", nombre + ":"]
         for f in s[clave]:
             extra = f" · se mantienen {f['se_mantienen_pct']} % de las anteriores · {f['nuevas']:,} nuevas" if "nuevas" in f else ""

@@ -21,7 +21,7 @@ modelo, qué aporta y cómo aportaría más con etiquetas de negocio.
 | Mismo test sin el filtro final | igual | etiquetas de nuestra regla | F1 0,960 · precisión 0,923 · recall 1,000 |
 | Regla sencilla del README | test 10/2025–09/2026 | etiquetas de nuestra regla | F1 0,149 · precisión 0,082 · recall 0,811 |
 | Búsqueda de hiperparámetros | entrena hasta 09/2024 · elige con **10/2024–09/2025** · test **10/2025–09/2026** | etiquetas de nuestra regla | 8 configuraciones entre 0,999 y 1,000 en validación; en test, 1,000 |
-| Análisis de sensibilidad de los umbrales | todo el periodo | nada (no usa etiquetas): cuenta alertas y días de evento general | codo en ×4; entre ±25 % y ±35 % no cambia ninguna alerta |
+| Análisis de sensibilidad de los umbrales | todo el periodo | nada (no usa etiquetas): cuenta alertas y días de evento general | codo en ×4 |
 
 **Qué significa cada métrica**:
 - **Precisión**: de las alertas que da el modelo, cuántas son anomalía según la definición.
@@ -48,14 +48,13 @@ los que vieron al entrenar (ver 5.3).
 
 ## 2. Qué es una anomalía (la regla)
 
-Un día es anomalía si cumple **las cuatro condiciones**:
+Un día es anomalía si cumple **las tres condiciones**:
 
 | # | Condición | Parámetro |
 |---|---|---|
-| 1 | Cambio **material** frente a lo esperado, en ventas o tickets | al menos un **30 %**: por debajo del 70 % o por encima del 130 % de lo esperado |
-| 2 | Cambio **extremo para ese local y canal** | más de **4 veces** su variabilidad habitual |
-| 3 | El día **no está explicado** | paso 1 |
-| 4 | **No es un evento general** | no se mueve a la vez el **25 %** de los locales de su comunidad ni el **5 %** de España (mínimo 8 locales) |
+| 1 | Cambio **extremo para ese local y canal**, en ventas o tickets | más de **4 veces** su variabilidad habitual |
+| 2 | El día **no está explicado** | paso 1 |
+| 3 | **No es un evento general** | no se mueve a la vez el **25 %** de los locales de su comunidad ni el **5 %** de España (mínimo 8 locales) |
 
 - **Lo esperado** = mediana del mismo día de la semana en las **4 semanas anteriores** (mínimo 3 con dato), como la
   referencia del enunciado, × **evolución de la cadena** ese día y canal (mediana de real / esperado en todos los
@@ -74,7 +73,6 @@ Código: `reto.referencia_historica` y `reto.alertas_historicas`. Umbrales: bloq
 | Parámetro | Valor | Justificación |
 |---|---|---|
 | Ventana | 4 semanas (mínimo 3 con dato) | La del enunciado; se adapta rápido a los cambios de nivel de cada local |
-| Banda | ±30 % | Suelo de materialidad, fácil de explicar a negocio: entre ±25 % y ±35 % no cambia ninguna alerta, porque quien filtra es la variabilidad |
 | Variabilidad | ×4 | Codo del análisis de sensibilidad |
 | Eventos generales | 25 % comunidad / 5 % España | Proporciones: valen igual en comunidades grandes y pequeñas |
 
@@ -84,22 +82,18 @@ objetivo, que es encontrar problemas de un local.
 
 | Umbral de variabilidad | ×3 | ×3,5 | **×4** | ×4,5 | ×5 | ×5,5 |
 |---|---|---|---|---|---|---|
-| Alertas | 13.652 | 9.725 | **6.136** | 3.931 | 2.750 | 1.978 |
-| Candidatos que son eventos generales | 37,5 % | 15,2 % | **9,1 %** | 9,0 % | 8,3 % | 8,7 % |
+| Alertas | 13.635 | 9.726 | **6.136** | 3.931 | 2.750 | 1.978 |
+| Candidatos que son eventos generales | 37,6 % | 15,2 % | **9,1 %** | 9,0 % | 8,3 % | 8,7 % |
 
-- **De ×3 a ×4, subir el umbral limpia ruido**: la parte de eventos generales cae del 37,5 % al 9,1 %.
+- **De ×3 a ×4, subir el umbral limpia ruido**: la parte de eventos generales cae del 37,6 % al 9,1 %.
 - **A partir de ×4 ya no limpia nada** (se queda en torno al 9 %): solo se pierden alertas de locales.
 - **×4 es el umbral más bajo en el que el ruido deja de bajar**: por debajo salta ruido; por encima solo se pierden
   alertas buenas.
 - Las ventas tienen colas gruesas: en días normales ×4 se supera 1 de cada 161 días (por azar, 1 de cada 7.894). Por
-  eso un umbral estadístico no basta: hacen falta la materialidad y el filtro de eventos generales.
-
-| Banda | ±25 % | **±30 %** | ±35 % | ±40 % | ±45 % |
-|---|---|---|---|---|---|
-| Alertas | 6.136 | **6.136** | 6.135 | 6.108 | 6.081 |
-
-La banda es un suelo de materialidad: entre ±25 % y ±35 % no cambia ninguna alerta, y a partir de ±40 % empieza a
-quitar alertas extremas. ±30 % garantiza que toda alerta sea un cambio de al menos un 30 % y se explica fácil.
+  eso un umbral estadístico no basta: hace falta el filtro de eventos generales.
+- **No hace falta un porcentaje mínimo de cambio.** Probamos a exigir además un cambio de al menos un 10 %, 20 % o
+  30 %, y salen exactamente las mismas alertas: superar ×4 la variabilidad propia ya supone siempre un cambio grande.
+  Una condición que no cambia nada solo complica la definición, así que la quitamos.
 
 ## 4. El modelo (XGBoost)
 
@@ -123,7 +117,7 @@ mínimo por hoja 10. Elegida con la búsqueda del apartado 5.2.
 **Para la entrega**: validación cruzada por bloques de 4 semanas en 4 grupos; cada día lo decide un modelo que no ha
 visto su bloque. Alerta si probabilidad ≥ 0,5; `score` = probabilidad × 100.
 
-**Variables más importantes**: desviación de tickets frente a las 4 semanas anteriores (87 %), cambio material y extremo
+**Variables más importantes**: desviación de tickets frente a las 4 semanas anteriores (87 %), cambio extremo
 para el local (4 %), locales de la comunidad y de España que se mueven ese día (≈4 %).
 
 Código: `clasificador.py`.
@@ -213,7 +207,8 @@ calendario, evolución de la cadena, variabilidad propia y eventos generales.
 
 Con una regla fija como "verdad", el modelo tiene poco que aprender: su mejor resultado posible es repetir la regla.
 Con etiquetas de la empresa, el modelo descubre lo que la regla no ve, por ejemplo:
-- una caída del 35 % en un autoking de autopista, que la regla deja fuera por no llegar a la banda, pero que suele
+- una caída del 35 % en un autoking de autopista, que la regla deja fuera porque en ese local no es
+  tan raro, pero que suele
   ser una avería;
 - una subida fuerte que la regla marca y que siempre resulta ser una promoción local, y por tanto no hay que revisarla.
 

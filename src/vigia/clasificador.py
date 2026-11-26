@@ -31,11 +31,10 @@ def _referencias(D: Datos) -> dict:
 
 
 def _cumple(r: reto.Resultado) -> np.ndarray:
-    """+1 / -1 si el día cumple la parte local de la definición (material y extremo) subiendo / bajando, si no 0."""
+    """+1 / -1 si el día cumple la parte local de la definición (extremo para la serie) subiendo / bajando, si no 0."""
     with np.errstate(all="ignore"):
-        lv, lk = np.log(r.D.V / r.esperado_v), np.log(r.D.K / r.esperado_k)
-        cv = (np.abs(np.expm1(lv)) > reto.BANDA_PCT) & (np.abs(r.zv) > reto.UMBRAL_Z)
-        ck = (np.abs(np.expm1(lk)) > reto.BANDA_PCT) & (np.abs(r.zk) > reto.UMBRAL_Z)
+        cv = np.abs(r.zv) > reto.UMBRAL_Z
+        ck = np.abs(r.zk) > reto.UMBRAL_Z
     usa_k = ck & (~cv | (np.abs(np.nan_to_num(r.zk)) > np.abs(np.nan_to_num(r.zv))))
     z = np.where(usa_k, r.zk, r.zv)
     return np.where(cv | ck, np.sign(np.nan_to_num(z)), 0.0)

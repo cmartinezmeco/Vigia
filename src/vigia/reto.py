@@ -278,7 +278,6 @@ def alertas(res: Resultado, umbral_z: float = 4.0, min_desv: float = 0.30, max_d
 # Umbrales de la definición: viven en config/rbe.yaml (bloque `reto`) y los elige `vigia calibrar`
 UMBRALES = dict(cargar_config(RAIZ / "config" / "rbe.yaml")["reto"])
 UMBRAL_Z = float(UMBRALES["umbral_z"])                  # veces la variabilidad propia de la serie
-BANDA_PCT = float(UMBRALES["banda_pct"])                # |real / esperado − 1| a partir del que el cambio importa
 NEUTRO_COMUNIDAD = float(UMBRALES["neutro_comunidad"])  # día compartido: parte de los locales de una comunidad…
 NEUTRO_ESPANA = float(UMBRALES["neutro_espana"])        # …o de toda España
 NEUTRO_MIN_LOCALES = int(UMBRALES["neutro_min_locales"])
@@ -353,19 +352,18 @@ def referencia_historica(D: Datos, semanas: int = SEMANAS, min_semanas: int = MI
 
 
 def alertas_historicas(res: Resultado, umbral_z: float = UMBRAL_Z,
-                       banda: tuple = (1 - BANDA_PCT, 1 + BANDA_PCT),
                        frac_comunidad: float = NEUTRO_COMUNIDAD, frac_espana: float = NEUTRO_ESPANA,
                        min_comunidad: int = NEUTRO_MIN_LOCALES) -> pd.DataFrame:
-    """Anomalía: un cambio material (fuera de la banda de ±BANDA_PCT) que además es extremo para esa serie
-    (varias veces su variabilidad habitual). Los días en que se desvía a la vez una parte grande de los locales
-    de una comunidad o de España son eventos generales (neutros: Fallas, DANA, apagón…) y no se alertan."""
+    """Anomalía: un cambio extremo para esa serie (varias veces su variabilidad habitual). Los días en que se
+    desvía a la vez una parte grande de los locales de una comunidad o de España son eventos generales (neutros:
+    Fallas, DANA, apagón…) y no se alertan."""
     D = res.D
     V, K = D.V, D.K
     hay = ~np.isnan(V)
     with np.errstate(all="ignore"):
         rv, rk = V / res.esperado_v, K / res.esperado_k
-        cv = ((rv < banda[0]) | (rv > banda[1])) & (np.abs(res.zv) > umbral_z)
-        ck = ((rk < banda[0]) | (rk > banda[1])) & (np.abs(res.zk) > umbral_z)
+        cv = np.abs(res.zv) > umbral_z
+        ck = np.abs(res.zk) > umbral_z
     cand = hay & ~res.explicado & (cv | ck)
     # Días neutros: muchos restaurantes desviados a la vez (Fallas, DANA, apagón, finales…)
     rest = D.series.restaurante_id.values
