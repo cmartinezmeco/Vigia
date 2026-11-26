@@ -521,7 +521,8 @@ def test_hoy_es_el_estado_actual_con_los_cambios_abiertos(navegador, resultado, 
     serie = {"i0": hoy - n + 1, "r": [1000 if i < 30 else 700 for i in range(n)], "e": [1000] * n}
     base = {"ambito": "local", "rid": rid, "canal": "sala", "com": "norte", "prov": "norte", "sube": False,
             "t0": hoy - 29, "td": hoy - 20, "t1": hoy, "dias": 30, "abierta": True, "pct": -30.0, "eur": -9000,
-            "locales": 1, "en_zona": False, "revisar": "Qué cambió ese día.", **serie}
+            "locales": 1, "en_zona": False, "revisar": "Qué cambió ese día.", **serie,
+            "semanal": {"umbral": 27.5, "semanas": 2, "t": hoy - 10, "dias": 10, "eur": 3000}}
     datos["tipos"] = [
         {**base, "id": "C0001", "tipo": "cambio_nivel", "titulo": "Sala de prueba: vende un 30 % menos", "texto": "Texto."},
         {**base, "id": "C0002", "tipo": "cambio_tendencia", "en_zona": True, "titulo": "Dentro de su zona", "texto": "T."},
@@ -547,6 +548,11 @@ def test_hoy_es_el_estado_actual_con_los_cambios_abiertos(navegador, resultado, 
     pg.locator("#hoy-ahora .ah-c").first.click()
     pg.wait_for_selector("#ficha-tipo[open]")
     assert "Algo común." in pg.locator("#ficha-tipo").inner_text()
+    pg.keyboard.press("Escape")
+    pg.locator(".ah-seg [data-ah=cambio_nivel]").click()
+    pg.locator("#hoy-ahora .ah-c").first.click()
+    pg.wait_for_selector("#ficha-tipo[open] .ah-f-sem")
+    assert "10 días antes" in pg.locator("#ficha-tipo .ah-f-sem").inner_text()
     pg.keyboard.press("Escape")
     _ir(pg, "alertas")
     assert pg.locator("#mos .ah-c").count() == 2

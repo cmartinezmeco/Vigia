@@ -87,6 +87,7 @@ redacta con IA; sin ella, responde con plantillas.
 | `vigia evaluar` | Validación temporal: entrena hasta el 30/09/2025 y mide el último año → `outputs/evaluacion.json` | 1 min 43 s |
 | `vigia banco` | Banco de pruebas con anomalías inyectadas y las métricas del reto → `outputs/rbe/banco.json` | — |
 | `vigia calibrar` | Elige los umbrales de la definición con validación temporal | — |
+| `vigia tipos --ventaja` | Cuántos días antes avisa Vigía que una revisión semanal → `outputs/rbe/ventaja.json` (necesita `vigia detectar`) | — |
 | `vigia tipos --banco` | Mide los cambios de nivel, de tendencia y de zona con cambios inyectados → `outputs/rbe/banco_tipos.json` | 50 s |
 | `pytest -q` | Las pruebas, con datos inventados (las de navegador necesitan Playwright) | 2-5 min |
 

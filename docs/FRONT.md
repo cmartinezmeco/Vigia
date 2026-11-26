@@ -50,7 +50,8 @@ temporal en tres bandas.
   tendencia y los movimientos de zona abiertos (`tipos.py`, [`TIPOS_ALERTA.md`](TIPOS_ALERTA.md)), filtrables por
   tipo. Cada tarjeta lleva desde cuándo, cuántos días, los euros acumulados y su gráfico con el tramo del cambio
   (local: ventas en media de 7 días frente a lo habitual; zona: la comunidad semana a semana). Al pulsarla se abre
-  su ficha con qué pasa, qué conviene revisar y qué significa el tipo. Los cambios de un local dentro de un
+  su ficha con qué pasa, «¿Y sin Vigía?» (cuándo lo habría visto una revisión semanal con los mismos avisos al año y
+  cuántos días antes avisó Vigía, `ventaja.py`), qué conviene revisar y qué significa el tipo. Los cambios de un local dentro de un
   movimiento de su comunidad no se cuentan aparte. Después, el briefing en baraja (una carta por día atípico,
   con su gráfico y el plan de la IA para aceptarlo), la red semana a semana, el simulador «¿y si no hacemos
   nada?», la bandeja de tareas y el pulso por comunidad.

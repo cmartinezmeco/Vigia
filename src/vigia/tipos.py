@@ -132,11 +132,28 @@ def cambios(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.
 
 
 # ------------------------------------------------------------------ movimiento de zona
+def _semanas_zona(panel: Panel, ok: np.ndarray, esp: np.ndarray, idx: np.ndarray, ini: int, n_sem: int):
+    """Por semanas: la desviación típica de los locales de la zona (mediana de cada restaurante · canal, en log) y
+    las ventas y lo esperado sumados. La mediana hace falta para que un solo local que cae mucho no mueva su zona."""
+    V = np.where(ok[ini:, idx], panel.V[ini:, idx], 0.0).reshape(n_sem, 7, len(idx))
+    E = np.where(ok[ini:, idx], esp[ini:, idx], 0.0).reshape(n_sem, 7, len(idx))
+    n = ok[ini:, idx].reshape(n_sem, 7, len(idx)).sum(axis=1)
+    vs, es = V.sum(axis=1), E.sum(axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        dev_s = np.where((n >= 4) & (es > 0) & (vs > 0), np.log(vs / es), np.nan)
+    validos = np.isfinite(dev_s).sum(axis=1)
+    dev = np.full(n_sem, np.nan)
+    hay = validos >= 3
+    dev[hay] = np.nanmedian(dev_s[hay], axis=1)
+    return dev, vs.sum(axis=1), es.sum(axis=1)
+
+
 def zonas(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.DataFrame:
     """Comunidades enteras desviadas varias semanas seguidas.
 
-    Por semanas (bloques de 7 días que terminan el último día con datos) se suman las ventas y lo esperado de todos
-    los locales de la comunidad en los días comparables. La desviación de la semana es log(ventas / esperado).
+    Por semanas (bloques de 7 días que terminan el último día con datos), la desviación de cada restaurante · canal
+    de la comunidad en los días comparables, log(ventas / esperado), y la de la comunidad es la mediana de todas:
+    tiene que moverse la mayoría de sus locales, no basta con que uno caiga mucho. Los euros son la suma.
     Lo esperado ya lleva el movimiento de toda la red y la estacionalidad propia de cada local, así que lo que queda
     es lo específico de la comunidad. Hay movimiento si la desviación supera el mínimo, con el mismo signo, durante
     `zona_semanas` semanas seguidas y en una comunidad con al menos `zona_min_locales` locales.
@@ -144,7 +161,6 @@ def zonas(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.Da
     c = cfg.tipos.zona
     T = len(panel.fechas)
     ok = np.isfinite(panel.V) & np.isfinite(esp) & np.isfinite(aj.z_lento)
-    V, E = np.where(ok, panel.V, 0.0), np.where(ok, esp, 0.0)
     n_sem = T // 7
     ini = T - n_sem * 7
     minimo, seguidas = np.log1p(float(c.min_pct)), int(c.semanas)
@@ -152,10 +168,7 @@ def zonas(panel: Panel, aj: baseline.Ajuste, esp: np.ndarray, cfg: Cfg) -> pd.Da
     for com, idx in panel.series.groupby("zona").indices.items():
         if com in ("N/D", None) or panel.series.restaurante_id.iloc[idx].nunique() < int(c.min_locales):
             continue
-        v = V[ini:, idx].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
-        e = E[ini:, idx].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            dev = np.where(e > 0, np.log(v / e), np.nan)
+        dev, v, e = _semanas_zona(panel, ok, esp, idx, ini, n_sem)
         signo = np.where(np.abs(dev) >= minimo, np.sign(dev), 0)
         w = 0
         while w < n_sem:
@@ -316,6 +329,10 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
                 & ((tabla.estado == "abierta") | (tabla.fecha_fin >= reciente))]
     col = {sid: j for j, sid in enumerate(panel.series.restaurante_id + "|" + panel.series.canal)}
     ok = np.isfinite(panel.V) & np.isfinite(esp) & np.isfinite(aj.z_lento)
+    # cuándo lo habría visto una revisión semanal con el mismo número de avisos que Vigía (ventaja.py)
+    from . import ventaja
+    fin_s, dev_s = ventaja.semanas(panel.V, np.where(np.isfinite(aj.z_lento), esp, np.nan), panel.fechas)
+    av_s = ventaja.avisos_semanales(dev_s, float(c.ventaja.app_umbral_pct), int(c.ventaja.app_semanas))
     out = []
     for k, a in enumerate(sel.itertuples(index=False)):
         t0, td, t1 = fi[a.fecha_inicio], fi[a.fecha_aviso], fi[a.fecha_fin]
@@ -330,17 +347,23 @@ def para_app(tabla: pd.DataFrame, panel: Panel, aj: baseline.Ajuste, esp: np.nda
             it["i0"] = int(i0)
             it["r"] = [None if not np.isfinite(v) else round(float(v)) for v in panel.V[i0:, j]]
             it["e"] = [None if not np.isfinite(v) else round(float(v)) for v in esp[i0:, j]]
+            ts = ventaja.primer_aviso(av_s, fin_s, j, 1 if a.direccion == "subida" else -1, t0, min(T - 1, t1 + 28))
+            it["semanal"] = {"umbral": round(float(c.ventaja.app_umbral_pct) * 100, 1), "semanas": int(c.ventaja.app_semanas),
+                         "t": ts, "dias": None if ts is None else int(ts - td), "eur": None}
+            if ts is not None and ts != td:
+                a0, a1 = sorted((td, ts))
+                v, e = panel.V[a0 + 1:a1 + 1, j], esp[a0 + 1:a1 + 1, j]
+                m = np.isfinite(v) & np.isfinite(e)
+                it["semanal"]["eur"] = round(abs(float((v[m] - e[m]).sum())))
             prov = a.provincia if isinstance(a.provincia, str) and a.provincia not in ("N/D", "-") else None
             it["titulo"], it["texto"] = _textos(a, f"{a.restaurante_id} · {_nombre_prov(prov)}" if prov else a.restaurante_id)
         else:
             idx = np.where(panel.series.zona.to_numpy() == a.comunidad)[0]
             n_sem = T // 7
             ini = T - n_sem * 7
-            V = np.where(ok[:, idx], panel.V[:, idx], 0.0)[ini:].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
-            E = np.where(ok[:, idx], esp[:, idx], 0.0)[ini:].sum(axis=1).reshape(n_sem, 7).sum(axis=1)
+            dev, _, _ = _semanas_zona(panel, ok, esp, idx, ini, n_sem)
             w0 = max(0, n_sem - int(c.app_semanas_zona))
-            with np.errstate(divide="ignore", invalid="ignore"):
-                dev = np.where(E > 0, (V / E - 1) * 100, np.nan)[w0:]
+            dev = np.expm1(dev[w0:]) * 100
             it["semA"] = [int(ini + 7 * w) for w in range(w0, n_sem)]
             it["sem"] = [None if not np.isfinite(v) else round(float(v), 1) for v in dev]
             semanas = max(1, round(int(a.dias) / 7))
@@ -377,19 +400,9 @@ def _inyectar(V: np.ndarray, j: int, t0: int, forma: str, f: float, dias: int, r
     return V
 
 
-def banco(cfg: Cfg, semilla: int = 7, n: int = 240, n_zonas: int = 6) -> dict:
-    """Escalones y rampas inyectados en series reales (y caídas de comunidades enteras) para medir los cambios.
-
-    Por cada inyección: si se detecta (un episodio nuevo del mismo signo avisado mientras dura), con cuántos días
-    de retraso y si el tipo es el correcto (escalón -> nivel, rampa -> tendencia). Los episodios que el detector ya
-    daba sin inyectar no cuentan ni a favor ni en contra. Además, cuántos cambios da al año por serie en los datos
-    sin tocar: es el ruido que vería negocio (sin etiquetas no se puede separar lo real de lo falso).
-    """
+def inyectar_cambios(cfg: Cfg, panel: Panel, rng, n: int) -> tuple[np.ndarray, list[dict]]:
+    """Las ventas con `n` escalones y rampas metidos en series reales al azar, y la clave de cada uno."""
     c = cfg.tipos.banco
-    rng = np.random.default_rng(semilla)
-    panel, aj, _ = ajuste(cfg)
-    corr, esp = sin_estacionalidad(aj, cfg.tipos)
-    d = _parametros(cfg)
     T, S = panel.V.shape
     dias, rampa = int(c.dias), int(c.rampa_dias)
     t_min, t_max = int(cfg.tipos.estacional_dias) + 84, T - dias - 1
@@ -406,11 +419,33 @@ def banco(cfg: Cfg, semilla: int = 7, n: int = 240, n_zonas: int = 6) -> dict:
         t0 = int(rng.integers(t_min, t_max))
         V = _inyectar(V, int(j), t0, forma, f, dias, rampa)
         claves.append({"j": int(j), "t0": t0, "forma": forma, "signo": 1 if sube else -1, "factor": round(f, 3)})
-    base = episodios_cambio(corr, d, [k["j"] for k in claves])
-    panel_i = replace(panel, V=V)
+    return V, claves
+
+
+def ajuste_inyectado(cfg: Cfg, panel: Panel, V: np.ndarray) -> tuple[baseline.Ajuste, np.ndarray]:
+    """El patrón esperado recalculado con las ventas inyectadas, sin la estacionalidad propia."""
     diario = Cfg({**cfg, "baseline": {**cfg.baseline, "diario": True}})
-    aj_i = baseline.ajustar_metrica(V, panel_i, diario, diario.get("simulacion", {}).get("fecha_corte_calendario"))
-    corr_i, _ = sin_estacionalidad(aj_i, cfg.tipos)
+    aj_i = baseline.ajustar_metrica(V, replace(panel, V=V), diario, diario.get("simulacion", {}).get("fecha_corte_calendario"))
+    return sin_estacionalidad(aj_i, cfg.tipos)
+
+
+def banco(cfg: Cfg, semilla: int = 7, n: int = 240, n_zonas: int = 6) -> dict:
+    """Escalones y rampas inyectados en series reales (y caídas de comunidades enteras) para medir los cambios.
+
+    Por cada inyección: si se detecta (un episodio nuevo del mismo signo avisado mientras dura), con cuántos días
+    de retraso y si el tipo es el correcto (escalón -> nivel, rampa -> tendencia). Los episodios que el detector ya
+    daba sin inyectar no cuentan ni a favor ni en contra. Además, cuántos cambios da al año por serie en los datos
+    sin tocar: es el ruido que vería negocio (sin etiquetas no se puede separar lo real de lo falso).
+    """
+    c = cfg.tipos.banco
+    rng = np.random.default_rng(semilla)
+    panel, aj, _ = ajuste(cfg)
+    corr, esp = sin_estacionalidad(aj, cfg.tipos)
+    d = _parametros(cfg)
+    dias, rampa = int(c.dias), int(c.rampa_dias)
+    V, claves = inyectar_cambios(cfg, panel, rng, n)
+    base = episodios_cambio(corr, d, [k["j"] for k in claves])
+    corr_i, _ = ajuste_inyectado(cfg, panel, V)
     det = episodios_cambio(corr_i, d, [k["j"] for k in claves])
     filas = []
     for k in claves:
@@ -484,6 +519,8 @@ def _banco_zonas(cfg: Cfg, panel: Panel, aj: baseline.Ajuste, rng, n: int) -> di
 # ------------------------------------------------------------------ línea de comandos
 def argumentos(parser) -> None:
     parser.add_argument("--banco", action="store_true", help="mide los cambios con anomalías inyectadas")
+    parser.add_argument("--ventaja", action="store_true",
+                        help="cuántos días antes avisa Vigía que una revisión semanal (necesita vigia detectar)")
     parser.add_argument("--semilla", type=int, default=7, help="semilla del banco")
     parser.add_argument("--salida", default="outputs", help="carpeta de salida")
 
@@ -496,6 +533,19 @@ def comando(cfg: Cfg, args) -> int:
     if args.banco:
         r = banco(cfg, semilla=args.semilla)
         destino = salida / "rbe" / "banco_tipos.json"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+        print(f"→ {destino}")
+        return 0
+    if args.ventaja:
+        from . import ventaja
+        ruta_t = salida / "tipos_alerta.csv"
+        if not ruta_t.is_file():
+            print(f"Falta {ruta_t}: ejecuta antes vigia detectar.")
+            return 1
+        r = ventaja.medir(cfg, pd.read_csv(ruta_t), semilla=args.semilla)
+        destino = salida / "rbe" / "ventaja.json"
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(r, ensure_ascii=False, indent=2))

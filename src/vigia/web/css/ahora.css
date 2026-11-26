@@ -61,3 +61,6 @@
 @media (max-width:700px){.ah-f-n{grid-template-columns:1fr}.ah-f-in{padding:20px}}
 @media (prefers-reduced-motion:reduce){.ah-c{transition:none}.ah-c:hover{transform:none}}
 .al-cambios{grid-column:1/-1;margin-bottom:8px}
+.ah-f-sem{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px 14px;border-radius:14px;background:var(--sup2);font-size:14px;line-height:1.5;color:var(--tx2)}
+.ah-f-sem>span>b:first-child{display:block;color:var(--tx);margin-bottom:2px}
+.ah-f-sem svg{flex:none;margin-top:2px;color:var(--ac)}
