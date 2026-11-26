@@ -1,4 +1,5 @@
-"""Consultas del contrato sobre la simulación local o los ejemplos del repositorio."""
+"""Consultas del contrato sobre lo que deja `vigia detectar` en outputs/rbe (salida_app.py) o sobre los ejemplos del
+repositorio."""
 
 from __future__ import annotations
 
@@ -102,12 +103,12 @@ class DatosAPI:
         presentes = [f.is_file() for f in ficheros]
         self.sinteticos = not any(presentes)
         if not self.sinteticos and not all(presentes):
-            raise ErrorAPI("El histórico de la simulación está incompleto.", 503,
-                           "Ejecuta vigia hoy --recalcular y reinicia vigia servir.")
+            raise ErrorAPI("Las salidas de la detección para la app están incompletas.", 503,
+                           "Ejecuta vigia detectar y reinicia vigia servir.")
         self.ejemplos = {}
         if self.sinteticos:
             if ejemplos is None or not ejemplos.is_dir():
-                raise ErrorAPI("No hay resultados de la simulación.", 503, "Ejecuta vigia hoy y reinicia vigia servir.")
+                raise ErrorAPI("No hay resultados de la detección.", 503, "Ejecuta vigia detectar y reinicia vigia servir.")
             fuente = herramientas.Fuente.desde_ejemplos(ejemplos)
             series = [{**p, "restaurante_id": rid, "canal": canal}
                       for (rid, canal), ps in fuente.series.items() for p in ps]
