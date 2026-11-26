@@ -1,4 +1,7 @@
-"""Simulación de cierre diario y datos locales para consultar el histórico."""
+"""Simulación del cierre diario, solo con el pasado de cada día, para el backtesting (`vigia hoy`).
+
+Ya no alimenta la app: la app lee lo que deja `vigia detectar` (salida_app.py), el mismo motor que la entrega. Por
+eso escribe en outputs/simulacion/ y no en outputs/rbe/."""
 from __future__ import annotations
 
 import json
@@ -209,7 +212,7 @@ def _origen(cfg: Cfg) -> dict:
 
 def argumentos(parser) -> None:
     parser.add_argument("--datos", help="Carpeta con los CSV de RBE; por defecto se usa config/rbe.yaml")
-    parser.add_argument("--salida", default="outputs/rbe", help="Directorio de las salidas locales")
+    parser.add_argument("--salida", default="outputs/simulacion", help="Directorio de las salidas locales")
     parser.add_argument("--recalcular", action="store_true", help="Reconstruye el histórico aunque exista")
     parser.add_argument("--json", action="store_true", help="Escribe el día simulado en el formato del contrato")
 

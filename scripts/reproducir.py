@@ -55,8 +55,7 @@ def main() -> int:
         return 0
     vigia = [sys.executable, "-m", "vigia.cli"]
     pasos = [("Detección", [*vigia, "detectar", "--datos", a.datos]),
-             ("Validación", [sys.executable, str(datos / "validar_entrega.py"), "outputs/anomalias.csv"]),
-             ("Histórico para la web", [*vigia, "hoy"])]
+             ("Validación", [sys.executable, str(datos / "validar_entrega.py"), "outputs/anomalias.csv"])]
     if not a.sin_test:
         pasos.append(("Pruebas", [sys.executable, "-m", "pytest", "-q"]))
     for nombre, orden in pasos:
