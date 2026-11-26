@@ -30,6 +30,8 @@
 /* cifras en círculo */
 .v-cifras{display:flex;flex-direction:column}
 .gauges{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin-top:14px;align-content:space-around}
+.gauges.cinco .gauge:last-child{grid-column:1/-1}
+.gauges.quieto .arco{transition:none}
 .gauge{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
 .g-c{position:relative;width:140px;height:140px;display:grid;place-items:center}
 .g-c svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -86,10 +88,9 @@
 .fin-g .anillo-p b{font-size:32px}
 .fin-g small{color:var(--tx2);font-weight:600}
 
-/* ---------- fila de tres */
-.fila3{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr) minmax(0,.9fr);gap:26px;align-items:stretch}
-.fila3.sin-proyeccion{grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr)}
-@media (max-width:1180px){.fila3,.fila3.sin-proyeccion{grid-template-columns:1fr}}
+/* ---------- la red día a día y la bandeja */
+.fila-red{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr);gap:26px;align-items:stretch}
+@media (max-width:1180px){.fila-red{grid-template-columns:1fr}}
 .semanas svg{display:block;overflow:visible}
 .semanas .eje{font:500 11.5px var(--f-ui);fill:var(--tx3)}
 .semanas .bar{transform-box:fill-box;animation:barE .7s var(--curva) backwards;transition:opacity .15s}
@@ -98,20 +99,6 @@
 .semanas .bar:not(.ult){opacity:.5}.semanas .bar.apagada{opacity:.15}
 .sb-rej{stroke:var(--ln2);stroke-dasharray:2 3}.sb-cero{stroke:var(--ln2)}.sb-ult{fill:var(--cr-luz);stroke:var(--cr-b);pointer-events:none}
 @keyframes barE{from{transform:scaleY(0)}}
-.v-sim{display:flex;flex-direction:column;align-items:center;text-align:center}
-.v-sim .sub{max-width:34ch}
-.v-sim .pie b{color:var(--tx)}
-.dial{width:100%;max-width:250px;aspect-ratio:1;margin:4px 0;touch-action:none;cursor:grab}
-.dial.arrastra{cursor:grabbing}
-.dial svg{width:100%;height:100%;overflow:visible}
-.dial .pista{fill:none;stroke:var(--pista);stroke-width:16;stroke-linecap:round}
-.dial .lleno{fill:none;stroke:url(#gradAnillo);stroke-width:16;stroke-linecap:round}
-.dial .tiro{fill:var(--sup);stroke:var(--pri-bg);stroke-width:4;filter:drop-shadow(0 4px 10px rgba(30,20,80,.35));cursor:grab;transition:r .2s var(--curva-s)}
-.dial .tiro:hover,.dial.arrastra .tiro{r:17px}
-.dial .tiro:focus{outline:none;stroke-width:7}
-.dial .v{font:700 30px var(--f-num-g);fill:var(--baja);text-anchor:middle;letter-spacing:-.02em}
-.dial .s{font:600 13px var(--f-ui);fill:var(--tx2);text-anchor:middle}
-.dial .mk{font:700 11.5px var(--f-ui);fill:var(--tx3);text-anchor:middle}
 .t-mini{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .t-mini .sub{max-width:30ch}
 .anillos3{display:block;flex:none}
@@ -124,3 +111,64 @@
 .ley3 span{display:inline-flex;align-items:center;gap:6px}
 .ley3 i{width:9px;height:9px;border-radius:50%}
 
+
+/* ---------- cabecera del día simulado */
+.dia-cab{display:flex;flex-direction:column;gap:10px;min-width:0}
+.dia-cab .eti{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.sello{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;border:1.5px dashed var(--ac);color:var(--ac);font:800 11.5px var(--f-ui);letter-spacing:.12em;text-transform:uppercase}
+.dia-nav{display:flex;align-items:center;gap:10px}
+.dia-nav .ib[hidden]{display:none}
+.dia-nav .ib:disabled{opacity:.35;cursor:default}
+.dia-f{position:relative}
+.fecha-dia{border:0;background:none;padding:2px 4px;border-radius:10px;font:var(--tit-w) clamp(22px,2.4vw,30px)/1.1 var(--f-tit);color:var(--tx);cursor:pointer;text-align:left}
+.fecha-dia:disabled{cursor:default}
+@media (hover:hover) and (pointer:fine){.fecha-dia:not(:disabled):hover{background:rgb(var(--ac-rgb) / .1)}}
+.dia-f .cal{top:calc(100% + 10px);bottom:auto;left:0;right:auto}
+#hoy-c .saludo{font-size:clamp(30px,3.4vw,48px)!important}
+#hoy-c.cargando .dia-nav,#hoy-c.cargando .saludo{opacity:.55;transition:opacity .2s}
+
+/* ---------- día compartido: aviso aparte, no es alerta de un local */
+.v-aviso{display:flex;gap:16px;align-items:flex-start;border-color:var(--baja)!important}
+.av-gr{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgb(var(--baja-rgb) / .14);color:var(--baja)}
+.v-aviso ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.v-aviso li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;font-size:14px;color:var(--tx2)}
+.v-aviso li b{color:var(--tx)}
+@media (max-width:640px){.v-aviso li{grid-template-columns:1fr}}
+
+/* ---------- qué mirar hoy: la lista de prioridad */
+.pl ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pl-cab,.pl-f{display:grid;grid-template-columns:76px minmax(130px,.9fr) minmax(0,2.4fr) 92px 78px 124px;gap:14px;align-items:center}
+.pl-cab{padding:8px 14px 6px;font:700 11px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
+.pl-cab span:nth-child(4),.pl-cab span:nth-child(5){text-align:right}
+.pl-f{width:100%;padding:8px 14px;border-radius:16px;border:1px solid transparent;background:var(--cr);color:var(--tx);text-align:left;font:inherit;cursor:pointer;transition:background-color .2s,border-color .2s,transform .2s var(--curva-s)}
+@media (hover:hover) and (pointer:fine){.pl-f:hover{border-color:var(--cr-b);background:var(--cr-fuerte);transform:translateX(3px)}}
+.pl-f:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pl-p{display:grid;place-items:center start}
+.pl-r{display:flex;flex-direction:column;min-width:0}
+.pl-r b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-r small{color:var(--tx3);font-size:12.5px}
+.pl-q{color:var(--tx2);font-size:14px;line-height:1.4;min-width:0}
+.pl-eur,.pl-pct{text-align:right;white-space:nowrap}
+.pl-pct{color:var(--tx2)}
+.pl-u{justify-self:start;padding:4px 10px;border-radius:999px;font:700 12px var(--f-ui);white-space:nowrap;background:var(--pista);color:var(--tx2)}
+.pl-u.u-alta{background:rgb(var(--baja-rgb) / .16);color:var(--baja)}
+.pl-u.u-media{background:rgb(var(--ac-rgb) / .14);color:var(--ac)}
+.pl-mas{margin:12px auto 0;display:flex}
+@media (max-width:900px){
+  .pl-cab{display:none}
+  .pl-f{grid-template-columns:48px minmax(0,1fr) auto;grid-template-areas:"p r e" "p q q" "p u c";gap:4px 12px;padding:12px}
+  .pl-p{grid-area:p;align-self:start}.pl-r{grid-area:r}.pl-eur{grid-area:e}.pl-q{grid-area:q}.pl-u{grid-area:u}.pl-pct{grid-area:c}
+}
+
+/* ---------- la red día a día */
+.evol{margin-top:12px;min-width:0;cursor:crosshair}
+.ev-svg{display:block;max-width:100%;height:auto;overflow:visible}
+.ev-0{stroke:var(--ln2)}
+.ev-y,.ev-t,.ev-m{font:600 11px var(--f-ui);fill:var(--tx3)}
+.ev-c{fill:var(--baja)}.ev-s{fill:var(--sube)}
+.ev-hoy{fill:none;stroke:var(--ac);stroke-width:1.5;stroke-dasharray:3 3}
+.ev-sel{fill:rgb(var(--ac-rgb) / .12);pointer-events:none}
+.ev-svg.entra .ev-b,.ev-svg.entra .ev-a{animation:evEntra .7s var(--curva) backwards}
+.ev-svg.entra .ev-a{animation-delay:.12s}
+@keyframes evEntra{from{opacity:0;transform:translateY(6px)}}
+.guia-carga{display:flex;align-items:center;gap:10px;margin:22px 0 4px}

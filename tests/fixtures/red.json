@@ -1,0 +1,312 @@
+{
+ "dia_simulado": "2026-09-30",
+ "puntos": [
+  {
+   "fecha": "2026-09-03",
+   "ventas": 16415.19,
+   "ventas_esperadas": 16779.0,
+   "desviacion_pct": -2.17,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-04",
+   "ventas": 21643.36,
+   "ventas_esperadas": 21063.0,
+   "desviacion_pct": 2.76,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-05",
+   "ventas": 22960.94,
+   "ventas_esperadas": 23205.0,
+   "desviacion_pct": -1.05,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-06",
+   "ventas": 19466.54,
+   "ventas_esperadas": 19992.0,
+   "desviacion_pct": -2.63,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 1,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-07",
+   "ventas": 15252.87,
+   "ventas_esperadas": 15351.0,
+   "desviacion_pct": -0.64,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-08",
+   "ventas": 15188.82,
+   "ventas_esperadas": 15172.5,
+   "desviacion_pct": 0.11,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-09",
+   "ventas": 15729.05,
+   "ventas_esperadas": 15708.0,
+   "desviacion_pct": 0.13,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-10",
+   "ventas": 18207.21,
+   "ventas_esperadas": 16779.0,
+   "desviacion_pct": 8.51,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 0,
+   "subidas": 1
+  },
+  {
+   "fecha": "2026-09-11",
+   "ventas": 21072.24,
+   "ventas_esperadas": 21063.0,
+   "desviacion_pct": 0.04,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-12",
+   "ventas": 22839.74,
+   "ventas_esperadas": 23205.0,
+   "desviacion_pct": -1.57,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-13",
+   "ventas": 19681.46,
+   "ventas_esperadas": 19992.0,
+   "desviacion_pct": -1.55,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-14",
+   "ventas": 14126.49,
+   "ventas_esperadas": 15351.0,
+   "desviacion_pct": -7.98,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 1,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-15",
+   "ventas": 15025.91,
+   "ventas_esperadas": 15172.5,
+   "desviacion_pct": -0.97,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-16",
+   "ventas": 15708.21,
+   "ventas_esperadas": 15708.0,
+   "desviacion_pct": 0.0,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-17",
+   "ventas": 16949.61,
+   "ventas_esperadas": 16779.0,
+   "desviacion_pct": 1.02,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-18",
+   "ventas": 19460.34,
+   "ventas_esperadas": 21063.0,
+   "desviacion_pct": -7.61,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 1,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-19",
+   "ventas": 22797.41,
+   "ventas_esperadas": 23205.0,
+   "desviacion_pct": -1.76,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-20",
+   "ventas": 20124.49,
+   "ventas_esperadas": 19992.0,
+   "desviacion_pct": 0.66,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-21",
+   "ventas": 15638.77,
+   "ventas_esperadas": 15351.0,
+   "desviacion_pct": 1.87,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-22",
+   "ventas": 14752.19,
+   "ventas_esperadas": 15172.5,
+   "desviacion_pct": -2.77,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 1,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-23",
+   "ventas": 15790.24,
+   "ventas_esperadas": 15708.0,
+   "desviacion_pct": 0.52,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-24",
+   "ventas": 16154.66,
+   "ventas_esperadas": 16779.0,
+   "desviacion_pct": -3.72,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-25",
+   "ventas": 22056.76,
+   "ventas_esperadas": 21063.0,
+   "desviacion_pct": 4.72,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 0,
+   "subidas": 1
+  },
+  {
+   "fecha": "2026-09-26",
+   "ventas": 23397.84,
+   "ventas_esperadas": 23205.0,
+   "desviacion_pct": 0.83,
+   "restaurantes": 5,
+   "alertas": 0,
+   "caidas": 0,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-27",
+   "ventas": 19036.4,
+   "ventas_esperadas": 19992.0,
+   "desviacion_pct": -4.78,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 1,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-28",
+   "ventas": 14525.75,
+   "ventas_esperadas": 15351.0,
+   "desviacion_pct": -5.38,
+   "restaurantes": 5,
+   "alertas": 1,
+   "caidas": 1,
+   "subidas": 0
+  },
+  {
+   "fecha": "2026-09-29",
+   "ventas": 15268.45,
+   "ventas_esperadas": 15172.5,
+   "desviacion_pct": 0.63,
+   "restaurantes": 5,
+   "alertas": 2,
+   "caidas": 1,
+   "subidas": 1
+  },
+  {
+   "fecha": "2026-09-30",
+   "ventas": 15109.11,
+   "ventas_esperadas": 15708.0,
+   "desviacion_pct": -3.81,
+   "restaurantes": 5,
+   "alertas": 6,
+   "caidas": 4,
+   "subidas": 2
+  }
+ ],
+ "locales": [
+  {
+   "restaurante_id": "R901",
+   "desviacion_pct": -2.4,
+   "alertas": 1
+  },
+  {
+   "restaurante_id": "R902",
+   "desviacion_pct": 3.91,
+   "alertas": 1
+  },
+  {
+   "restaurante_id": "R903",
+   "desviacion_pct": 0.39,
+   "alertas": 1
+  },
+  {
+   "restaurante_id": "R904",
+   "desviacion_pct": -5.5,
+   "alertas": 2
+  },
+  {
+   "restaurante_id": "R905",
+   "desviacion_pct": -1.69,
+   "alertas": 1
+  }
+ ]
+}

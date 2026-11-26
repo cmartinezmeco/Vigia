@@ -136,6 +136,29 @@ def episodios(res: Resultado, dia: pd.DataFrame, cfg: Cfg | None = None) -> pd.D
     return ep
 
 
+def red_dia(res: Resultado, ep: pd.DataFrame, dias: int = 90) -> dict:
+    """Lo mismo que /api/red para el último día, para la vista Hoy del HTML que se abre sin servidor."""
+    from .api import RED_LOCAL_DIAS, resumen_red
+
+    D = res.D
+    T = D.T
+    t0 = max(0, T - max(dias, RED_LOCAL_DIAS))
+    fechas = D.fechas[t0:].strftime("%Y-%m-%d")
+    n, S = T - t0, D.S
+    series = pd.DataFrame({
+        "fecha": np.repeat(fechas.to_numpy(), S), "restaurante_id": np.tile(D.series.restaurante_id.to_numpy(), n),
+        "ventas": D.V[t0:].ravel(), "ventas_esperadas": res.esperado_v[t0:].ravel(),
+        "evaluable": (~res.explicado[t0:]).ravel()})
+    series = series[series.ventas.notna()]
+    filas = [] if ep.empty else [(D.fechas[t].strftime("%Y-%m-%d"), e.restaurante_id,
+                                  "caida" if e.direccion == "caída" else "subida")
+                                 for e in ep.itertuples() for t in range(max(int(e.t_ini), t0), int(e.t_fin) + 1)]
+    alertas = pd.DataFrame(filas, columns=["fecha", "restaurante_id", "tipo"])
+    fin = D.fechas[-1].strftime("%Y-%m-%d")
+    ini = D.fechas[max(0, T - dias)].strftime("%Y-%m-%d")
+    return {"dia_simulado": fin, **resumen_red(series, alertas, ini, fin)}
+
+
 def _ints(x) -> list:
     return [None if not np.isfinite(v) else int(round(float(v))) for v in x]
 
@@ -251,7 +274,7 @@ def datos_front(res: Resultado, ep: pd.DataFrame, importancia: pd.DataFrame | No
             "mapa": {"vb": vb, "propios": " ".join(p["d"] for p in M["paises"] if p["iso"] in ("ES",)),
                      "otros": " ".join(p["d"] for p in M["paises"] if p["iso"] not in ("ES",))},
             "top": top_items, "series": {}, "mat": mat, "sem": sem, "semA": sem_a, "semR": sem_r, "todas": todas,
-            "fest": fest, "camp": [], "win": win, "importancia": imp,
+            "fest": fest, "camp": [], "win": win, "importancia": imp, "red": red_dia(res, ep),
             "met": {"f1": g.get("f1"), "p": g.get("precision"), "r": g.get("recall")}}
 
 

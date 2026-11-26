@@ -3,6 +3,7 @@ import gzip
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -74,7 +75,7 @@ def test_api_contrato_usa_el_dia_simulado_y_pagina(resultado, tmp_path):
         rid = a["restaurante_id"]
         for nombre, consulta in {
             "dia": f"fecha={dia}", "serie": f"fecha={dia}&restaurante={rid}&canal=sala",
-            "restaurante": f"fecha={dia}&id={rid}",
+            "restaurante": f"fecha={dia}&id={rid}", "red": f"fecha={dia}",
         }.items():
             assert contrato.validar_respuesta(nombre, _get(base, f"/api/{nombre}?{consulta}"), dia) == []
         respuesta = _post(base, "/api/copilot", {"fecha": dia, "pregunta": "¿Qué pasó?", "alerta_id": a["alerta_id"]})
@@ -83,7 +84,8 @@ def test_api_contrato_usa_el_dia_simulado_y_pagina(resultado, tmp_path):
         assert _post(base, "/api/feedback", {"fecha": dia, "alerta_id": a["alerta_id"], "valor": "util"}) == {"guardado": True}
         for ruta, estado_http in (("/api/dia?fecha=2027-01-01", 400),
                                   ("/api/serie?fecha=2026-09-29&hasta=2026-09-30&restaurante=R901&canal=sala", 400),
-                                  ("/api/restaurante?id=R999", 404), ("/api/historico?por_pagina=201", 400)):
+                                  ("/api/restaurante?id=R999", 404), ("/api/historico?por_pagina=201", 400),
+                                  ("/api/red?fecha=2026-09-29&hasta=2026-09-30", 400)):
             with pytest.raises(urllib.error.HTTPError) as exc:
                 _get(base, ruta)
             assert exc.value.code == estado_http
@@ -108,6 +110,26 @@ def test_api_lee_parquet_cuando_existe_y_rechaza_un_historico_incompleto(tmp_pat
     assert con_parquet.estado()["sinteticos"] is False
     assert con_parquet.dia("2026-09-29") == fuente.dia("2026-09-29")
     assert con_parquet.historico(fecha="2026-09-29") == fuente.historico(fecha="2026-09-29")
+    assert con_parquet.red(fecha="2026-09-29") == fuente.red(fecha="2026-09-29")
+
+
+def test_api_red_suma_la_red_dia_a_dia_sin_mirar_el_futuro():
+    fuente = api.DatosAPI(Path("no-existe"))
+    dia = "2026-09-29"
+    r = fuente.red(fecha=dia, desde="2026-09-01")
+    assert contrato.validar_respuesta("red", r, dia) == []
+    assert r["puntos"][0]["fecha"] == "2026-09-01" and r["puntos"][-1]["fecha"] == dia
+    # el último día cuadra con las alertas y los puntos del día
+    ultimo, d = r["puntos"][-1], fuente.dia(dia)
+    assert ultimo["alertas"] == d["resumen"]["alertas"] == ultimo["caidas"] + ultimo["subidas"]
+    puntos = [p for p in fuente.ejemplos["series"] if p["fecha"] == dia and p["ventas"] is not None
+              and p["evaluable"] and p["ventas_esperadas"] is not None]
+    assert ultimo["ventas"] == pytest.approx(sum(p["ventas"] for p in puntos), abs=0.01)
+    assert ultimo["desviacion_pct"] == pytest.approx(
+        (sum(p["ventas"] for p in puntos) / sum(p["ventas_esperadas"] for p in puntos) - 1) * 100, abs=0.01)
+    # cada local, con sus alertas del día simulado; lo posterior no cambia nada
+    assert sum(x["alertas"] for x in r["locales"]) == d["resumen"]["alertas"]
+    assert fuente.red(fecha=dia, desde="2026-09-01") == r
 
 
 def test_api_disponible_sin_resultados_del_front_antiguo(tmp_path):

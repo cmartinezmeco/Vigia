@@ -26,7 +26,7 @@ function montarApp(o) {
    y círculos allí donde ayudan a leer (Órbita). El mapa manda en la portada. Todo el texto, el de siempre. */
 kitCargar('vigia-cristal');
 const VISTAS = [['inicio', 'Hoy', 'inicio'], ['alertas', 'Alertas', 'alertas'], ['red', 'La red', 'red'], ['tareas', 'Tareas', 'tareas']];
-let MAPA, REB, SIM = 4;
+let MAPA, REB;
 const rad = g => g * Math.PI / 180, pol = (r, g) => [r * Math.cos(rad(g - 90)), r * Math.sin(rad(g - 90))];
 const arcoD = (r, g0, g1) => { const [x0, y0] = pol(r, g0), [x1, y1] = pol(r, g1); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${g1 - g0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
 const entre = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -101,7 +101,7 @@ montarApp({
     if (MOV) { const en = $('.entorno'); let x = 0, y = 0, pend = false; addEventListener('pointermove', ev => { x = ev.clientX / innerWidth - .5; y = ev.clientY / innerHeight - .5; if (pend) return; pend = true; requestAnimationFrame(() => { en.style.setProperty('--px', x.toFixed(3)); en.style.setProperty('--py', y.toFixed(3)); pend = false; }); }, { passive: true }); }
     document.addEventListener('click', ev => { if (K.verFiltros && !ev.target.closest('.ornamento')) verFiltros(false); });
     addEventListener('keydown', ev => { if (ev.key === 'Escape' && K.verFiltros) verFiltros(false); });
-    let tr; addEventListener('resize', () => { moverInd(); clearTimeout(tr); tr = setTimeout(() => { const s = $('#sem'); if (s) { s.classList.add('quieto'); semanasBarras(s, 240, { izq: 34, rx: 3 }); } }, 150); });
+    let tr; addEventListener('resize', () => { moverInd(); clearTimeout(tr); tr = setTimeout(() => { const ev = $('#hoy-evol'); if (ev && DIA.datos) evolucionRed(ev, DIA.datos.red.puntos, false); }, 150); });
     document.fonts && document.fonts.ready.then(moverInd);
   },
   alRuta: () => actualizarRiel(),
