@@ -9,14 +9,16 @@
 # MAGIC - **Rutas como parámetro** (arriba, en los widgets). No hace falta ninguna clave: la detección no usa IA generativa.
 # MAGIC - **La web no se monta aquí:** para verla, `vigia servir` en local.
 # MAGIC
-# MAGIC Cómo usarlo: clona el repositorio en un Git folder del workspace, rellena los widgets y ejecuta todo
-# MAGIC (*Run all*). Con XGBoost tarda unos dos minutos en un clúster pequeño; con «sin_modelo = sí», unos segundos.
+# MAGIC Cómo usarlo: clona el repositorio en un Git folder del workspace (o sube un .zip del repositorio al
+# MAGIC volumen y pon su ruta en el widget 0), rellena los widgets y ejecuta todo (*Run all*). Con XGBoost tarda unos
+# MAGIC dos minutos en un clúster pequeño; con «sin_modelo = sí», unos segundos.
 
 # COMMAND ----------
 
+dbutils.widgets.text("zip_repo", "", "0. Repositorio en .zip (opcional: ruta en el volumen)")
 dbutils.widgets.text("ruta_repo", "/Workspace/Users/<usuario>/Restaurant-Brands-Europe", "1. Repositorio (Git folder)")
-dbutils.widgets.text("ruta_datos", "/Volumes/<catalogo>/<esquema>/<volumen>", "2. Datos del reto (volumen)")
-dbutils.widgets.text("ruta_salida", "/Volumes/<catalogo>/<esquema>/<volumen>/vigia_salida", "3. Carpeta de salida")
+dbutils.widgets.text("ruta_datos", "/Volumes/<catalogo>/raw_sch/raw_vol/datos_reto", "2. Datos del reto (volumen)")
+dbutils.widgets.text("ruta_salida", "/Volumes/<catalogo>/raw_sch/raw_vol/uploads/vigia_salida", "3. Carpeta de salida")
 dbutils.widgets.text("ruta_validador", "", "4. Validador (vacío: el del volumen)")
 dbutils.widgets.dropdown("instalar", "sí", ["sí", "no"], "5. Instalar el paquete")
 dbutils.widgets.dropdown("sin_modelo", "no", ["no", "sí"], "6. Sin XGBoost (más rápido)")
@@ -25,16 +27,26 @@ dbutils.widgets.dropdown("sin_modelo", "no", ["no", "sí"], "6. Sin XGBoost (má
 
 # MAGIC %md
 # MAGIC ## 1. Instalar el paquete
-# MAGIC Instalación editable desde el repositorio: `vigia` lee `config/` del propio repo. Después se reinicia Python
-# MAGIC para que el paquete quede disponible.
+# MAGIC Instalación editable desde el repositorio: `vigia` lee `config/` del propio repo. Si se indica un .zip, se
+# MAGIC descomprime primero en el disco del clúster. Después se reinicia Python para que el paquete quede disponible.
 
 # COMMAND ----------
 
 import subprocess
 import sys
+import zipfile
+from pathlib import Path
 
+ZIP_DESTINO = Path("/tmp/vigia_repo")
+if dbutils.widgets.get("zip_repo"):
+    if not (ZIP_DESTINO / "pyproject.toml").is_file():
+        zipfile.ZipFile(dbutils.widgets.get("zip_repo")).extractall(ZIP_DESTINO)
+    repo = ZIP_DESTINO
+else:
+    repo = Path(dbutils.widgets.get("ruta_repo"))
+print("repositorio:", repo)
 if dbutils.widgets.get("instalar") == "sí":
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", dbutils.widgets.get("ruta_repo")], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(repo)], check=True)
     dbutils.library.restartPython()
 
 # COMMAND ----------
@@ -50,7 +62,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-repo = Path(dbutils.widgets.get("ruta_repo"))
+repo = Path("/tmp/vigia_repo") if dbutils.widgets.get("zip_repo") else Path(dbutils.widgets.get("ruta_repo"))
 datos = Path(dbutils.widgets.get("ruta_datos"))
 salida = Path(dbutils.widgets.get("ruta_salida"))
 for nombre, ruta in (("ruta_repo", repo / "config" / "rbe.yaml"), ("ruta_datos", datos / "ventas_diarias.csv")):
