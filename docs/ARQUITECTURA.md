@@ -66,10 +66,10 @@ flowchart TD
     C <--> G["genai.py · proveedor configurado"]
 ```
 
-- La **entrega** identifica cada anomalía por restaurante, canal y día. Véanse el [modelo](MODELO.md) y el [contrato de la entrega](CONTRATO.md#anomaliascsv).
+- La **entrega** identifica cada anomalía por restaurante, canal y día. Véanse el [modelo](INFORME_TECNICO.md#22-el-modelo-de-la-entrega-xgboost) y el [contrato de la entrega](CONTRATO.md#anomaliascsv).
 - Los **avisos de red** recogen eventos generales. Los cambios de nivel, tendencia y zona se publican en `tipos_alerta.csv` y aportan contexto operativo a la web. [Tipos de alerta](TIPOS_ALERTA.md)
 - **Hoy e Histórico** leen las salidas de detección. `vigia hoy` genera por separado la simulación retrospectiva al cierre de cada día, en `outputs/simulacion/`.
 - El **chat** consulta herramientas que calculan los resultados. El modelo redacta y el servidor comprueba cifras e identificadores. La versión autónoma usa respuestas preparadas en el navegador. [Uso responsable del chatbot](USO_RESPONSABLE_IA.md)
-- **Evaluación y calibración** tienen comandos propios y documentan qué se mide con la definición, con anomalías inyectadas o con revisión de alertas. [Informe técnico de RBE](INFORME_TECNICO_RBE.md)
+- **Evaluación y calibración** tienen comandos propios y documentan qué se mide con la definición, con anomalías inyectadas o con revisión de alertas. [Informe técnico](INFORME_TECNICO.md)
 
 El [informe del prototipo sintético](INFORME_TECNICO.md) conserva el diseño anterior por episodios y las decisiones de sus experimentos.
