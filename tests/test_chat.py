@@ -205,3 +205,73 @@ def test_los_identificadores_no_son_cifras_pero_no_se_pueden_inventar(h):
     inventada = Simulado(h, '{"respuesta": "Empieza por R777-sala-20260930."}', '{"respuesta": "Empieza por R777."}')
     r = chat.conversar("¿Por dónde empiezo?", h, inventada, historial=historial)
     assert r["origen"] == "plantilla" and "R777" in r["aviso"]
+
+
+# ---------------------------------------------------------------- cambios y zonas (#115)
+@pytest.mark.parametrize("pregunta, argumentos", [
+    ("¿Qué zonas se están moviendo?", {"tipo": "movimiento_zona"}),
+    ("¿Qué locales llevan semanas cayendo?", {"sentido": "caida"}),
+    ("¿Desde cuándo cae la sala de R901?", {"restaurante": "R901", "canal": "sala", "sentido": "caida"}),
+    ("¿Qué cambios de nivel hay en autoking?", {"canal": "autoking", "tipo": "cambio_nivel"}),
+])
+def test_sin_modelo_las_preguntas_de_cambios_van_a_la_herramienta(h, pregunta, argumentos):
+    r = chat.conversar(pregunta, h, None)
+    assert r["origen"] == "plantilla"
+    assert r["herramientas"] == [{"nombre": "buscar_cambios", "argumentos": argumentos}]
+    assert contrato.validar_respuesta("copilot", {"dia_simulado": DIA, **r}, DIA) == []
+
+
+def test_sin_modelo_lo_demas_sigue_igual(h):
+    assert chat.conversar("¿Qué miro primero hoy?", h, None)["herramientas"][0]["nombre"] == "resumen_dia"
+    assert chat.conversar("¿Qué pasa con el autoking?", h, None)["herramientas"][0]["nombre"] == "resumen_dia"
+    r = chat.conversar("¿Qué revisar?", h, None, alerta_id="R901-domicilio-20260930")
+    assert r["herramientas"][0]["nombre"] == "detalle_alerta"
+
+
+def test_con_modelo_responde_de_zonas_con_las_cifras_de_la_herramienta(h):
+    m = Simulado(h, pide("buscar_cambios", tipo="movimiento_zona"), responde_con("buscar_cambios", tipo="movimiento_zona"))
+    r = chat.conversar("¿Qué zonas se están moviendo?", h, m)
+    assert r["origen"] == "ia" and r["aviso"] is None and "Galicia" in r["texto"]
+    assert "buscar_cambios" in m.sistema                      # el modelo conoce la herramienta
+
+
+def test_con_modelo_una_cifra_inventada_sobre_una_zona_no_pasa(h):
+    falsa = json.dumps({"respuesta": "Galicia cae un 37,5 % desde el 03/09/2026."}, ensure_ascii=False)
+    m = Simulado(h, pide("buscar_cambios", tipo="movimiento_zona"), falsa, falsa)
+    r = chat.conversar("¿Qué zonas se están moviendo?", h, m)
+    assert r["origen"] == "plantilla" and "37" in r["aviso"] and "Galicia" in r["texto"]
+
+
+def test_la_api_pasa_los_cambios_al_chat_con_los_ejemplos(tmp_path):
+    datos = api.DatosAPI(tmp_path)                            # sin Parquet: los ejemplos del contrato
+    r = datos.copilot("¿Qué zonas se están moviendo?")
+    assert r["herramientas"][0]["nombre"] == "buscar_cambios" and "Galicia" in r["texto"]
+
+
+# ---------------------------------------------------------------- todo lo que enseña la app (#116)
+@pytest.mark.parametrize("pregunta, herramienta", [
+    ("¿Cómo va la red?", "estado_red"), ("¿Cómo van los drive?", "estado_red"),
+    ("¿Hay patrones en varios locales hoy?", "patrones_dia"), ("¿Qué es lo que más dinero mueve hoy?", "patrones_dia"),
+    ("¿Ha habido días compartidos este mes?", "dias_compartidos"), ("¿Qué tareas tengo pendientes?", "mis_tareas"),
+    ("¿Dónde se concentran las alertas esta semana?", "ranking"), ("¿Qué provincias pierden más?", "ranking"),
+])
+def test_sin_modelo_cada_bloque_de_la_app_va_a_su_herramienta(h, pregunta, herramienta):
+    r = chat.conversar(pregunta, h, None)
+    assert r["origen"] == "plantilla" and r["herramientas"][0]["nombre"] == herramienta and r["aviso"] is None
+    assert contrato.validar_respuesta("copilot", {"dia_simulado": DIA, **r}, DIA) == []
+
+
+def test_la_api_recibe_las_tareas_del_navegador(tmp_path):
+    datos = api.DatosAPI(tmp_path)
+    campos = api.parametros("copilot", {"pregunta": "¿Qué tareas tengo pendientes?", "tareas": [
+        {"texto": "Llamar al gerente", "estado": "pend", "alerta_id": "R901-domicilio-20260930"}]})
+    r = datos.copilot(**campos)
+    assert r["herramientas"][0]["nombre"] == "mis_tareas" and "Llamar al gerente" in r["texto"]
+    with pytest.raises(api.ErrorAPI):
+        api.parametros("copilot", {"pregunta": "x", "tareas": [{"texto": "x", "estado": "otro"}]})
+
+
+def test_la_api_da_al_chat_los_patrones_y_los_dias_compartidos(tmp_path):
+    datos = api.DatosAPI(tmp_path)
+    assert "Lo que más dinero mueve" in datos.copilot("¿Hay patrones en varios locales hoy?")["texto"]
+    assert "Galicia" in datos.copilot("¿Ha habido días compartidos este mes?")["texto"]

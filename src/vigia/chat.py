@@ -141,6 +141,66 @@ def sin_respaldo(texto: str, fuentes: list[str]) -> list[str]:
     return malos + sorted(genai.cifras_no_respaldadas(ID.sub(" ", texto), fuentes))
 
 
+# ---------------------------------------------------------------- plantilla (sin IA)
+CAMBIOS = re.compile(r"\bzonas?\b|tendencia|poco a poco|semana tras semana|\bnivel(?:es)?\b|escal[oó]n|desde cu[aá]ndo"
+                     r"|\blleva[n]?\b.{0,20}\bsemanas\b|cambios? de (nivel|tendencia)", re.IGNORECASE)
+CANALES_TXT = {"sala": "sala", "domicilio": "domicilio", "reparto": "domicilio", "delivery": "domicilio",
+               "autoking": "autoking"}
+
+
+TAREAS = re.compile(r"\btareas?\b|\bbandeja\b|\bplan(es)? aceptados?\b", re.IGNORECASE)
+COMPARTIDOS = re.compile(r"d[ií]as? compartidos?|avisos? de (la )?red|eventos? generale?s?|a la vez en toda", re.IGNORECASE)
+PATRONES = re.compile(r"patr[oó]n|patrones|varios locales|m[aá]s dinero|mayor impacto", re.IGNORECASE)
+CONCENTRAN = re.compile(r"\bconcentran?\b|\branking\b|pierden? m[aá]s|ganan? m[aá]s", re.IGNORECASE)
+RED = re.compile(r"\bla red\b|tipos? de local|tipolog|semana a semana|evoluci[oó]n|\bmatriz\b"
+                 r"|(comunidad|comunidades|provincias?) (va|van)\b|c[oó]mo (va|van)\b", re.IGNORECASE)
+
+
+def _agrupar(p: str) -> str | None:
+    for patron, valor in ((r"comunidad", "comunidad"), (r"provincia", "provincia"), (r"tipos? de local|tipolog|drive|food court", "tipologia"),
+                          (r"restaurantes?|locales?", "restaurante")):
+        if re.search(patron, p, re.IGNORECASE):
+            return valor
+    return None
+
+
+def plantilla(pregunta: str, alerta_id: str | None, dia: str) -> tuple[str, dict]:
+    """Qué consultar sin IA, según de qué bloque de la app va la pregunta: tareas, días compartidos, patrones en varios
+    locales, cambios y zonas (con los filtros que se leen en la pregunta), dónde se concentran las alertas o cómo va la
+    red. Si no, la alerta que se está mirando o el resumen del día."""
+    p = pregunta or ""
+    if TAREAS.search(p):
+        return "mis_tareas", {}
+    if COMPARTIDOS.search(p):
+        return "dias_compartidos", {}
+    if PATRONES.search(p):
+        return "patrones_dia", {"fecha": dia}
+    if CONCENTRAN.search(p) and not CAMBIOS.search(p):
+        return "ranking", {"agrupar": _agrupar(p) or "provincia",
+                           "por": "perdido" if re.search(r"pierden?", p, re.IGNORECASE)
+                           else "ganado" if re.search(r"ganan?", p, re.IGNORECASE) else "alertas"}
+    if RED.search(p) and not CAMBIOS.search(p):
+        return "estado_red", {"agrupar": _agrupar(p) or "red"}
+    if not CAMBIOS.search(p):
+        return ("detalle_alerta", {"alerta_id": alerta_id}) if alerta_id else ("resumen_dia", {"fecha": dia})
+    args: dict = {}
+    if m := re.search(r"\b[Rr](\d{3})\b", p):
+        args["restaurante"] = f"R{m.group(1)}"
+    if m := re.search(r"\b(" + "|".join(CANALES_TXT) + r")\b", p, re.IGNORECASE):
+        args["canal"] = CANALES_TXT[m.group(1).lower()]
+    if re.search(r"\bzonas?\b", p, re.IGNORECASE):
+        args["tipo"] = "movimiento_zona"
+    elif re.search(r"tendencia|poco a poco|semana tras semana", p, re.IGNORECASE):
+        args["tipo"] = "cambio_tendencia"
+    elif re.search(r"\bnivel(?:es)?\b|escal[oó]n", p, re.IGNORECASE):
+        args["tipo"] = "cambio_nivel"
+    if re.search(r"\b(cae[n]?|cayendo|ca[ií]das?|bajan?|bajando|pierde[n]?|perdiendo)\b", p, re.IGNORECASE):
+        args["sentido"] = "caida"
+    elif re.search(r"\b(sube[n]?|subiendo|subidas?|crece[n]?|creciendo|gana[n]?|ganando)\b", p, re.IGNORECASE):
+        args["sentido"] = "subida"
+    return "buscar_cambios", args
+
+
 # ---------------------------------------------------------------- registro local
 _cerrojo = threading.Lock()
 
@@ -235,8 +295,7 @@ def conversar(pregunta: str, h: H.Herramientas, llm: genai.LLM | None, historial
         origen = "plantilla"
         validas = [c for c in consultas if not c["aviso"]]
         if not validas:
-            nombre, args = ("detalle_alerta", {"alerta_id": alerta_id}) if alerta_id else ("resumen_dia", {"fecha": h.dia})
-            validas = [ejecutar(nombre, args)]
+            validas = [ejecutar(*plantilla(pregunta, alerta_id, h.dia))]
         texto = validas[-1]["texto"]
 
     tarjetas, vistas = [], set()
