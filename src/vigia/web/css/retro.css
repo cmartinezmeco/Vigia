@@ -95,9 +95,6 @@
 .pi-n{background:var(--sup)!important;border:1.5px solid var(--tx3)!important;color:var(--tx)!important}
 .lateral .p-indice a.on .pi-n{background:var(--ac)!important;border-color:var(--ac)!important;color:#fff!important}
 .lateral .p-indice::before{background:repeating-linear-gradient(180deg,var(--ln2) 0 4px,transparent 4px 8px)!important}
-.dial .v{font-family:var(--f-cartel)!important;font-size:36px!important}
-.dial .pista{stroke-linecap:butt!important;stroke-dasharray:3 3}
-.dial .lleno{stroke-linecap:butt!important}
 /* ---------- al cambiar de sección: cada bloque sube un poco y aparece, uno detrás de otro (sin deformar el texto) */
 .vista-entra>*{animation:retro-llega .6s cubic-bezier(.22,1,.36,1) backwards!important}
 .vista-entra>*:nth-child(2){animation-delay:60ms!important}.vista-entra>*:nth-child(3){animation-delay:120ms!important}
