@@ -8,7 +8,7 @@
   <a href="#la-aplicación"><b>La aplicación</b></a> ·
   <a href="#resultados-verificados"><b>Resultados</b></a> ·
   <a href="#limitaciones"><b>Limitaciones</b></a> ·
-  <a href="docs/INFORME_TECNICO_RBE.md"><b>Informe técnico</b></a>
+  <a href="docs/INFORME_TECNICO.md"><b>Informe técnico</b></a>
 </p>
 
 # Vigía · radar de anomalías en las ventas diarias
@@ -81,15 +81,15 @@ redacta con IA; sin ella, responde con plantillas.
 
 | Orden | Para qué | Tiempo medido |
 |---|---|---|
-| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv`, los tipos de alerta (`outputs/tipos_alerta.csv`), la aplicación y lo que lee `vigia servir` | 4-5 min |
+| `vigia detectar` | Detecta con XGBoost y escribe `outputs/anomalias.csv`, los tipos de alerta (`outputs/tipos_alerta.csv`), la aplicación y lo que lee `vigia servir` | 3 min |
 | `python data/rbe/validar_entrega.py outputs/anomalias.csv` | Valida la entrega con el validador oficial | menos de 1 s |
 | `vigia hoy` | Simula el cierre de cada día solo con su pasado, para backtesting → `outputs/simulacion/`; no alimenta la app | 33 s |
 | `vigia servir` | La aplicación en http://localhost:8000, con el chat y la API | al momento |
-| `vigia evaluar` | Validación temporal: entrena hasta el 30/09/2025 y mide el último año → `outputs/evaluacion.json` | 1 min 43 s |
-| `vigia banco` | Banco de pruebas con anomalías inyectadas y las métricas del reto → `outputs/rbe/banco.json` | — |
+| `vigia evaluar` | Validación temporal: entrena hasta el 30/09/2025 y mide el último año → `outputs/evaluacion.json` | 2 min |
+| `vigia banco` | Banco de pruebas con anomalías inyectadas y las métricas del reto → `outputs/rbe/banco.json` | 20 s |
 | `vigia calibrar` | Elige los umbrales de la definición con validación temporal | — |
-| `vigia tipos --ventaja` | Cuántos días antes avisa Vigía que una revisión semanal → `outputs/rbe/ventaja.json` (necesita `vigia detectar`) | — |
-| `vigia tipos --banco` | Mide los cambios de nivel, de tendencia y de zona con cambios inyectados → `outputs/rbe/banco_tipos.json` | 50 s |
+| `vigia tipos --ventaja` | Cuántos días antes avisa Vigía que una revisión semanal → `outputs/rbe/ventaja.json` (necesita `vigia detectar`) | 1 min 30 s |
+| `vigia tipos --banco` | Mide los cambios de nivel, de tendencia y de zona con cambios inyectados → `outputs/rbe/banco_tipos.json` | 1 min 20 s |
 | `pytest -q` | Las pruebas, con datos inventados (las de navegador necesitan Playwright) | 2-5 min |
 
 Cada orden de `make` tiene su objetivo: `make detectar`, `make validar`, `make hoy`, `make evaluar`, `make banco`,
@@ -103,7 +103,7 @@ Tiempos medidos el 26/11/2026 en un portátil con Windows 11 y Python 3.11, con 
 - **Mismo resultado en cada ejecución.** El XGBoost usa semillas fijas (`random_state` 0 a 3, una por bloque de la
   validación cruzada); el banco de pruebas, la semilla 7; las anomalías inyectadas de la calibración, la 0. Dos
   ejecuciones de `vigia detectar` dan un `anomalias.csv` idéntico byte a byte (huella sha256 que empieza por
-  `c737a93b2707f522`).
+  `b9966b28c67a5ab8`).
 - **Versiones.** `requirements.txt` fija las versiones probadas; `pyproject.toml` declara los mínimos para instalar
   el paquete en otros entornos. Los umbrales de la definición están en `config/rbe.yaml`.
 
@@ -117,10 +117,10 @@ Tiempos medidos el 26/11/2026 en un portátil con Windows 11 y Python 3.11, con 
    nunca a cero, y cada local usa el calendario de su provincia.
 2. **Días con explicación** (`explicados.py`): festivos, vísperas, fechas especiales, aperturas, cierres, reformas y
    canales pequeños no pueden ser anomalía, como pide el enunciado.
-3. **Lo habitual** (`reto.py`): la mediana del mismo día de la semana en las 8 semanas anteriores, ajustada por cómo
+3. **Lo habitual** (`reto.py`): la mediana del mismo día de la semana en las 4 semanas anteriores, ajustada por cómo
    se mueve ese día toda la cadena en ese canal. Solo mira al pasado.
-4. **Definición de anomalía** (`reto.py`): un cambio material frente a lo habitual que además es extremo para esa
-   serie (varias veces su variación propia). Si se desvía a la vez una parte grande de una comunidad o de España, es
+4. **Definición de anomalía** (`reto.py`): un cambio extremo para esa serie (más de 4 veces su variación propia) en
+   un día sin explicación. Si se desvía a la vez una parte grande de una comunidad o de España, es
    un **día compartido**: un aviso de red, no una alerta por local.
 5. **Detector** (`clasificador.py`): un XGBoost aprende esa definición con validación cruzada por bloques de tiempo;
    cada día lo decide un modelo que no ha visto su bloque. El score de `anomalias.csv` es su probabilidad.
@@ -249,18 +249,19 @@ preguntas sobre una alerta, y rehace el plan con la indicación que se le escrib
 ## Resultados verificados
 
 Todo sobre los datos del reto, en local, sin las anomalías de referencia del jurado: **el F1 real de la entrega no se
-conoce hasta la evaluación.** Las cifras son de la ejecución del 26/11/2026 con esta versión; entre versiones cambian
-en la tercera cifra decimal. El método completo está en el [informe técnico](docs/INFORME_TECNICO_RBE.md). Lo que sí está comprobado:
+conoce hasta la evaluación.** Las cifras son de una sola ejecución del código actual (`e3cf5ca`, 26/11/2026); el
+método, todas las cifras y de qué ejecución sale cada una están en el [informe técnico](docs/INFORME_TECNICO.md).
 
-- **La entrega es válida.** `anomalias.csv` pasa el validador oficial (6.240 alertas) y sale idéntica en dos
-  ejecuciones.
-- **El detector reproduce la definición fuera de muestra.** En la validación cruzada por bloques, el XGBoost acierta
-  lo que la regla llama anomalía con precisión 0,968, cobertura 0,994 y F1 0,981. En la validación
-  temporal (`vigia evaluar`: entrena hasta el 30/09/2025 y mide el último año) da precisión 0,947, cobertura
-  0,987 y F1 0,967. Como referencia, la regla sencilla del enunciado (±50 % frente al mismo día de las 4 semanas
-  anteriores) se queda en F1 0,128 en ese mismo año. Mide cuánto se parece a nuestra definición, no al criterio del jurado.
-- **Las 100 primeras tienen sentido.** Contrastadas con referencias que el detector no usa, 87 son claras, 10 dudosas
-  y 3 problemas de datos ([`docs/REVISION_ALERTAS.md`](docs/REVISION_ALERTAS.md)).
+- **La entrega es válida.** `anomalias.csv` pasa el validador oficial: 6.010 alertas, 3.370 caídas y 2.640 subidas, en
+  517 de los 541 restaurantes. Además, 16 avisos de día compartido.
+- **El detector reproduce la definición fuera de muestra.** En la validación temporal (`vigia evaluar`: entrena hasta
+  el 30/09/2025 y mide el último año), el sistema da F1 1,000; sin el filtro final de eventos generales, 0,964. La regla
+  sencilla del enunciado (±50 % frente al mismo día de las 4 semanas anteriores) se queda en 0,149 en ese mismo año.
+  Mide cuánto se parece a nuestra definición, no al criterio del jurado.
+- **Las trampas no saltan.** Con 600 anomalías inyectadas, la definición da alerta en 13 de 1.284 días trampa
+  (festivos, canales pequeños, días compartidos y derivas lentas); la regla sencilla, en 383.
+- **Las 100 primeras, contrastadas con referencias que el detector no usa:** 67 claras, 11 dudosas, 21 con posible
+  problema de registro y 1 de canal pequeño ([`docs/REVISION_ALERTAS.md`](docs/REVISION_ALERTAS.md)).
 - **El chat se ciñe a los datos.** Con Claude Sonnet 5.5 y 25 preguntas de prueba: las 15 normales usaron la
   herramienta esperada, reconoció el límite en las 5 sin datos y rechazó las 5 trampas
   ([`docs/USO_RESPONSABLE_IA.md`](docs/USO_RESPONSABLE_IA.md), `scripts/evaluar_chat.py`).
@@ -269,14 +270,14 @@ en la tercera cifra decimal. El método completo está en el [informe técnico](
 
 - **Sin etiquetas reales.** La definición de anomalía es nuestra: el F1 frente al jurado es desconocido y los umbrales
   se han elegido con validación temporal y anomalías inyectadas, no con la clave.
-- **Lo habitual mira 8 semanas atrás.** Un cambio de nivel sostenido acaba pareciendo normal pasadas unas semanas; el
+- **Registro incompleto en la cabeza del ranking.** Días con 1 o 2 tickets suben a lo alto: 21 de las 100 primeras
+  son posibles problemas de registro, y 550 alertas tienen la puntuación del puesto 100 o más.
+- **Lo habitual mira 4 semanas atrás.** Un cambio de nivel sostenido acaba pareciendo normal pasadas unas semanas; el
   detalle avisa con «ya venía bajando o subiendo», pero la entrega solo marca días.
 - **Importes escalados.** Los euros están escalados por restaurante: entre locales distintos se comparan porcentajes.
 - **Un país y una marca.** Los datos del reto son de Burger King en España; Portugal, Italia y las otras marcas se
   pueden cargar, pero no se han probado con datos reales.
 - **La IA depende del servicio.** Sin clave, sin red o si el control de cifras la rechaza, se responde con plantillas.
-- **Las cifras del primer prototipo** se midieron sobre datos sintéticos fabricados por nosotros y ya no se usan:
-  no dicen nada de los datos de RBE.
 
 ## Estructura
 
@@ -304,6 +305,6 @@ scripts/reproducir.py      el flujo de `make todo` sin make
 scripts/revisar_alertas.py contraste de las 100 primeras alertas (solo recuentos)
 scripts/evaluar_chat.py    evaluación del chat con 25 preguntas
 notebooks/                 la entrega en Databricks
-docs/                      arquitectura, informe técnico, contrato, modelo, calibración, diccionario de negocio, uso responsable de la IA
+docs/                      informe técnico (incluye el modelo), arquitectura, contrato, calibración, diccionario de negocio, uso responsable de la IA
 tests/                     pruebas con datos inventados (motor, API, chat, entrega y navegador)
 ```
