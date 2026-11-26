@@ -19,18 +19,16 @@ import time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-FICHEROS = ("ventas_diarias.csv", "restaurantes.csv", "calendario.csv")
+FICHEROS = ("ventas_diarias.csv", "restaurantes.csv", "calendario.csv", "validar_entrega.py")
 
 
 def comprobar(datos: Path) -> bool:
     faltan = [f for f in FICHEROS if not (datos / f).is_file()]
-    validador = datos / "validar_entrega.py"
     if faltan:
         print(f"Faltan en {datos}: {', '.join(faltan)}.")
-        print("Copia ahí los CSV del reto (carpeta de datos del zip de estudiantes). No se suben al repositorio.")
+        print("Copia los ficheros que faltan desde la carpeta de estudiantes del ZIP del reto.")
         return False
-    print(f"Datos del reto en {datos}: {', '.join(FICHEROS)}"
-          + ("" if validador.is_file() else ". Falta validar_entrega.py: la entrega no se podrá validar."))
+    print(f"Ficheros del reto en {datos}: {', '.join(FICHEROS)}")
     return True
 
 

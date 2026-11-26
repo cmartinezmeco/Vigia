@@ -66,8 +66,9 @@ make todo                            # Linux, macOS o Git Bash con make
 python scripts/reproducir.py         # lo mismo sin make (Windows), después del paso 1
 ```
 
-Comprueba los datos, detecta (y deja lo que lee la web), valida `anomalias.csv` con el validador oficial y pasa las
-pruebas. Al terminar:
+Comprueba los tres CSV y `validar_entrega.py` antes de ejecutar la detección. Si falta algún fichero, enumera
+todos los ausentes y se detiene. Con los cuatro ficheros, detecta, prepara la web, valida `anomalias.csv` y pasa
+las pruebas. Al terminar:
 
 - `outputs/anomalias.csv`: la entrega (termina en «ENTREGA VÁLIDA»).
 - `outputs/vigia_app.html`: la aplicación en un solo fichero; se abre con doble clic, sin servidor ni internet.
