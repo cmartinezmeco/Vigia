@@ -28,15 +28,16 @@ from .config import RAIZ
 
 AJUSTE = ("2023-08-05", "2026-03-31")
 VALIDACION = ("2026-04-01", "2026-08-31")
-REJILLA = {"umbral_z": (3.0, 3.5, 4.0, 4.5, 5.0), "banda_log": (0.3, 0.4, 0.5, 0.6, 0.7),
+REJILLA = {"umbral_z": (3.0, 3.5, 4.0, 4.5, 5.0),
            "compartido": (0.5, 1.0, 2.0),                       # veces los umbrales de día compartido actuales
-           "ventana": ((6, None), (8, None), (10, None), (8, 364))}   # (semanas de lo esperado, días de variabilidad)
+           "ventana": ((4, None), (6, None), (8, None), (8, 364))}   # (semanas de lo esperado, días de variabilidad)
 SEMILLAS_AJUSTE, SEMILLAS_VALIDACION = (11, 12), (21, 22, 23)
 CANTIDADES = (800, 2400)                                        # días inyectados en el ajuste
 CANTIDADES_VALIDACION = (200, 600)                              # misma densidad aproximada en 5 meses
 MAX_ALERTAS_DIA = 25.0
 MARGEN, MEJORA_MIN = 0.01, 0.005
 EJES = list(REJILLA)
+ORDENADOS = [e for e in EJES if e != "ventana"]                # la ventana no tiene orden
 
 
 def recortar(D: reto.Datos, hasta: str) -> reto.Datos:
@@ -51,7 +52,7 @@ def recortar(D: reto.Datos, hasta: str) -> reto.Datos:
 
 
 def actual() -> dict:
-    return {"umbral_z": reto.UMBRAL_Z, "banda_log": reto.BANDA_LOG, "compartido": 1.0, "ventana": (reto.SEMANAS, reto.VENTANA_ESCALA)}
+    return {"umbral_z": reto.UMBRAL_Z, "compartido": 1.0, "ventana": (reto.SEMANAS, reto.VENTANA_ESCALA)}
 
 
 def combinaciones() -> list[dict]:
@@ -65,7 +66,7 @@ def _referencia(D: reto.Datos, ventana: tuple) -> reto.Resultado:
 
 def alertas(res: reto.Resultado, c: dict, desde: str, hasta: str) -> pd.DataFrame:
     f = c["compartido"]
-    a = reto.alertas_historicas(res, umbral_z=c["umbral_z"], banda=(float(np.exp(-c["banda_log"])), float(np.exp(c["banda_log"]))),
+    a = reto.alertas_historicas(res, umbral_z=c["umbral_z"],
                                 frac_comunidad=min(1.0, reto.NEUTRO_COMUNIDAD * f), frac_espana=min(1.0, reto.NEUTRO_ESPANA * f))
     return a[(a.fecha >= desde) & (a.fecha <= hasta)]
 
@@ -127,15 +128,16 @@ def elegir(tabla: pd.DataFrame, ref: dict, max_dia: float = MAX_ALERTAS_DIA, mar
         return ref
     f1 = {tuple(r[e] for e in EJES): r["f1"] for r in t.to_dict("records")}
     orden = {k: tuple(pos[e][k[i]] for i, e in enumerate(EJES)) for k in f1}
+    iv, io = EJES.index("ventana"), [EJES.index(e) for e in ORDENADOS]
 
     def vecinas(k):                                  # un paso en un solo eje ordenado; la ventana no tiene orden
-        return [o for o in f1 if o[3] == k[3] and sum(abs(orden[o][i] - orden[k][i]) for i in range(3)) <= 1]
+        return [o for o in f1 if o[iv] == k[iv] and sum(abs(orden[o][i] - orden[k][i]) for i in io) <= 1]
     zona = [k for k in f1 if f1[k] >= max(f1.values()) - margen]
     nota = {k: round(float(np.mean([f1[o] for o in vecinas(k)])), 4) for k in zona}
     r = tuple(ref[e] for e in EJES)
 
     def lejos(k):
-        return sum(abs(orden[k][i] - pos[e].get(r[i], 0)) for i, e in enumerate(EJES[:3])) + (k[3] != r[3])
+        return sum(abs(orden[k][i] - pos[EJES[i]].get(r[i], 0)) for i in io) + (k[iv] != r[iv])
     mejor = min(zona, key=lambda k: (-nota[k], lejos(k), str(k)))
     return dict(zip(EJES, mejor))
 
@@ -159,7 +161,7 @@ def calibrar(D: reto.Datos, log=print, rejilla: list[dict] | None = None, semill
 
 def a_config(c: dict) -> dict:
     semanas, dias = c["ventana"]
-    return {"umbral_z": c["umbral_z"], "banda_log": c["banda_log"], "neutro_comunidad": round(reto.NEUTRO_COMUNIDAD * c["compartido"], 4),
+    return {"umbral_z": c["umbral_z"], "neutro_comunidad": round(reto.NEUTRO_COMUNIDAD * c["compartido"], 4),
             "neutro_espana": round(reto.NEUTRO_ESPANA * c["compartido"], 4), "neutro_min_locales": reto.NEUTRO_MIN_LOCALES,
             "semanas": semanas, "min_semanas": max(2, min(reto.MIN_SEMANAS, semanas - 1)), "ventana_escala": dias}
 

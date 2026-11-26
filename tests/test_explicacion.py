@@ -182,7 +182,7 @@ def test_detalle_indica_otros_canales_del_local(corrida):
 def test_detalle_cuenta_referencia_calendario_red_y_comparables(corrida):
     a, _ = corrida
     d = _fila(a, *CAIDA_SALA).detalle
-    assert "los martes de las 8 semanas anteriores" in d and "toda la cadena en sala" in d
+    assert f"los martes de las {reto.SEMANAS} semanas anteriores" in d and "toda la cadena en sala" in d
     assert "No era festivo, víspera ni fecha especial en Valencia" in d
     assert "Ningún otro restaurante de Comunitat Valenciana" in d
     assert "restaurantes comparables de Comunitat Valenciana con sala" in d and "lo de este local es propio" in d

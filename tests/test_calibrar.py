@@ -9,15 +9,15 @@ from vigia import reto
 
 
 def _tabla(notas):
-    """Tabla con todas las combinaciones de la primera ventana; `notas` es función de (z, banda, compartido)."""
-    filas = [{**k, "f1": notas(k), "alertas_dia": 5.0} for k in c.combinaciones() if k["ventana"] == (8, None)]
+    """Tabla con todas las combinaciones de la ventana actual; `notas` es función de (z, compartido)."""
+    filas = [{**k, "f1": notas(k), "alertas_dia": 5.0} for k in c.combinaciones() if k["ventana"] == c.actual()["ventana"]]
     return pd.DataFrame(filas)
 
 
 def test_los_umbrales_salen_de_la_configuracion():
     from vigia.config import RAIZ, cargar_config
     u = cargar_config(RAIZ / "config" / "rbe.yaml")["reto"]
-    assert (reto.UMBRAL_Z, reto.BANDA_LOG, reto.SEMANAS) == (u["umbral_z"], u["banda_log"], u["semanas"])
+    assert (reto.UMBRAL_Z, reto.SEMANAS) == (u["umbral_z"], u["semanas"])
     assert c.a_config(c.actual()) == dict(u)
 
 
@@ -29,13 +29,11 @@ def test_la_rejilla_incluye_lo_actual_y_septiembre_no_se_toca():
 
 def test_prefiere_la_zona_estable_al_pico():
     def notas(k):
-        if k["compartido"] != 1.0:
-            return 0.1
-        if (k["umbral_z"], k["banda_log"]) == (3.0, 0.7):
+        if (k["umbral_z"], k["compartido"]) == (3.0, 2.0):
             return 0.505                                                     # pico aislado
-        return 0.50 if abs(k["umbral_z"] - 4.0) <= 0.5 and abs(k["banda_log"] - 0.5) <= 0.11 else 0.1
+        return 0.50 if abs(k["umbral_z"] - 4.0) <= 0.5 and k["compartido"] == 1.0 else 0.1
     e = c.elegir(_tabla(notas), c.actual())
-    assert (e["umbral_z"], e["banda_log"]) == (4.0, 0.5)
+    assert (e["umbral_z"], e["compartido"]) == (4.0, 1.0)
 
 
 def test_descarta_lo_que_operaciones_no_podria_revisar():

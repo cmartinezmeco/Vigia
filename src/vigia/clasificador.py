@@ -27,17 +27,14 @@ Z_CONTEXTO = 3.0            # desviación a partir de la cual un local cuenta co
 
 
 def _referencias(D: Datos) -> dict:
-    refs = {w: reto.referencia_historica(D, semanas=w, min_semanas=max(2, w // 2)) for w in VENTANAS}
-    refs[max(VENTANAS)] = reto.referencia_historica(D)       # la de la definición, con sus valores por defecto
-    return refs
+    return {w: reto.referencia_historica(D, semanas=w, min_semanas=max(2, w // 2)) for w in VENTANAS}
 
 
 def _cumple(r: reto.Resultado) -> np.ndarray:
-    """+1 / -1 si el día cumple la parte local de la definición (material y extremo) subiendo / bajando, si no 0."""
+    """+1 / -1 si el día cumple la parte local de la definición (extremo para la serie) subiendo / bajando, si no 0."""
     with np.errstate(all="ignore"):
-        lv, lk = np.log(r.D.V / r.esperado_v), np.log(r.D.K / r.esperado_k)
-        cv = (np.abs(lv) > reto.BANDA_LOG) & (np.abs(r.zv) > reto.UMBRAL_Z)
-        ck = (np.abs(lk) > reto.BANDA_LOG) & (np.abs(r.zk) > reto.UMBRAL_Z)
+        cv = np.abs(r.zv) > reto.UMBRAL_Z
+        ck = np.abs(r.zk) > reto.UMBRAL_Z
     usa_k = ck & (~cv | (np.abs(np.nan_to_num(r.zk)) > np.abs(np.nan_to_num(r.zv))))
     z = np.where(usa_k, r.zk, r.zv)
     return np.where(cv | ck, np.sign(np.nan_to_num(z)), 0.0)
@@ -68,7 +65,7 @@ def _contexto(D: Datos, z: np.ndarray, valido: np.ndarray, umbral: float = None,
 def variables(D: Datos) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, np.ndarray, reto.Resultado]:
     """Tabla de variables de los días candidatos (con ventas y sin explicación)."""
     refs = _referencias(D)
-    principal = refs[max(VENTANAS)]
+    principal = reto.referencia_historica(D)       # la de la definición (config/rbe.yaml), con la que se etiqueta
     cand = ~np.isnan(D.V) & ~principal.explicado
     t, j = np.nonzero(cand)
     f = D.fechas[t]
@@ -88,6 +85,7 @@ def variables(D: Datos) -> tuple[pd.DataFrame, np.ndarray, np.ndarray, np.ndarra
         X["nivel_ventas"] = np.log(p.esperado_v)[t, j]
         X["nivel_tickets"] = np.log(p.esperado_k)[t, j]
         zmax = np.where(np.abs(np.nan_to_num(p.zk)) > np.abs(np.nan_to_num(p.zv)), p.zk, p.zv)
+    zmax = np.where(np.isfinite(zmax), zmax, np.nan)        # series sin variabilidad: sin dato, no infinito
     X["z_dia_anterior"] = np.vstack([np.full((1, D.S), np.nan), zmax[:-1]])[t, j]
     # otros canales del mismo restaurante ese día
     rest = D.series.restaurante_id.values

@@ -36,11 +36,9 @@ def _alertas(panel: Panel, cfg: Cfg, v: baseline.Ajuste, k: baseline.Ajuste,
     regla = cfg.get("reto", {})
     with np.errstate(divide="ignore", invalid="ignore"):
         rv, rk = panel.V / v.esp_rapido - 1, panel.K / k.esp_rapido - 1
-    banda = float(regla.get("banda_log", reto.BANDA_LOG))
     umbral = float(regla.get("umbral_z", reto.UMBRAL_Z))
-    bajo, alto = np.expm1([-banda, banda])
-    cv = np.isfinite(v.z_rapido) & (np.abs(v.z_rapido) > umbral) & ((rv < bajo) | (rv > alto))
-    ck = np.isfinite(k.z_rapido) & (np.abs(k.z_rapido) > umbral) & ((rk < bajo) | (rk > alto))
+    cv = np.isfinite(v.z_rapido) & (np.abs(v.z_rapido) > umbral)
+    ck = np.isfinite(k.z_rapido) & (np.abs(k.z_rapido) > umbral)
     ambas = cv & ck & (np.sign(rv) == np.sign(rk))
     tickets = ck & (~cv | (np.abs(k.z_rapido) > np.abs(v.z_rapido)))
     referencias = np.isfinite(v.esp_rapido) & np.isfinite(k.esp_rapido) & np.isfinite(panel.K)

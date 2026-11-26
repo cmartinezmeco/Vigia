@@ -39,7 +39,7 @@ def test_cada_alerta_cumple_el_contrato_y_conserva_sus_cifras(detectado):
     for a in alertas:
         fila = porclave.loc[(a["restaurante_id"], a["canal"], a["fecha"])]
         assert a["tipo"] == fila.tipo and a["score"] == pytest.approx(fila.score, abs=1e-4)
-        assert a["ventas_esperadas"] == pytest.approx(fila.ventas_esperadas, abs=0.01)
+        assert a["ventas_esperadas"] == pytest.approx(fila.ventas_referencia, abs=0.01)   # en anomalias.csv se llama así
 
 
 def test_la_serie_marca_la_alerta_y_no_evalua_el_festivo(detectado):
