@@ -3,6 +3,7 @@
 Tablero del equipo: qué estamos haciendo, qué hemos decidido y qué falta. Fechas en AAAA-MM-DD. Máximo ~80 líneas; lo viejo se resume.
 
 ## Ahora
+- 2026-11-26: corregimos el mapa de Hoy cuando falta el histórico: conservamos la red cargada en vez de mezclarla con los ejemplos del contrato. Las provincias sin datos comparables mantienen relleno neutro y contorno; para navegar por fechas hay que generar el histórico con `vigia hoy`.
 - 2026-11-26: informe técnico con los datos de RBE en `docs/INFORME_TECNICO_RBE.md`: método y modelo, las tres formas de medir (modelo frente a la definición, banco y revisión del top 100), controles, limitaciones y cómo reproducirlo. Va aparte del README y de `INFORME_TECNICO.md` hasta unificarlos; si cambian los umbrales (#33), hay que repetir sus ejecuciones (#55).
 - 2026-11-26: evaluamos el copiloto con 25 preguntas ficticias (#50). Registramos herramientas, cifras, negativas, tiempo y tokens. Los resultados y límites están en `docs/USO_RESPONSABLE_IA.md`.
 - 2026-11-26: el copiloto responde con Claude Sonnet 5.5 de IndesIA en la web con los datos reales (16 de 16 respuestas de la IA, unos 3 s). Azure OpenAI también funciona con los despliegues `gpt-6.1-sol` y `gpt-6-luna`, pero es más lento (#19).

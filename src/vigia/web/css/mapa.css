@@ -9,6 +9,7 @@
 .m-reg{cursor:pointer;transition:opacity .3s}
 .m-reg:focus{outline:none}
 .m-reg .m-burb{stroke:var(--m-trazo, #fff);stroke-width:1.2px!important;vector-effect:non-scaling-stroke;filter:none;transition:fill .5s var(--curva)}
+.m-reg.sin-datos .m-burb{stroke:var(--m-borde)}
 .m-reg:hover .m-burb,.m-reg:focus-visible .m-burb,.m-reg.foco .m-burb{stroke:#FFD99A;stroke-width:2.4px!important}
 .con-foco .m-reg:not(.foco){opacity:.28}
 .m-al{pointer-events:none}
