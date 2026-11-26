@@ -157,7 +157,7 @@ def main() -> None:
     avisos = pd.read_csv(RAIZ / a.avisos, parse_dates=["fecha"])
     ctx = Contexto(RAIZ / cfg.datos.dir, alertas, avisos, p)
 
-    top = alertas.head(p.top).copy()
+    top = alertas.head(p.top).drop(columns=["provincia", "comunidad", "comunidad_autonoma"], errors="ignore")
     top["puesto"] = np.arange(1, len(top) + 1)
     top = top.merge(ctx.rest[["restaurante_id", "comunidad_autonoma", "provincia", "primera_venta", "ultima_venta"]],
                     on="restaurante_id", how="left")

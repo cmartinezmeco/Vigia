@@ -21,7 +21,7 @@ python scripts/revisar_alertas.py -c config/rbe.yaml
 
 ## Resultado: las 100 primeras
 
-Ejecución de `vigia -c config/rbe.yaml detectar` con XGBoost en `15781fe`: 6.244 alertas. Dos ejecuciones seguidas dan las mismas 100 primeras en el mismo orden.
+Ejecución de `vigia -c config/rbe.yaml detectar` con XGBoost sobre `main` en `de99c3e`: 6.244 alertas. Dos ejecuciones seguidas dan las mismas 100 primeras en el mismo orden.
 
 | Clasificación | Alertas |
 |---|---:|
@@ -47,7 +47,7 @@ Ejecución de `vigia -c config/rbe.yaml detectar` con XGBoost en `15781fe`: 6.24
 
 1. **Empates en la puntuación.** 249 alertas tienen la misma puntuación que la del puesto 100 o más, así que quién entra en las 100 primeras lo decide el desempate. Caídas de casi el 100 % quedan por detrás de caídas del 50-60 %. *Propuesta*: desempatar por el tamaño de la desviación o por el impacto en euros. Cambia el orden de la entrega, así que antes hay que medirlo con `vigia banco` (precision@K).
 2. **Mismo episodio, varias alertas.** Las 100 alertas son 86 episodios de 76 locales, y 78 tienen al lado algún día que se desvía en el mismo sentido. La entrega es por día y no se toca. Para Operaciones, la web ya las agrupa por episodio.
-3. **Todo el local a la vez.** En 23 alertas los otros canales del local se desvían igual ese día: lo más probable es un cierre o una apertura parcial, no un problema del canal. *Propuesta*: que la explicación lo diga («caen todos los canales del local»), sin cambiar la detección.
+3. **Todo el local a la vez.** En 23 alertas los otros canales del local se desvían igual ese día: lo más probable es un cierre o una apertura parcial, no un problema del canal. La explicación ya nombra los otros canales cuando también tienen alerta (12 de las 23). *Propuesta*: que lo diga también cuando el resto del local cae sin llegar a alerta, sin cambiar la detección.
 4. **Fechas que se repiten cada año.** En 9 alertas, la misma fecha de años anteriores ya se desvió en el mismo sentido (67 tienen fechas comparables). Apunta a eventos locales que no recoge el calendario. Es lo mismo que vimos en la primera pasada. *Propuesta*: añadir a la explicación «también pasó en la misma fecha del año pasado» y no excluirlas hasta tener un calendario local más completo. De momento, limitación.
 5. **Registro incompleto.** 3 alertas tienen 1 ticket en el día con un día sin registro al lado: puede ser un cierre o datos que faltan. 8 de las 100 tienen 2 tickets o menos. Se mantienen, porque Operaciones tiene que saberlo, pero la explicación debería avisar de que puede ser un problema de registro.
 
