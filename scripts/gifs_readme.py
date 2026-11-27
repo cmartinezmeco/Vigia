@@ -8,6 +8,7 @@ fotogramas del screencast del navegador con su marca de tiempo. ffmpeg los une e
 El GIF «logo» es la animación del logo al abrir la app, pintada instante a instante con LOGO.pintar(svg, t).
 Para que el GIF pese poco se apagan dos detalles del fondo que cambian todos los píxeles en cada fotograma:
 el grano (casi invisible) y la deriva lenta de las luces. Todo lo demás es la app tal cual.
+Con datos reales de RBE, las cifras salen tapadas (scripts/ocultar_cifras.py).
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from ocultar_cifras import SCRIPT as OCULTAR, hace_falta
 from playwright.async_api import Page, async_playwright
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -36,8 +38,8 @@ async def portada(pg: Page) -> None:
     for x, y in ((420, 320), (640, 420), (880, 300)):          # el ratón se pasea antes de ir al mapa
         await pg.mouse.move(x, y, steps=12)
         await pg.wait_for_timeout(250)
-    # una región con alertas abiertas (su halo late, así que se apunta al centro de la burbuja)
-    caja = await pg.locator("#mapa-i .m-reg:has(.m-pulso) .m-burb").first.bounding_box()
+    # una provincia con alertas del último día (su halo late, así que se apunta al centro del pulso)
+    caja = await pg.locator("#mapa-i .m-pulso").first.bounding_box()
     cx, cy = caja["x"] + caja["width"] / 2, caja["y"] + caja["height"] / 2
     await pg.mouse.move(cx, cy, steps=14)
     await pg.wait_for_timeout(1300)
@@ -86,14 +88,15 @@ async def red(pg: Page) -> None:
     await pg.goto(f"{APP.as_uri()}#red")
     await pg.wait_for_selector("#mapa-r .m-reg")
     await pg.wait_for_timeout(1200)
-    await pg.locator("#rb-play").click()
+    pulsar = lambda sel: pg.locator(sel).evaluate("b => b.click()")     # sin desplazar la página
+    await pulsar("#rb-play")
     await pg.wait_for_timeout(2500)
-    await pg.locator("#rb-vel").click()                                   # velocidad ×2
+    await pulsar("#rb-vel")                                               # velocidad ×2
     await pg.wait_for_timeout(3500)
-    await pg.locator("#rb-play").click()
-    await pg.locator("#rb-ant").click()                                   # paso a paso
+    await pulsar("#rb-play")
+    await pulsar("#rb-ant")                                               # paso a paso
     await pg.wait_for_timeout(500)
-    await pg.locator("#rb-ant").click()
+    await pulsar("#rb-ant")
     await pg.wait_for_timeout(800)
 
 
@@ -140,6 +143,8 @@ async def grabar(nombre: str, escena, tema: str, tmp: Path) -> list[tuple[Path, 
         await ctx.add_init_script(f"try{{localStorage.setItem('vigia-cristal', JSON.stringify({{tema: '{tema}'}})); sessionStorage.setItem('vigia-arranque', '1')}}catch(e){{}}")
         await ctx.add_init_script("""addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend',
             '<style>.entorno .grano{display:none}.entorno .luz{animation:none}</style>'))""")
+        if hace_falta(APP):
+            await ctx.add_init_script(OCULTAR)
         pg = await ctx.new_page()
         cdp = await ctx.new_cdp_session(pg)
         fotos: list[tuple[Path, float]] = []
@@ -162,6 +167,16 @@ async def grabar(nombre: str, escena, tema: str, tmp: Path) -> list[tuple[Path, 
         grabando["on"] = False
         await cdp.send("Page.stopScreencast")
         await b.close()
+    return fotos
+
+
+def sin_vacios(fotos: list[tuple[Path, float]]) -> list[tuple[Path, float]]:
+    """Quita los fotogramas del principio en los que la página aún no se ha pintado (de un solo color)."""
+    from PIL import Image
+    for i, (ruta, _) in enumerate(fotos):
+        bajo, alto = Image.open(ruta).convert("L").resize((64, 36)).getextrema()
+        if alto - bajo > 30:
+            return fotos[i:]
     return fotos
 
 
@@ -192,7 +207,7 @@ def main() -> None:
         for nombre, escena, tema in ESCENAS:
             if pedidas and nombre not in pedidas:
                 continue
-            fotos = asyncio.run(grabar_logo(tmp) if escena is None else grabar(nombre, escena, tema, tmp))
+            fotos = sin_vacios(asyncio.run(grabar_logo(tmp) if escena is None else grabar(nombre, escena, tema, tmp)))
             destino = SALIDA / f"{nombre}.gif"
             # se baja la fluidez o la paleta hasta que el GIF quepa en el límite
             for fps, colores in ((15, 192), (12, 160), (10, 128), (8, 96)):
