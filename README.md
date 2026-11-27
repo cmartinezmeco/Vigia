@@ -143,10 +143,13 @@ perspectiva, así que gira de verdad. Corre una vez por sesión y se salta con u
 |---|---|
 | <img src="docs/media/briefing.gif" alt="Briefing de hoy: las alertas abiertas como una baraja de cartas que se van pasando"> | <img src="docs/media/detalle.gif" alt="Detalle de una alerta: índice numerado, cada apartado en su tarjeta y el plan de la IA rehecho con una indicación escrita"> |
 | **Briefing de hoy.** Las alertas abiertas, de más a menos prioritaria, como una baraja: cada carta trae la frase clave, el gráfico frente a lo habitual y el plan de la IA para aceptarlo. | **Detalle de una alerta.** Índice numerado y cada apartado en su tarjeta. El plan se ajusta escribiendo lo que haga falta («el gerente está de vacaciones»); con la IA conectada, lo rehace entero. A la IA también se le pregunta con texto libre. |
-| <img src="docs/media/red.gif" alt="La red en modo oscuro: el mapa rebobina día a día, a doble velocidad y paso a paso"> | <img src="docs/media/captura-alertas-ingles.jpg" alt="La lista de alertas en inglés"> |
-| **La red.** El mapa rebobina para ver cuándo habría avisado Vigía: a ×1, ×2 o ×4, día a día o semana a semana, o saltando a una fecha del calendario. | **En cuatro idiomas.** Interfaz, alertas y asistente en español, portugués, italiano e inglés. |
+| <img src="docs/media/red.gif" alt="La red en modo oscuro: el mapa rebobina día a día, a doble velocidad y paso a paso"> | <img src="docs/media/captura-alertas.jpg" alt="Alertas: los cambios sostenidos y los días atípicos abiertos, en tarjetas con su gráfico"> |
+| **La red.** El mapa rebobina para ver cuándo habría avisado Vigía: a ×1, ×2 o ×4, día a día o semana a semana, o saltando a una fecha del calendario. | **Alertas.** Primero los cambios sostenidos que siguen abiertos y después los días atípicos, cada uno con su gráfico frente a lo habitual y el impacto en euros. |
 | <img src="docs/media/captura-hoy-oscuro.jpg" alt="Portada en modo oscuro"> | <img src="docs/media/captura-hoy-movil.jpg" alt="Portada en el móvil" width="45%"> |
 | **Claro y oscuro.** Toda la aplicación tiene los dos modos. | **En el móvil.** Una columna y barra de pestañas abajo; el detalle ocupa la pantalla. |
+
+Las capturas y los GIF están grabados con los datos del reto, con las cifras y los códigos de restaurante tapados
+(«•»), porque los datos de RBE no se publican. Se regeneran con `scripts/capturas.py` y `scripts/gifs_readme.py`.
 
 Las vistas:
 
